@@ -830,6 +830,27 @@ test('수정 결과도 검사를 거친다', async () => {
 
 ---
 
+### Task 20: Instagram 통합 로그인 토큰으로 게시
+
+실행 순서: Task 13 다음, Task 14 전. Spec 8.6.1의 2026-11-28 변경(통합 로그인 토큰)을 반영한다. Task 17의 Instagram 경로만 바꾼다. Threads는 그대로다.
+
+**확인된 사실(2026-11-28, 실제 토큰으로 호출):** 토큰은 `EAA…`로 시작하고 `graph.instagram.com`에서는 `190 Cannot parse access token`, `graph.facebook.com/v27.0/{ig-id}?fields=id,username,media_count`는 성공, `/{ig-id}/content_publishing_limit?fields=quota_usage,config`도 성공, `/me`는 `{}`. 만료 없음.
+
+**Files:**
+- Modify: `src/shared/lib/meta/graph.server.ts`(`GRAPH.instagram`), `src/shared/lib/meta/tokens.server.ts`, `src/shared/lib/meta/model.ts`, `app/api/meta/connection/route.ts`, `src/features/manage-settings/ui/meta-connection-form.tsx`, `src/features/publish-post/api/refresh-tokens.server.ts`, `src/features/publish-post/api/run-publish.server.ts`(만료 판정), 관련 테스트
+
+**Interfaces:**
+- `GRAPH.instagram.api` = `https://graph.facebook.com/v27.0`. 게시 흐름(`/{ig-id}/media`, `/media_publish`, `?fields=status_code`, `?fields=permalink`, `content_publishing_limit`)은 경로가 같다.
+- Instagram 연결 입력: 토큰 + 계정 id(숫자). 서버가 `GET /{id}?fields=id,username`으로 확인하고 `{ userId, username, expiresAt: null }`을 저장한다. Threads 연결은 지금처럼 토큰만 받는다.
+- `MetaAccount.expiresAt: string | null` — `null`은 만료 없음. 만료 경고·만료 판정·주간 갱신은 `null`이면 건너뛴다. 기존 문서(문자열)는 그대로 읽힌다.
+- 설정 화면: Instagram 행은 「만료 없음」을 보이고, 연결 폼에 「Instagram 계정 ID」 입력(숫자, 필수, 도움말: 「Meta 앱 대시보드의 Instagram 계정 아래 숫자」)을 더한다.
+
+- [ ] **Step 1: 실패하는 테스트.** Instagram 게시가 `graph.facebook.com/v27.0`을 부른다. 연결 라우트가 id·username을 확인해 `expiresAt: null`로 저장한다(id 불일치·형식 오류는 400). `expiresAt: null` 계정은 만료 경고가 없고 주간 갱신에서 건너뛰며 게시 전 만료 판정에서 막히지 않는다. Threads 동작은 그대로다.
+- [ ] **Step 2: FAIL → 구현 → PASS.**
+- [ ] **Step 3: 커밋** `fix(publish): Instagram을 통합 로그인 토큰과 graph.facebook.com으로 게시`
+
+---
+
 ### Task 19: 티켓타코 웹훅 수신
 
 실행 순서: Task 17 다음, Task 12 전에 실행한다. Spec 8.8의 웹훅 규칙을 구현한다. 근거 문서: https://business.ticketa.co/developer/guides/webhook , https://business.ticketa.co/developer/references/webhook-events
@@ -945,5 +966,6 @@ test('동기화는 인원과 시각만 저장한다', async () => {
 | 11.2 화면 디자인 | 15, 10 |
 | 12 MVP | 14 |
 | 8.8 티켓타코 연동 | 16, 19 |
+| 8.6.1 Meta 연결(통합 로그인) | 17, 20 |
 | 8.6 발행 방식, 8.6.1 Meta 연결 | 11, 17 |
 | 8.6.2 AI 수정 요청 | 18 |
