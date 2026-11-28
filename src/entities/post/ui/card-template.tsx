@@ -1,11 +1,12 @@
 import type { EventColor } from '@/shared/ui/event-color';
 import { EVENT_TONES } from '@/shared/ui/event-color';
+import { planBodyLayout } from '../model/card-layout';
 import type { Slide } from '../model/schema';
 import { CardLogo } from './card-logo';
 
 export const CARD_SIZE = { width: 1080, height: 1350 } as const;
 
-const BODY_MAX_HEIGHT = Math.round(38 * 1.6 * 9);
+const oneLine = (t: string) => t.replace(/\s*\n\s*/g, ' ').trim();
 const pad = (n: number) => String(n).padStart(2, '0');
 
 /**
@@ -70,7 +71,7 @@ export function CardTemplate({
             letterSpacing: '-0.02em',
           }}
         >
-          {slide.title.replace(/\s*\n\s*/g, ' ')}
+          {oneLine(slide.title)}
         </div>
         <div
           style={{
@@ -79,23 +80,19 @@ export function CardTemplate({
             gap: 24,
             marginTop: 48,
             maxWidth: 820,
-            // 본문 9줄을 넘는 부분은 자른다.
-            maxHeight: BODY_MAX_HEIGHT,
-            overflow: 'hidden',
             fontFamily: 'Pretendard',
             fontSize: 38,
             lineHeight: 1.6,
           }}
         >
-          {slide.body
-            .split(/\n+/)
-            .filter(Boolean)
-            .map((paragraph, i) => (
+          {planBodyLayout(slide.body.split(/\n\s*\n/).map(oneLine)).map(
+            ({ text: t, maxLines }, i) => (
               // biome-ignore lint/suspicious/noArrayIndexKey: 문단은 바뀌지 않는 정적 목록이다
-              <div key={i} style={{ ...text, lineClamp: 9 }}>
-                {paragraph}
+              <div key={i} style={{ ...text, lineClamp: maxLines }}>
+                {t}
               </div>
-            ))}
+            ),
+          )}
         </div>
         <div style={{ display: 'flex', flexGrow: 1 }} />
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>

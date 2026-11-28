@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, test, vi } from 'vitest';
 import { makePost } from '@/entities/post';
@@ -29,11 +29,38 @@ test('복사하면 결과를 status로 알린다', async () => {
   expect(screen.getByRole('status')).toHaveTextContent('');
   await user.click(screen.getByRole('button', { name: '캡션 복사' }));
   expect(writeText).toHaveBeenLastCalledWith('캡션');
-  expect(screen.getByRole('status')).toHaveTextContent('캡션을 복사했습니다');
+  await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('캡션을 복사했습니다'));
+  await user.click(screen.getByRole('button', { name: '2번 카드 대체 텍스트 복사' }));
+  await waitFor(() =>
+    expect(screen.getByRole('status')).toHaveTextContent('2번 카드 대체 텍스트를 복사했습니다'),
+  );
   await user.click(screen.getByRole('button', { name: '스레드 본문 복사' }));
   expect(writeText).toHaveBeenLastCalledWith('스레드 글');
-  await user.click(screen.getAllByRole('button', { name: '대체 텍스트 복사' })[1]);
+  await waitFor(() =>
+    expect(screen.getByRole('status')).toHaveTextContent('스레드 본문을 복사했습니다'),
+  );
+  await user.click(screen.getByRole('button', { name: '2번 카드 대체 텍스트 복사' }));
   expect(writeText).toHaveBeenLastCalledWith(post.content?.instagram.slides[1].alt);
+});
+
+test('같은 복사를 다시 하면 상태를 비웠다가 다시 알린다', async () => {
+  const user = userEvent.setup();
+  Object.defineProperty(navigator, 'clipboard', {
+    value: { writeText: vi.fn().mockResolvedValue(undefined) },
+    configurable: true,
+  });
+  render(<PostPreview post={post} cardUrls={urls} />);
+  const status = screen.getByRole('status');
+  const seen: string[] = [];
+  new MutationObserver(() => seen.push(status.textContent ?? '')).observe(status, {
+    childList: true,
+    characterData: true,
+    subtree: true,
+  });
+  await user.click(screen.getByRole('button', { name: '캡션 복사' }));
+  await user.click(screen.getByRole('button', { name: '캡션 복사' }));
+  await waitFor(() => expect(status).toHaveTextContent('캡션을 복사했습니다'));
+  expect(seen).toContain('');
 });
 
 test('복사에 실패하면 실패를 알린다', async () => {
@@ -44,7 +71,7 @@ test('복사에 실패하면 실패를 알린다', async () => {
   });
   render(<PostPreview post={post} cardUrls={urls} />);
   await user.click(screen.getByRole('button', { name: '캡션 복사' }));
-  expect(screen.getByRole('status')).toHaveTextContent('복사하지 못했습니다');
+  await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('복사하지 못했습니다'));
 });
 
 test('내용이 없으면 안내만 보인다', () => {

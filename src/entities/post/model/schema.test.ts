@@ -38,3 +38,17 @@ test('generating이 35분을 넘기거나 시작 시각이 없으면 멈춘 것�
   expect(isStaleGeneration(g(null), now)).toBe(true);
   expect(isStaleGeneration(makePost({ status: 'draft' }), now)).toBe(false);
 });
+
+test('카드 글자 수 제한: 제목 40자, 본문 180자·두 문단', () => {
+  const make = (patch: Partial<{ title: string; body: string }>) => {
+    const c = sampleContent();
+    c.instagram.slides[0] = { ...c.instagram.slides[0], ...patch };
+    return postContentSchema.safeParse(c).success;
+  };
+  expect(make({ title: '가'.repeat(40) })).toBe(true);
+  expect(make({ title: '가'.repeat(41) })).toBe(false);
+  expect(make({ body: '가'.repeat(180) })).toBe(true);
+  expect(make({ body: '가'.repeat(181) })).toBe(false);
+  expect(make({ body: '가\n\n나' })).toBe(true);
+  expect(make({ body: '가\n\n나\n\n다' })).toBe(false);
+});

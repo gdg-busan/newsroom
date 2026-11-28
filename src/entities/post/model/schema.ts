@@ -40,9 +40,17 @@ export const STATUS_LABELS: Record<PostStatus, string> = {
   failed: '실패',
 };
 
+/** 카드에 글이 다 들어가도록 둔 제한. 글자 수·문단 수는 생성 프롬프트에도 같은 값을 적는다. */
+export const SLIDE_TITLE_MAX = 40;
+export const SLIDE_BODY_MAX = 180;
+export const SLIDE_BODY_MAX_PARAGRAPHS = 2;
+
 export const slideSchema = z.object({
-  title: z.string(),
-  body: z.string(),
+  title: z.string().max(SLIDE_TITLE_MAX),
+  body: z
+    .string()
+    .max(SLIDE_BODY_MAX)
+    .refine((b) => b.split(/\n\s*\n/).length <= SLIDE_BODY_MAX_PARAGRAPHS, '본문은 두 문단까지'),
   alt: z.string().min(1),
 });
 export type Slide = z.infer<typeof slideSchema>;
