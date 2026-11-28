@@ -184,7 +184,7 @@ GDG 부산 운영진(6명)이 쓰는 내부 도구다. 두 가지 일을 한 서
    - Vercel Hobby: 비상업 용도, 함수 최대 300초, Cron은 작업당 하루 1번.
    - Firebase Spark: 결제 수단 없이 쓴다. Cloud Functions는 쓰지 않는다.
    - GitHub Actions: public 저장소라 무료다.
-3. Instagram과 Threads 자동 게시는 Meta API 권한이 필요하다(8.6.1). Meta 개발자 앱 생성과 토큰 발급은 계정 관리 권한이 있는 운영진이 해야 한다.
+3. Instagram과 Threads 자동 게시는 Meta API 권한이 필요하다(8.6.1). Meta 개발자 앱과 토큰은 개발 담당이 GDG 공용 계정으로 한 번 설정했다(2026-11-28). 운영진은 연결 작업을 하지 않는다.
 4. Instagram 게시 API는 이미지를 공개 URL로 받는다. 카드 이미지를 공개 URL로 내보낼 방법이 필요하다.
 5. Firebase Spark에서 Cloud Storage를 쓸 수 있는지는 미확인이다.
 
