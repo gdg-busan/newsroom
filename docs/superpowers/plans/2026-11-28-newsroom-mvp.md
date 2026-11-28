@@ -835,7 +835,7 @@ test('수정 결과도 검사를 거친다', async () => {
 실행 순서: MVP 이후 첫 작업(묶음 A). Spec 8.2(행사 삭제)와 8.8(연결 상태 표시)을 구현한다.
 
 **Files:**
-- Modify: `src/entities/event/api/event-repo.ts`(삭제), 행사 상세 위젯·화면, `src/features/link-ticketa/ui/ticketa-panel.tsx`, `src/entities/post/model/schema.ts`(`eventTitle` 보존 필드가 없으면 추가), 게시글 표시(삭제된 행사), `firestore.rules`(삭제 허용 범위), 관련 테스트·E2E
+- Modify: `src/features/edit-event/model/delete-event.ts`(삭제. 글을 다뤄야 해서 `entities/event`가 아니라 `edit-event`에 둔다), `src/shared/ui/confirm-action.tsx`(2단계 확인 공용화), 행사 상세 위젯·화면, `src/features/link-ticketa/ui/ticketa-panel.tsx`, `src/entities/post/model/schema.ts`(`eventTitle` 보존 필드가 없으면 추가), 게시글 표시(삭제된 행사), `firestore.rules`(변경 없음: 운영진 쓰기 규칙이 삭제를 이미 허용하고 규칙 테스트만 더한다), 관련 테스트·E2E
 
 **Interfaces:**
 - `deleteEvent(eventId): Promise<'deleted' | 'locked'>` — 트랜잭션 또는 배치로: 게시 잠금이 유효한 글이 있으면 `'locked'`. 아니면 미게시 글 삭제, 게시된 글은 `eventTitle`을 남기고 그대로, 연결 회의는 `eventId: null`, 행사 문서 삭제. 이벤트에 딸린 할 일·블록 등 하위 데이터 정리 범위는 현재 저장 구조를 읽고 정해 보고서에 적는다.
