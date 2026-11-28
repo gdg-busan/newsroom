@@ -1,0 +1,132 @@
+import { mkdirSync } from 'node:fs';
+import AxeBuilder from '@axe-core/playwright';
+import { expect, type Page, test } from '@playwright/test';
+import { getApps, initializeApp } from 'firebase-admin/app';
+import { type DocumentData, getFirestore } from 'firebase-admin/firestore';
+import { loginAs, SEED } from './fixtures';
+
+/** CI가 아티팩트로 올리는 전 화면 캡처 폴더. */
+const SCREENS = 'test-results/screens';
+const WIDTHS = [1280, 390] as const;
+
+const SCREEN_LIST: { name: string; path: string; h1?: string | RegExp }[] = [
+  { name: 'today', path: '/', h1: '오늘' },
+  { name: 'posts', path: '/posts', h1: '글' },
+  { name: 'post-new', path: '/posts/new', h1: '새 글' },
+  { name: 'post-detail', path: `/posts/${SEED.draftPostId}` },
+  { name: 'events', path: '/events', h1: '행사' },
+  { name: 'event-detail', path: `/events/${SEED.eventId}` },
+  { name: 'meetings', path: '/meetings', h1: '회의' },
+  { name: 'meeting', path: `/meetings/${SEED.meetingId}` },
+  { name: 'calendar', path: '/calendar', h1: '달력' },
+  { name: 'settings', path: '/settings', h1: '설정' },
+  { name: 'not-found', path: '/없는/주소', h1: '찾을 수 없는 화면입니다' },
+];
+
+/** 불러오는 중 표시(스켈레톤의 읽기 글자 포함)가 모두 사라지고 두 프레임이 지나기를 기다린다. */
+async function settle(page: Page) {
+  await expect(page.getByText(/불러오는 중입니다|확인하는 중입니다/)).toHaveCount(0, {
+    timeout: 15_000,
+  });
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+    // 카드 미리보기 같은 이미지가 다 받아질 때까지 기다린다.
+    await Promise.all(
+      Array.from(document.images, (img) =>
+        img.complete
+          ? null
+          : new Promise((done) => {
+              img.addEventListener('load', done);
+              img.addEventListener('error', done);
+            }),
+      ),
+    );
+    await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+  });
+}
+
+async function check(page: Page, name: string, h1?: string | RegExp) {
+  if (h1) await expect(page.getByRole('heading', { level: 1, name: h1 })).toBeVisible();
+  await expect(page.locator('h1')).toHaveCount(1);
+  await settle(page);
+  await expect(page.getByRole('main')).toHaveCount(1);
+  // 404는 Next가 `noindex` 메타를 하나 더 넣는다. 모두 검색 제외인지 본다.
+  const robots = await page
+    .locator('meta[name="robots"]')
+    .evaluateAll((els) => els.map((el) => el.getAttribute('content') ?? ''));
+  expect(robots.length).toBeGreaterThan(0);
+  for (const content of robots) expect(content).toContain('noindex');
+  for (const width of WIDTHS) {
+    await page.setViewportSize({ width, height: 900 });
+    await settle(page);
+    // 한 화면의 문제로 나머지 폭·검사를 건너뛰지 않게 soft로 모은다.
+    expect
+      .soft(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+        `${name} ${width}px 가로 넘침`,
+      )
+      .toBeLessThanOrEqual(width);
+    await page.screenshot({ path: `${SCREENS}/${name}-${width}.png`, fullPage: true });
+    const { violations } = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+      .analyze();
+    expect
+      .soft(
+        violations.map(({ id, nodes }) => ({ id, targets: nodes.map((n) => n.target) })),
+        `${name} ${width}px axe`,
+      )
+      .toEqual([]);
+  }
+  await page.setViewportSize({ width: 1280, height: 720 });
+}
+
+const db = () => {
+  if (!process.env.FIRESTORE_EMULATOR_HOST) throw new Error('에뮬레이터에서만 돕니다');
+  const app = getApps()[0] ?? initializeApp({ projectId: 'demo-newsroom' });
+  return getFirestore(app);
+};
+
+test.beforeAll(() => {
+  mkdirSync(SCREENS, { recursive: true });
+});
+
+test.beforeEach(async ({ page }) => {
+  await loginAs(page, SEED.operator);
+  await expect(page).toHaveURL(/\/$/);
+});
+
+test.describe('일반 데이터', () => {
+  for (const { name, path, h1 } of SCREEN_LIST) {
+    test(name, async ({ page }) => {
+      await page.goto(path);
+      await check(page, name, h1);
+    });
+  }
+});
+
+test.describe('빈 데이터', () => {
+  // 빈 데이터를 만들었다가 되돌리므로 다시 시도하지 않는다. 실패로 작업자가 바뀌면 afterAll이 먼저 되돌리고 beforeAll이 다시 비운다.
+  test.describe.configure({ retries: 0 });
+  // 운영진 허용 목록(`config/settings`)만 남기고 지운다. 지운 문서는 끝나면 되돌린다.
+  const saved = new Map<string, DocumentData>();
+  test.beforeAll(async () => {
+    for (const name of ['events', 'posts', 'meetings', 'tasks', 'styleSamples']) {
+      for (const d of (await db().collection(name).get()).docs) {
+        saved.set(d.ref.path, d.data());
+        await d.ref.delete();
+      }
+    }
+  });
+  test.afterAll(async () => {
+    for (const [path, data] of saved) await db().doc(path).set(data);
+  });
+
+  for (const { name, path, h1 } of SCREEN_LIST) {
+    // 상세 화면은 문서가 없는 상태(「찾을 수 없습니다」)를 본다.
+    const emptyH1 = h1 && !path.includes(SEED.draftPostId) ? h1 : undefined;
+    test(`${name} (빈 데이터)`, async ({ page }) => {
+      await page.goto(path);
+      await check(page, `${name}-empty`, emptyH1);
+    });
+  }
+});
