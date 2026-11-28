@@ -129,7 +129,10 @@ export function TodayBoard({ now = new Date() }: { now?: Date }) {
       <Card title="승인 대기 글">
         <Loaded loads={[pending, events]} error="승인 대기 글을 불러오지 못했습니다.">
           {waiting.length === 0 ? (
-            <EmptyState title="승인을 기다리는 글이 없습니다." />
+            <EmptyState
+              title="승인을 기다리는 글이 없습니다."
+              action={<Link href="/posts/new">새 글</Link>}
+            />
           ) : (
             <ul className="divide-y divide-line">{waiting.map(postItem)}</ul>
           )}
@@ -138,7 +141,10 @@ export function TodayBoard({ now = new Date() }: { now?: Date }) {
       <Card title="이번 주 예약·게시">
         <Loaded loads={[week, events]} error="이번 주 글을 불러오지 못했습니다.">
           {scheduled.length === 0 ? (
-            <EmptyState title="이번 주에 예약했거나 게시한 글이 없습니다." />
+            <EmptyState
+              title="이번 주에 예약했거나 게시한 글이 없습니다."
+              action={<Link href="/calendar">달력 보기</Link>}
+            />
           ) : (
             <ul className="divide-y divide-line">{scheduled.map(postItem)}</ul>
           )}
@@ -150,6 +156,12 @@ export function TodayBoard({ now = new Date() }: { now?: Date }) {
             <EmptyState
               title="앞으로 잡힌 행사와 회의가 없습니다."
               description="행사는 30일, 회의는 7일 안의 일정을 보여 줍니다."
+              action={
+                <span className="flex flex-wrap gap-4">
+                  <Link href="/events">행사 보기</Link>
+                  <Link href="/meetings/new">새 회의</Link>
+                </span>
+              }
             />
           ) : (
             <ul className="divide-y divide-line">

@@ -67,7 +67,7 @@ afterEach(() => {
 
 const card = (name: string) => screen.getByRole('region', { name });
 
-test('데이터가 없으면 네 카드가 모두 빈 상태 문구를 보인다', async () => {
+test('데이터가 없으면 네 카드가 모두 빈 상태 문구를 보이고, 할 일이 있는 카드는 다음 행동을 건넨다', async () => {
   feed.usage = [];
   render(<TodayBoard now={now} />, { wrapper: wrap });
   for (const [name, empty] of [
@@ -78,6 +78,12 @@ test('데이터가 없으면 네 카드가 모두 빈 상태 문구를 보인다
   ]) {
     expect(await within(card(name)).findByText(empty)).toBeInTheDocument();
   }
+  expect(within(card('승인 대기 글')).getByRole('link', { name: '새 글' })).toHaveAttribute(
+    'href',
+    '/posts/new',
+  );
+  expect(within(card('이번 주 예약·게시')).getByRole('link', { name: '달력 보기' })).toBeVisible();
+  expect(within(card('다가오는 행사와 회의')).getByRole('link', { name: '새 회의' })).toBeVisible();
 });
 
 test('조건에 맞는 글·행사·회의·경고를 보인다', async () => {
