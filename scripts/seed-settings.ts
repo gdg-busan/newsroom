@@ -1,7 +1,7 @@
 // 사용: SEED_ALLOWLIST=a@gdg.dev,b@gdg.dev pnpm exec tsx scripts/seed-settings.ts
 
 import { DEFAULT_BANNED_PHRASES } from '@/entities/post';
-import { DEFAULT_NEWS_DOMAINS } from '@/features/collect-news/api/collect-news.server';
+import { DEFAULT_NEWS_DOMAINS } from '@/entities/settings';
 import { adminDb } from '@/shared/lib/firebase/admin.server';
 
 const allowlist = (process.env.SEED_ALLOWLIST ?? '')

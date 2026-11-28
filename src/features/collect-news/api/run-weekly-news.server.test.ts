@@ -37,7 +37,7 @@ function fakeDeps(o: {
     loadContext: async () => ({
       styleSamples: [],
       bannedPhrases: ['혁신적'],
-      newsDomains: o.domains ?? [],
+      newsDomains: o.domains ?? ['blog.google'],
     }),
     getSpentAndCap: async () => ({ spentUsd: o.spentUsd ?? 0, capUsd: o.capUsd ?? 100 }),
     savePost: async (p: Omit<Post, 'id'>) => void saved.push(p),
@@ -62,6 +62,20 @@ test('같은 주에 소식 글이 이미 있으면 다시 만들지 않는다', 
     ],
   });
   expect(await runWeeklyNews(deps, MON)).toBe('skipped-already-created');
+});
+test('반려된 소식 글은 이미 만든 것으로 세지 않는다', async () => {
+  const { deps } = fakeDeps({
+    posts: [
+      makePost({
+        kind: 'news',
+        eventId: null,
+        stage: null,
+        status: 'rejected',
+        scheduledAt: '2026-12-03T03:00:00.000Z',
+      }),
+    ],
+  });
+  expect(await runWeeklyNews(deps, MON)).toBe('skipped-no-topic');
 });
 test('한도 80%를 넘으면 소식 글을 만들지 않는다', async () => {
   const { deps } = fakeDeps({ spentUsd: 81, capUsd: 100 });
@@ -94,7 +108,7 @@ test('만든 소식 글은 그 주 목요일 정오(서울)에 잡힌다', async
   });
   expect(generatePost.mock.calls[0][1].material).toContain('바뀐 점');
 });
-test('설정 도메인이 비어 있으면 기본 도메인을 쓰고, 기준일은 지난주 월요일이다', async () => {
+test('컨텍스트의 도메인을 쓰고, 기준일은 지난주 월요일이다', async () => {
   const { deps } = fakeDeps({});
   await runWeeklyNews(deps, MON);
   const [, opts] = news.collectNews.mock.calls[0] as [

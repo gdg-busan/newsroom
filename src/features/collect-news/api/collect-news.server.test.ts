@@ -34,6 +34,25 @@ test('허용 도메인 밖 URL을 고르면 버린다', async () => {
   const { caller } = fakeCaller({ candidates: [cand(url)], pickedUrl: url });
   expect((await collectNews(caller, opts)).picked).toBeNull();
 });
+test.each([
+  'https://notblog.google/a',
+  'https://blog.google.attacker.io/a',
+  'https://blog.google@evil.com/a',
+])('도메인을 흉내 낸 URL %s은 버린다', async (url) => {
+  const { caller } = fakeCaller({ candidates: [cand(url)], pickedUrl: url });
+  expect((await collectNews(caller, opts)).picked).toBeNull();
+});
+test('날짜 형식이 아니면 응답 형식 오류다', async () => {
+  const url = 'https://blog.google/a';
+  const { caller } = fakeCaller({ candidates: [cand(url, 'Nov 25, 2026')], pickedUrl: url });
+  await expect(collectNews(caller, opts)).rejects.toThrow();
+});
+test('내일보다 뒤인 발행일은 버린다', async () => {
+  const url = 'https://blog.google/a';
+  const future = new Date(Date.now() + 3 * 86400_000).toISOString().slice(0, 10);
+  const { caller } = fakeCaller({ candidates: [cand(url, future)], pickedUrl: url });
+  expect((await collectNews(caller, opts)).picked).toBeNull();
+});
 test('발행일이 기준일보다 앞서면 버린다', async () => {
   const url = 'https://blog.google/a';
   const { caller } = fakeCaller({ candidates: [cand(url, '2026-11-01')], pickedUrl: url });

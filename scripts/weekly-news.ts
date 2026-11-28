@@ -1,7 +1,7 @@
 // 사용: pnpm tsx scripts/weekly-news.ts   (GitHub Actions `weekly-news.yml`이 부른다)
 import { postSchema } from '@/entities/post';
-import { styleSampleSchema } from '@/entities/style-sample';
 import { runWeeklyNews } from '@/features/collect-news/api/run-weekly-news.server';
+import { loadGenerationContext } from '@/features/generate-post/api/load-context.server';
 import { generatePost } from '@/features/generate-post/api/pipeline.server';
 import {
   BudgetExceededError,
@@ -24,17 +24,7 @@ try {
         (await db.collection('posts').get()).docs.map((d) =>
           postSchema.parse({ ...d.data(), id: d.id }),
         ),
-      loadContext: async () => {
-        const [samples, settings] = await Promise.all([
-          db.collection('styleSamples').get(),
-          db.doc('config/settings').get(),
-        ]);
-        return {
-          styleSamples: samples.docs.map((d) => styleSampleSchema.parse({ ...d.data(), id: d.id })),
-          bannedPhrases: settings.data()?.bannedPhrases ?? [],
-          newsDomains: settings.data()?.newsDomains ?? [],
-        };
-      },
+      loadContext: () => loadGenerationContext(db),
       savePost: async (post) => {
         await db.collection('posts').add(post);
       },

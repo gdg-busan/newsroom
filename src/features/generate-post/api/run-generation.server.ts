@@ -1,7 +1,6 @@
 import type { Firestore } from 'firebase-admin/firestore';
 import { eventSchema } from '@/entities/event';
 import { postSchema, STAGE_LABELS } from '@/entities/post';
-import { styleSampleSchema } from '@/entities/style-sample';
 import {
   BudgetExceededError,
   type ClaudeCaller,
@@ -10,6 +9,7 @@ import {
   ClaudeRefusalError,
 } from '@/shared/lib/claude/client.server';
 import { buildEventMaterial } from '../model/material';
+import { loadGenerationContext } from './load-context.server';
 import { generatePost } from './pipeline.server';
 
 type Deps = { db: Firestore; caller: ClaudeCaller };
@@ -47,10 +47,9 @@ export async function runGeneration(postId: string, { db, caller }: Deps): Promi
     if (post.kind !== 'event' || !post.eventId || !post.stage) {
       throw new Error('행사 글이 아닙니다');
     }
-    const [eventSnap, samples, settings] = await Promise.all([
+    const [eventSnap, { styleSamples, bannedPhrases }] = await Promise.all([
       db.doc(`events/${post.eventId}`).get(),
-      db.collection('styleSamples').get(),
-      db.doc('config/settings').get(),
+      loadGenerationContext(db),
     ]);
     if (!eventSnap.exists) throw new Error('행사를 찾을 수 없습니다');
     const event = eventSchema.parse({ ...eventSnap.data(), id: eventSnap.id });
@@ -62,8 +61,8 @@ export async function runGeneration(postId: string, { db, caller }: Deps): Promi
       info,
       sources: post.sources,
       operatorMemo: post.operatorMemo,
-      styleSamples: samples.docs.map((d) => styleSampleSchema.parse({ ...d.data(), id: d.id })),
-      bannedPhrases: settings.data()?.bannedPhrases ?? [],
+      styleSamples,
+      bannedPhrases,
     });
     await postRef.update({
       content,
