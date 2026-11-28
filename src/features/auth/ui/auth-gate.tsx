@@ -10,8 +10,15 @@ import { useOperator } from '../model/use-operator';
 /**
  * 운영진이 아니면 `/login`으로 보낸다. 허용 목록 밖 계정은 로그아웃하고 안내 표시를 붙인다.
  * 확인하는 동안에도 머리글과 `main`을 그려 화면 틀이 흔들리지 않게 한다.
+ * `fallback="header"`는 머리글만 지킬 때 쓴다. 확인하는 동안 머리글 자리만 그리고 `main`은 부모가 둔다.
  */
-export function AuthGate({ children }: { children: ReactNode }) {
+export function AuthGate({
+  children,
+  fallback = 'page',
+}: {
+  children: ReactNode;
+  fallback?: 'page' | 'header';
+}) {
   const operator = useOperator();
   const router = useRouter();
   const wasDenied = useRef(false);
@@ -36,9 +43,11 @@ export function AuthGate({ children }: { children: ReactNode }) {
           </div>
           <div className="h-[41px]" />
         </header>
-        <main className="px-4 py-10 sm:px-10">
-          <Skeleton lines={5} className="max-w-3xl" label="로그인 상태를 확인하는 중입니다" />
-        </main>
+        {fallback === 'page' && (
+          <main className="px-4 py-10 sm:px-10">
+            <Skeleton lines={5} className="max-w-3xl" label="로그인 상태를 확인하는 중입니다" />
+          </main>
+        )}
       </>
     );
   }

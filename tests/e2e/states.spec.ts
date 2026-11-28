@@ -41,8 +41,8 @@ test.describe('화면 상태 규칙', () => {
   });
 
   test('없는 주소는 화면 틀 안의 404이고 「오늘로 가기」로 돌아간다', async ({ page }) => {
-    // 화면 틀이 먼저 흘러 나가므로 상태 코드는 200이다. 검색에는 제외 메타(noindex)가 막는다.
-    await page.goto('/없는/주소');
+    const response = await page.goto('/없는/주소');
+    expect(response?.status()).toBe(404);
     await expect(page.getByRole('banner')).toBeVisible();
     await expect(page.getByRole('navigation', { name: '주요 메뉴' })).toBeVisible();
     await expect(

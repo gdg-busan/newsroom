@@ -47,3 +47,11 @@ test('운영진이면 children을 그대로 그린다', () => {
   expect(screen.getByText('본문')).toBeInTheDocument();
   expect(screen.queryByRole('status')).toBeNull();
 });
+
+test('머리글만 지키는 자리(없는 주소)에서는 확인 중에도 main을 그리지 않는다', () => {
+  state = { status: 'loading' };
+  render(<AuthGate fallback="header">x</AuthGate>);
+  expect(screen.getByRole('banner')).toBeInTheDocument();
+  expect(screen.queryByRole('main')).toBeNull();
+  expect(screen.queryByText('x')).toBeNull();
+});
