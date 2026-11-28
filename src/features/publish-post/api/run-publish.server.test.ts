@@ -208,7 +208,7 @@ test('토큰이 없거나 만료됐으면 Meta를 부르지 않고 실패로 남
     expect(await runPublish(t.deps, NOW)).toEqual({ published: 0, failed: 1 });
     expect(t.igCalls).toEqual([]);
     expect(t.store.get('p1')?.error).toContain(
-      '인스타그램: Meta 연결이 만료됐습니다. 설정에서 다시 연결하세요.',
+      '인스타그램: Meta 연결이 만료됐습니다. 개발 담당에게 알려 주세요.',
     );
   }
 });

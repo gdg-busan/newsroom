@@ -63,7 +63,9 @@ test.describe('운영진 화면', () => {
       ready: async (p) => {
         await expect(p.getByRole('button', { name: `${SEED.operator} 삭제` })).toBeVisible();
         // `/api/meta/connection`이 Admin SDK로 에뮬레이터 토큰을 검증해 응답한다.
-        await expect(p.getByText('연결되지 않았습니다.')).toHaveCount(2);
+        await expect(
+          p.getByText('아직 연결되지 않았습니다. 개발 담당에게 알려 주세요'),
+        ).toHaveCount(2);
       },
     },
   ];

@@ -34,7 +34,12 @@ export type MetaConnection = z.infer<typeof metaConnectionSchema>;
 /** 토큰을 빼고 화면에 보일 값만 남긴다. */
 export function toConnectionStatus(c: MetaConnection): MetaConnectionStatus {
   const pick = (a: MetaAccount | null) =>
-    a && { username: a.username, expiresAt: a.expiresAt, refreshFailedAt: a.refreshFailedAt };
+    a && {
+      username: a.username,
+      expiresAt: a.expiresAt,
+      refreshedAt: a.refreshedAt,
+      refreshFailedAt: a.refreshFailedAt,
+    };
   return { instagram: pick(c.instagram), threads: pick(c.threads) };
 }
 

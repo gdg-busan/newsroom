@@ -9,6 +9,6 @@ export {
 export { AllowlistForm } from './ui/allowlist-form';
 export { CapForm } from './ui/cap-form';
 export { DomainsForm } from './ui/domains-form';
-export { MetaConnectionForm, MetaConnectionWarning } from './ui/meta-connection-form';
+export { MetaConnectionStatus, MetaConnectionWarning } from './ui/meta-connection-form';
 export { PhrasesForm } from './ui/phrases-form';
 export { StyleSamplesForm } from './ui/style-samples-form';

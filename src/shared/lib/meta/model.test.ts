@@ -5,6 +5,7 @@ const NOW = new Date('2026-11-28T00:00:00Z');
 const acct = (o: Partial<MetaAccountStatus> = {}): MetaAccountStatus => ({
   username: 'gdgbusan',
   expiresAt: '2027-01-27T00:00:00.000Z',
+  refreshedAt: '2026-11-01T00:00:00Z',
   refreshFailedAt: null,
   ...o,
 });

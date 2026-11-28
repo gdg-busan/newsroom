@@ -20,7 +20,7 @@ export const channelPublishSchema = z.object({
 });
 export type ChannelPublish = z.infer<typeof channelPublishSchema>;
 
-export const META_EXPIRED_MESSAGE = 'Meta 연결이 만료됐습니다. 설정에서 다시 연결하세요.';
+export const META_EXPIRED_MESSAGE = 'Meta 연결이 만료됐습니다. 개발 담당에게 알려 주세요.';
 /** 고치기 전 내용의 컨테이너가 이미 게시됐을 수 있는 채널. 주소를 추측하지 않고 사람이 확인하게 한다. */
 export const META_STALE_PUBLISHED_MESSAGE =
   '예전 내용이 이미 게시됐을 수 있습니다. 계정을 확인하고 직접 올리기로 기록해 주세요';
@@ -33,6 +33,7 @@ export type MetaAccountStatus = {
   username: string;
   /** `null`은 만료 없음. */
   expiresAt: string | null;
+  refreshedAt: string;
   refreshFailedAt: string | null;
 };
 export type MetaConnectionStatus = Record<MetaPlatform, MetaAccountStatus | null>;
@@ -45,8 +46,8 @@ export function metaWarning(account: MetaAccountStatus, now: Date): string | nul
   const left = Date.parse(account.expiresAt) - now.getTime();
   if (left <= 0) return META_EXPIRED_MESSAGE;
   if (account.refreshFailedAt)
-    return '토큰 갱신에 실패했습니다. 만료 전에 설정에서 다시 연결하세요.';
-  if (left <= META_WARN_BEFORE_MS) return '14일 안에 연결이 만료됩니다. 설정에서 다시 연결하세요.';
+    return '토큰 갱신에 실패했습니다. 만료 전에 개발 담당에게 알려 주세요.';
+  if (left <= META_WARN_BEFORE_MS) return '14일 안에 연결이 만료됩니다. 개발 담당에게 알려 주세요.';
   return null;
 }
 
