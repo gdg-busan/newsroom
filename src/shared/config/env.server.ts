@@ -3,7 +3,7 @@ import { z } from 'zod';
 const serverSchema = z.object({
   FIREBASE_SERVICE_ACCOUNT_JSON: z.string().min(1),
   ANTHROPIC_API_KEY: z.string().min(1),
-  // GitHub Actions 작업(`scripts/*`)은 위 두 값만 주입받는다. 아래 값은 쓰는 쪽에서 확인한다.
+  // 아래 값은 작업마다 필요한 것만 주입한다. 쓰는 쪽의 접근자가 확인한다.
   CARD_SIGNING_SECRET: z.string().min(1).optional(),
   GITHUB_DISPATCH_TOKEN: z.string().min(1).optional(),
   APP_BASE_URL: z.url().optional(),
@@ -15,13 +15,22 @@ export function serverEnv() {
   return serverSchema.parse(process.env);
 }
 
-const required = (name: 'CARD_SIGNING_SECRET' | 'GITHUB_DISPATCH_TOKEN' | 'APP_BASE_URL') => () => {
-  const value = serverEnv()[name];
+type RequiredKey =
+  | 'FIREBASE_SERVICE_ACCOUNT_JSON'
+  | 'CARD_SIGNING_SECRET'
+  | 'GITHUB_DISPATCH_TOKEN'
+  | 'APP_BASE_URL';
+
+// 자기 변수만 확인한다. 게시 작업처럼 Anthropic 키가 없는 실행에서도 필요한 값만 읽기 위해서다.
+const required = (name: RequiredKey) => () => {
+  const value = process.env[name];
   if (!value) throw new Error(`${name} 환경 변수가 필요합니다`);
-  return value;
+  // 값이 있으므로 optional 스키마도 문자열을 돌려준다. 형식(예: URL)은 스키마가 검사한다.
+  return serverSchema.shape[name].parse(value) as string;
 };
 
-/** Vercel 서버에서만 쓰는 값. 없으면 쓰는 자리에서 바로 던진다. */
+export const firebaseServiceAccountJson = required('FIREBASE_SERVICE_ACCOUNT_JSON');
+/** Vercel 서버와 게시 작업에서 쓰는 값. 없으면 쓰는 자리에서 바로 던진다. */
 export const cardSigningSecret = required('CARD_SIGNING_SECRET');
 export const githubDispatchToken = required('GITHUB_DISPATCH_TOKEN');
 export const appBaseUrl = required('APP_BASE_URL');

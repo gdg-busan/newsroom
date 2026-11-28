@@ -7,8 +7,14 @@ service cloud.firestore {
         && request.auth.token.email in get(/databases/$(database)/documents/config/settings).data.allowlist;
     }
 
-    match /{document=**} {
-      allow read, write: if isOperator();
+    // 서버 전용(Meta 토큰 등). Admin SDK만 읽고 쓴다.
+    match /system/{doc} {
+      allow read, write: if false;
+    }
+
+    // 규칙은 하나라도 허용하면 통과하므로 전체 허용에서 system을 뺀다.
+    match /{collection}/{rest=**} {
+      allow read, write: if isOperator() && collection != 'system';
     }
   }
 }

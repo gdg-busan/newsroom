@@ -15,7 +15,9 @@ export type PostAction =
       previousContent: PostContent;
       log: RevisionLogEntry;
     }
-  | { type: 'undoRevision'; bannedPhrases?: string[] };
+  | { type: 'undoRevision'; bannedPhrases?: string[] }
+  | { type: 'retryPublish' }
+  | { type: 'switchToManual' };
 
 export class TransitionError extends Error {
   constructor(message: string) {
@@ -83,6 +85,17 @@ export function transition(post: Post, action: PostAction): Post {
         previousContent: action.previousContent,
         revisionLog: [...post.revisionLog, action.log].slice(-REVISION_LOG_MAX),
       };
+    case 'retryPublish':
+      if (status !== 'failed' || post.publishMode !== 'auto')
+        throw new TransitionError('자동 발행에 실패한 글만 다시 시도할 수 있습니다');
+      // 채널별 상태(`publish`)는 그대로 둔다. 성공한 채널은 건너뛰고 실패한 채널은 저장된 컨테이너부터 잇는다.
+      return { ...post, status: 'approved', error: null };
+    case 'switchToManual':
+      if (status !== 'approved' && !(status === 'failed' && post.publishMode === 'auto'))
+        throw new TransitionError(
+          '승인한 글이나 자동 발행에 실패한 글만 직접 올리기로 바꿀 수 있습니다',
+        );
+      return { ...post, status: 'approved', publishMode: 'manual', error: null };
     case 'undoRevision': {
       if (status === 'posted' || status === 'generating')
         throw new TransitionError('게시 완료됐거나 만드는 중인 글은 고칠 수 없습니다');

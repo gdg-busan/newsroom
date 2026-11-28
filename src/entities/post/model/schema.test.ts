@@ -66,3 +66,12 @@ test('저장된 글은 길이 제한을 넘어도 읽는다', () => {
   expect(postContentSchema.safeParse(long).success).toBe(true);
   expect(postSchema.safeParse(makePost({ content: long })).success).toBe(true);
 });
+
+test('발행 상태가 없는 예전 글은 두 채널 모두 null로 읽는다', () => {
+  const { publish: _p, ...old } = makePost();
+  expect(postSchema.parse(old).publish).toEqual({
+    instagram: null,
+    threads: null,
+    lockedUntil: null,
+  });
+});

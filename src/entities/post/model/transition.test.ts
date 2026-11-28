@@ -167,3 +167,43 @@ test('되돌리면 이전 내용으로 돌아가고 이전 내용은 비우며 �
 test('되돌릴 내용이 없으면 되돌릴 수 없다', () => {
   expect(() => transition(makePost(), { type: 'undoRevision' })).toThrow(TransitionError);
 });
+
+const igPublished = {
+  state: 'published',
+  containerId: 'c1',
+  mediaId: 'm1',
+  permalink: 'https://www.instagram.com/p/abc/',
+  error: null,
+  attemptedAt: null,
+} as const;
+
+test('자동 발행에 실패한 글은 다시 시도하면 승인으로 돌아가고 성공한 채널 상태는 그대로다', () => {
+  const failed = makePost({
+    status: 'failed',
+    publishMode: 'auto',
+    error: '스레드: 실패',
+    publish: { instagram: igPublished, threads: null, lockedUntil: null },
+  });
+  const p = transition(failed, { type: 'retryPublish' });
+  expect(p).toMatchObject({ status: 'approved', publishMode: 'auto', error: null });
+  expect(p.publish.instagram).toEqual(igPublished);
+  // 생성에 실패한 글(발행 방식 없음)은 다시 발행할 수 없다.
+  expect(() => transition(makePost({ status: 'failed' }), { type: 'retryPublish' })).toThrow(
+    TransitionError,
+  );
+});
+
+test('직접 올리기로 바꾸면 승인 상태로 남고 발행 방식만 바뀐다', () => {
+  for (const status of ['failed', 'approved'] as const) {
+    const p = transition(makePost({ status, publishMode: 'auto', error: 'x' }), {
+      type: 'switchToManual',
+    });
+    expect(p).toMatchObject({ status: 'approved', publishMode: 'manual', error: null });
+  }
+  expect(() => transition(makePost({ status: 'draft' }), { type: 'switchToManual' })).toThrow(
+    TransitionError,
+  );
+  expect(() => transition(makePost({ status: 'failed' }), { type: 'switchToManual' })).toThrow(
+    TransitionError,
+  );
+});

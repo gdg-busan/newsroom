@@ -1,5 +1,11 @@
 import { afterEach, expect, test, vi } from 'vitest';
-import { githubDispatchToken, serverEnv, ticketaApiKey } from './env.server';
+import {
+  appBaseUrl,
+  firebaseServiceAccountJson,
+  githubDispatchToken,
+  serverEnv,
+  ticketaApiKey,
+} from './env.server';
 
 const server = {
   FIREBASE_SERVICE_ACCOUNT_JSON: '{}',
@@ -45,4 +51,16 @@ test('티켓타코 키는 다른 서버 변수가 없어도 읽고, 없으면 nu
   expect(ticketaApiKey()).toBeNull();
   vi.stubEnv('TICKETA_API_KEY', 'ttsk_x');
   expect(ticketaApiKey()).toBe('ttsk_x');
+});
+
+test('게시 작업은 Anthropic 키 없이 Firebase·카드 변수만으로 읽는다', () => {
+  vi.stubEnv('ANTHROPIC_API_KEY', '');
+  vi.stubEnv('FIREBASE_SERVICE_ACCOUNT_JSON', '{}');
+  vi.stubEnv('APP_BASE_URL', 'https://example.com');
+  expect(firebaseServiceAccountJson()).toBe('{}');
+  expect(appBaseUrl()).toBe('https://example.com');
+  vi.stubEnv('APP_BASE_URL', 'not a url');
+  expect(() => appBaseUrl()).toThrow();
+  vi.stubEnv('FIREBASE_SERVICE_ACCOUNT_JSON', '');
+  expect(() => firebaseServiceAccountJson()).toThrow('FIREBASE_SERVICE_ACCOUNT_JSON');
 });

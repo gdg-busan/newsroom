@@ -24,6 +24,8 @@ const FIELDS = {
     'checkContext',
   ],
   undoRevision: ['status', 'publishMode', 'content', 'issues', 'previousContent'],
+  retryPublish: ['status', 'error'],
+  switchToManual: ['status', 'publishMode', 'error'],
 } as const satisfies Record<PostAction['type'], (keyof Post)[]>;
 
 const pick = (next: Post, type: PostAction['type']) =>

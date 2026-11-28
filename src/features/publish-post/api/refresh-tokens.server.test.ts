@@ -1,0 +1,83 @@
+import { expect, test } from 'vitest';
+import type { MetaPlatform } from '@/shared/lib/meta';
+import type { MetaAccount, MetaConnection } from '@/shared/lib/meta/tokens.server';
+import { type RefreshDeps, refreshTokens } from './refresh-tokens.server';
+
+const NOW = new Date('2026-12-07T23:00:00Z');
+const account = (o: Partial<MetaAccount> = {}): MetaAccount => ({
+  userId: 'u',
+  username: 'gdgbusan',
+  token: 'old',
+  expiresAt: '2027-01-01T00:00:00Z',
+  refreshedAt: '2026-11-30T00:00:00Z',
+  refreshFailedAt: null,
+  ...o,
+});
+
+function setup(connection: MetaConnection, refresh: RefreshDeps['refresh']) {
+  const saved: [MetaPlatform, string, MetaAccount][] = [];
+  const deps: RefreshDeps = {
+    load: async () => connection,
+    replace: async (platform, prevToken, next) => {
+      saved.push([platform, prevToken, next]);
+      return true;
+    },
+    refresh,
+  };
+  return { deps, saved };
+}
+
+test('24시간이 지난 토큰을 갱신해 새 토큰과 만료 시각을 저장한다', async () => {
+  const calls: [MetaPlatform, string][] = [];
+  const t = setup(
+    { instagram: account(), threads: account({ token: 'th-old' }) },
+    async (p, token) => {
+      calls.push([p, token]);
+      return { token: `${p}-new`, expiresInSec: 5_184_000 };
+    },
+  );
+  expect(await refreshTokens(t.deps, NOW)).toEqual({ refreshed: 2, failed: 0 });
+  expect(calls).toEqual([
+    ['instagram', 'old'],
+    ['threads', 'th-old'],
+  ]);
+  expect(t.saved[0]).toEqual([
+    'instagram',
+    'old',
+    account({
+      token: 'instagram-new',
+      expiresAt: '2027-02-05T23:00:00.000Z',
+      refreshedAt: NOW.toISOString(),
+    }),
+  ]);
+});
+
+test('발급·갱신 후 24시간이 안 됐거나 연결이 없으면 건너뛴다', async () => {
+  const t = setup(
+    { instagram: account({ refreshedAt: '2026-12-07T00:00:00Z' }), threads: null },
+    async () => {
+      throw new Error('호출되면 안 된다');
+    },
+  );
+  expect(await refreshTokens(t.deps, NOW)).toEqual({ refreshed: 0, failed: 0 });
+  expect(t.saved).toEqual([]);
+});
+
+test('갱신이 실패해도 기존 토큰은 지우지 않고 실패 시각만 남긴다', async () => {
+  const t = setup({ instagram: account(), threads: null }, async () => {
+    throw new Error('400');
+  });
+  expect(await refreshTokens(t.deps, NOW)).toEqual({ refreshed: 0, failed: 1 });
+  expect(t.saved).toEqual([['instagram', 'old', account({ refreshFailedAt: NOW.toISOString() })]]);
+});
+
+test('이미 만료된 토큰은 갱신할 수 없어 실패로 남긴다', async () => {
+  const t = setup(
+    { instagram: account({ expiresAt: '2026-12-01T00:00:00Z' }), threads: null },
+    async () => {
+      throw new Error('호출되면 안 된다');
+    },
+  );
+  expect(await refreshTokens(t.deps, NOW)).toEqual({ refreshed: 0, failed: 1 });
+  expect(t.saved[0][2].token).toBe('old');
+});
