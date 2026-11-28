@@ -57,6 +57,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       const { material, info } = buildEventMaterial(
         eventSchema.parse({ ...eventSnap.data(), id: eventSnap.id }),
         post.stage,
+        post.countdownDay,
       );
       checkContext = { info, sources: post.sources, material };
     }

@@ -115,6 +115,12 @@ test('행사 글은 지금 행사 정보로 재료와 검사 재료를 새로 �
   expect(post.checkContext.info).toEqual({ date: '2026-11-21' });
 });
 
+test('카운트다운 글은 D-값을 재료에 넣는다', async () => {
+  store().set('posts/p1', { ...base, stage: 'countdown', countdownDay: 7 });
+  const { post } = await (await call(ok)).json();
+  expect(post.checkContext.material).toContain('D-7');
+});
+
 test('Claude가 일하는 사이 글이 바뀌면 409이고 덮어쓰지 않는다', async () => {
   mocks.structured.mockImplementation(async () => {
     store().set('posts/p1', { ...base, updatedAt: 't2', operatorMemo: '다른 사람이 고침' });
