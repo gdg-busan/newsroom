@@ -106,3 +106,24 @@ test('언마운트하면 대기 중인 입력을 저장하고 잠금을 푼다',
   await waitFor(() => expect(repo.releaseBlock).toHaveBeenCalledWith('m1', 'b1', 'b@gdg.dev'));
   expect(repo.saveBlockText).toHaveBeenCalledWith('m1', 'b1', 'abc', 'b@gdg.dev');
 });
+
+test('잠기지 않아도 알림 영역은 숨기지 않고 접근성 트리에 둔다', () => {
+  mount();
+  const region = screen.getByRole('status');
+  expect(region).toBeEmptyDOMElement();
+  expect(region.className).not.toMatch(/hidden/);
+});
+
+test('잠금 안내는 오류색이 아닌 보조 글자색과 숨긴 자물쇠 아이콘으로 보인다', () => {
+  render(
+    <BlockEditor
+      meetingId="m1"
+      email="b@gdg.dev"
+      block={makeBlock({ editingBy: 'a@gdg.dev', editingUntil: Date.now() + LOCK_MS })}
+    />,
+  );
+  const notice = screen.getByText('a@gdg.dev님 편집 중');
+  expect(notice).toHaveClass('text-muted');
+  expect(notice).not.toHaveClass('text-error');
+  expect(notice.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+});

@@ -44,9 +44,11 @@ type Props = {
   event: Event;
   ops: EventOps;
   onSave: (next: Event, ops: EventOps) => void | Promise<void>;
+  /** 저장 결과 안내. 저장 버튼 옆 알림 영역에 보인다. */
+  status?: string;
 };
 
-export function EventForm({ event, ops, onSave }: Props) {
+export function EventForm({ event, ops, onSave, status = '' }: Props) {
   const {
     register,
     handleSubmit,
@@ -178,10 +180,13 @@ export function EventForm({ event, ops, onSave }: Props) {
       <TextSection id="retro" heading="회고" name="retro" register={register} />
       <TextSection id="survey" heading="만족도 요약" name="surveySummary" register={register} />
 
-      <div className="border-t border-line pt-5">
+      <div className="flex flex-wrap items-center gap-3 border-t border-line pt-5">
         <Button type="submit" disabled={isSubmitting}>
           저장
         </Button>
+        <p role="status" className="text-[13px] text-muted">
+          {status}
+        </p>
       </div>
     </form>
   );

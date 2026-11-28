@@ -48,9 +48,6 @@ export function EventDetail({ id }: { id: string }) {
           </div>
           <h1>{current.title}</h1>
         </div>
-        <div aria-live="polite" className="text-[13px] empty:hidden">
-          {announcement}
-        </div>
         {saveError && <ErrorText role="alert">{saveError}</ErrorText>}
         {ops.isError ? (
           <ErrorText role="alert">운영 정보를 불러오지 못했습니다.</ErrorText>
@@ -58,6 +55,7 @@ export function EventDetail({ id }: { id: string }) {
           <EventForm
             event={current}
             ops={ops.data}
+            status={announcement}
             onSave={async (next, nextOps) => {
               setSaveError('');
               setAnnouncement('');

@@ -21,5 +21,8 @@ export const notoSerifKr = Noto_Serif_KR({
 export const googleSansCode = Google_Sans_Code({
   subsets: ['latin'],
   display: 'swap',
+  // next/font에 이 글꼴의 대체 글꼴 보정값이 없어 보정을 끄고 대체 글꼴을 직접 정한다.
+  adjustFontFallback: false,
+  fallback: ['ui-monospace', 'monospace'],
   variable: '--font-google-sans-code',
 });

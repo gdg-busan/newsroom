@@ -59,3 +59,13 @@ test('행사 색을 글자 라벨이 있는 라디오로 고르고 저장한다'
   await waitFor(() => expect(onSave).toHaveBeenCalledOnce());
   expect(onSave.mock.calls[0][0].color).toBe('yellow');
 });
+
+test('저장 안내는 저장 버튼 옆의 숨기지 않은 알림 영역에 나온다', () => {
+  const { rerender } = render(<EventForm event={makeEvent()} ops={ops} onSave={vi.fn()} />);
+  const region = screen.getByRole('status');
+  expect(region).toBeEmptyDOMElement();
+  expect(region.className).not.toMatch(/hidden/);
+  expect(screen.getByRole('button', { name: '저장' }).parentElement).toContainElement(region);
+  rerender(<EventForm event={makeEvent()} ops={ops} onSave={vi.fn()} status="저장했습니다" />);
+  expect(screen.getByRole('status')).toHaveTextContent('저장했습니다');
+});

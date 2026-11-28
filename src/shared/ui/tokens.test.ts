@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import { contrastRatio } from '@/shared/lib/a11y';
 import { EVENT_TONES } from './event-color';
@@ -26,4 +27,12 @@ test('모든 상태 표시 글자는 바탕 대비 4.5:1 이상이다', () => {
 test('행사 연한 톤 위 잉크 글자는 4.5:1 이상이다', () => {
   for (const t of Object.values(EVENT_TONES))
     expect(contrastRatio(TOKENS.ink, t.pastel)).toBeGreaterThanOrEqual(4.5);
+});
+
+test('globals.css의 @theme 색 변수는 TOKENS와 같은 값이다', () => {
+  const css = readFileSync('app/globals.css', 'utf8');
+  for (const [name, hex] of Object.entries(TOKENS)) {
+    const match = css.match(new RegExp(`--color-${name}:\\s*(#[0-9a-fA-F]{6});`));
+    expect(match?.[1].toUpperCase(), name).toBe(hex);
+  }
 });

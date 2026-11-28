@@ -25,8 +25,13 @@ export function BlockEditor({ meetingId, block, email }: Props) {
         onBlur={onBlur}
       />
       {error && <ErrorText role="alert">{error}</ErrorText>}
-      <div role="status" className="empty:hidden">
-        {locked && <ErrorText icon={LockKeyhole}>{`${block.editingBy}님 편집 중`}</ErrorText>}
+      <div role="status">
+        {locked && (
+          <p className="flex items-center gap-1.5 text-[13px] text-muted">
+            <LockKeyhole aria-hidden="true" className="size-3.5 shrink-0" />
+            {`${block.editingBy}님 편집 중`}
+          </p>
+        )}
       </div>
     </div>
   );
