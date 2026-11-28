@@ -1,4 +1,5 @@
 import {
+  DEFAULT_BANNED_PHRASES,
   type Post,
   type PostAction,
   type PostContent,
@@ -13,7 +14,7 @@ const FIELDS = {
   unapprove: ['status', 'publishMode'],
   reject: ['status'],
   markPosted: ['status', 'publishedUrls'],
-  edit: ['status', 'publishMode', 'content', 'issues', 'publish'],
+  edit: ['status', 'publishMode', 'content', 'issues', 'previousContent', 'publish'],
   revise: [
     'status',
     'publishMode',
@@ -42,7 +43,7 @@ export async function applyPostAction(post: Post, action: PostAction): Promise<v
   );
 }
 
-/** 고친 글을 현재 메모와 금지 표현으로 다시 검사해 초안으로 저장한다. */
+/** 고친 글을 현재 메모와 금지 표현으로 다시 검사해 초안으로 저장한다. 금지 표현이 비어 있으면 생성과 같이 기본 목록을 쓴다. */
 export async function savePostEdit(
   post: Post,
   input: { content: PostContent; operatorMemo: string; bannedPhrases: string[] },
@@ -52,7 +53,7 @@ export async function savePostEdit(
     const issues = runChecks(input.content, {
       ...ctx,
       operatorMemo: input.operatorMemo,
-      bannedPhrases: input.bannedPhrases,
+      bannedPhrases: input.bannedPhrases.length ? input.bannedPhrases : DEFAULT_BANNED_PHRASES,
     });
     const next = transition(fresh, { type: 'edit', content: input.content, issues });
     return { ...pick(next, 'edit'), operatorMemo: input.operatorMemo };
