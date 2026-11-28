@@ -5,8 +5,8 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { type Event, getEventOps, subscribeEvent } from '@/entities/event';
 import { type Meeting, subscribeMeetings } from '@/entities/meeting';
-import { type Post, PostStatusTag, STAGE_LABELS, subscribePosts } from '@/entities/post';
 import { EventForm, saveEvent } from '@/features/edit-event';
+import { StagePosts } from '@/features/generate-post';
 import { useFirestoreQuery } from '@/shared/lib/query';
 import { ErrorText } from '@/shared/ui/error-text';
 import { EVENT_COLOR_LABELS, EVENT_TONES } from '@/shared/ui/event-color';
@@ -18,9 +18,6 @@ export function EventDetail({ id }: { id: string }) {
   const ops = useQuery({ queryKey: ['events', id, 'ops'], queryFn: () => getEventOps(id) });
   const meetings = useFirestoreQuery<Meeting[]>(['meetings', { eventId: id }], (onData, onError) =>
     subscribeMeetings({ eventId: id }, onData, onError),
-  );
-  const posts = useFirestoreQuery<Post[]>(['posts', { eventId: id }], (onData, onError) =>
-    subscribePosts({ eventId: id }, onData, onError),
   );
   const [announcement, setAnnouncement] = useState('');
   const [saveError, setSaveError] = useState('');
@@ -98,23 +95,7 @@ export function EventDetail({ id }: { id: string }) {
           <h2 id="sec-posts" className="mb-2 text-base">
             게시글
           </h2>
-          {posts.isError ? (
-            <ErrorText role="alert">게시글을 불러오지 못했습니다.</ErrorText>
-          ) : posts.data?.length ? (
-            <ul>
-              {posts.data.map((p) => (
-                <li
-                  key={p.id}
-                  className="flex items-center justify-between gap-3 border-t border-line py-3"
-                >
-                  <Link href={`/posts/${p.id}`}>{p.stage ? STAGE_LABELS[p.stage] : '게시글'}</Link>
-                  <PostStatusTag status={p.status} />
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="text-sm text-muted">게시글이 없습니다.</p>
-          )}
+          <StagePosts event={current} />
         </section>
       </aside>
     </div>

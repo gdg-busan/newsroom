@@ -1,4 +1,4 @@
-import { collection, onSnapshot, query, where } from 'firebase/firestore';
+import { collection, doc, onSnapshot, query, updateDoc, where } from 'firebase/firestore';
 import { getDb } from '@/shared/lib/firebase';
 import { type Post, postSchema } from '../model/schema';
 
@@ -19,4 +19,27 @@ export function subscribePosts(
     },
     onError,
   );
+}
+
+/** 문서가 없으면 `null`. */
+export function subscribePost(
+  id: string,
+  onData: (data: Post | null) => void,
+  onError: (e: Error) => void,
+) {
+  return onSnapshot(
+    doc(getDb(), 'posts', id),
+    (snap) => {
+      try {
+        onData(snap.exists() ? postSchema.parse({ ...snap.data(), id: snap.id }) : null);
+      } catch (e) {
+        onError(e as Error);
+      }
+    },
+    onError,
+  );
+}
+
+export function updatePost(id: string, patch: Partial<Omit<Post, 'id'>>) {
+  return updateDoc(doc(getDb(), 'posts', id), patch);
 }

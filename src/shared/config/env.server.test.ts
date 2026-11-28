@@ -22,3 +22,9 @@ test('필수 서버 변수가 없으면 던진다', () => {
   vi.stubEnv('ANTHROPIC_API_KEY', '');
   expect(() => serverEnv()).toThrow();
 });
+
+test('작업 스크립트는 Firebase·Anthropic 변수만으로 읽는다', () => {
+  vi.stubEnv('FIREBASE_SERVICE_ACCOUNT_JSON', '{}');
+  vi.stubEnv('ANTHROPIC_API_KEY', 'k');
+  expect(serverEnv().GITHUB_DISPATCH_TOKEN).toBeUndefined();
+});

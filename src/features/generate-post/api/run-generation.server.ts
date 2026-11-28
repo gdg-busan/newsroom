@@ -1,0 +1,73 @@
+import type { Firestore } from 'firebase-admin/firestore';
+import { eventSchema } from '@/entities/event';
+import { postSchema, STAGE_LABELS } from '@/entities/post';
+import { styleSampleSchema } from '@/entities/style-sample';
+import {
+  BudgetExceededError,
+  type ClaudeCaller,
+  ClaudeContinuationLimitError,
+  ClaudeFormatError,
+  ClaudeRefusalError,
+} from '@/shared/lib/claude/client.server';
+import { buildEventMaterial } from '../model/material';
+import { generatePost } from './pipeline.server';
+
+type Deps = { db: Firestore; caller: ClaudeCaller };
+
+const REASONS = {
+  budget: '이번 달 Claude 사용 한도에 도달했습니다',
+  refusal: 'Claude가 이 글을 만들지 않았습니다. 재료를 확인한 뒤 다시 시도해 주세요',
+  format: 'Claude 응답 형식이 맞지 않았습니다. 다시 시도해 주세요',
+  unknown: '초안을 만들지 못했습니다. 다시 시도해 주세요',
+};
+
+function reasonOf(e: unknown): string | null {
+  if (e instanceof BudgetExceededError) return REASONS.budget;
+  if (e instanceof ClaudeRefusalError) return REASONS.refusal;
+  if (e instanceof ClaudeFormatError || e instanceof ClaudeContinuationLimitError) {
+    return REASONS.format;
+  }
+  return null;
+}
+
+/**
+ * 행사 글 한 건을 만든다. 재료는 실행 시점의 행사 문서에서 다시 계산한다.
+ * Claude 쪽 실패는 글을 `failed`로 기록하고 끝낸다. 그 밖의 오류는 기록한 뒤 다시 던진다.
+ * 글 내용·재료는 로그에 남기지 않는다.
+ */
+export async function runGeneration(postId: string, { db, caller }: Deps): Promise<void> {
+  const postRef = db.doc(`posts/${postId}`);
+  const snap = await postRef.get();
+  if (!snap.exists) throw new Error('글을 찾을 수 없습니다');
+  const post = postSchema.parse({ ...snap.data(), id: postId });
+  const fail = (error: string) => postRef.update({ status: 'failed', error });
+
+  try {
+    if (post.kind !== 'event' || !post.eventId || !post.stage) {
+      throw new Error('행사 글이 아닙니다');
+    }
+    const [eventSnap, samples, settings] = await Promise.all([
+      db.doc(`events/${post.eventId}`).get(),
+      db.collection('styleSamples').get(),
+      db.doc('config/settings').get(),
+    ]);
+    if (!eventSnap.exists) throw new Error('행사를 찾을 수 없습니다');
+    const event = eventSchema.parse({ ...eventSnap.data(), id: eventSnap.id });
+    const { material, info, usedFields } = buildEventMaterial(event, post.stage);
+    const { content, issues } = await generatePost(caller, {
+      kind: 'event',
+      stageOrTopic: STAGE_LABELS[post.stage],
+      material,
+      info,
+      sources: post.sources,
+      operatorMemo: post.operatorMemo,
+      styleSamples: samples.docs.map((d) => styleSampleSchema.parse({ ...d.data(), id: d.id })),
+      bannedPhrases: settings.data()?.bannedPhrases ?? [],
+    });
+    await postRef.update({ content, issues, usedFields, status: 'draft', error: null });
+  } catch (e) {
+    const reason = reasonOf(e);
+    await fail(reason ?? REASONS.unknown);
+    if (!reason) throw e;
+  }
+}
