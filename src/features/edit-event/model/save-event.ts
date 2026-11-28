@@ -1,6 +1,7 @@
 import { collection, doc, getDocs, query, where, writeBatch } from 'firebase/firestore';
 import { changedConfirmedKeys, type Event, type EventOps } from '@/entities/event';
 import { type Post, postSchema, postsNeedingRecheck } from '@/entities/post';
+import { nowSeoulIso } from '@/shared/lib/date';
 import { getDb } from '@/shared/lib/firebase';
 
 /**
@@ -25,7 +26,10 @@ export async function saveEvent(
     const byId = new Map(posts.map((p) => [p.id, p]));
     for (const postId of postsNeedingRecheck(posts, changed)) {
       if (byId.get(postId)?.status === 'needsRecheck') continue;
-      batch.update(doc(getDb(), 'posts', postId), { status: 'needsRecheck' });
+      batch.update(doc(getDb(), 'posts', postId), {
+        status: 'needsRecheck',
+        updatedAt: nowSeoulIso(),
+      });
       recheckCount += 1;
     }
   }

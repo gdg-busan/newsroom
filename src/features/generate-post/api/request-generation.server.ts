@@ -46,6 +46,7 @@ export async function markGenerating(
         operatorMemo: operatorMemo ?? '',
         error: null,
         generationStartedAt: startedAt,
+        updatedAt: startedAt,
       });
       tx.set(ref, fields);
       return null;
@@ -63,6 +64,7 @@ export async function markGenerating(
       status: 'generating',
       error: null,
       generationStartedAt: startedAt,
+      updatedAt: startedAt,
       ...(operatorMemo !== undefined && { operatorMemo }),
     });
     // 멈춘 작업이던 글은 되돌릴 이전 상태가 없으므로 실패로 둔다.
@@ -98,6 +100,7 @@ export async function requestGeneration(
         status: previous ?? 'failed',
         error: '초안 작업을 시작하지 못했습니다',
         generationStartedAt: null,
+        updatedAt: nowSeoulIso(),
       })
       .catch(() => {});
     throw new GenerationDispatchError();

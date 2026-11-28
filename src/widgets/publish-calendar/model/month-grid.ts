@@ -19,7 +19,8 @@ export function monthGrid(month: string, posts: Post[]): Cell[][] {
   const end = last + (6 - weekday(last)) * DAY_MS;
 
   const byDate = new Map<string, Post[]>();
-  for (const p of posts) {
+  const when = (p: Post) => Date.parse(p.scheduledAt ?? p.createdAt);
+  for (const p of [...posts].sort((a, b) => when(a) - when(b) || a.id.localeCompare(b.id))) {
     const date = seoulDate(p.scheduledAt ?? p.createdAt);
     byDate.set(date, [...(byDate.get(date) ?? []), p]);
   }

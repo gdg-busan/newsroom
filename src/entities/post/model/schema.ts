@@ -99,6 +99,8 @@ export const postSchema = z.object({
   error: z.string().nullable(),
   /** `generating`으로 바꾼 시각(ISO). 작업이 멈췄는지 판단하는 기준이다. */
   generationStartedAt: z.string().nullable().default(null),
+  /** 마지막으로 쓴 시각(ISO). 보던 글이 그사이 바뀌었는지 알아내는 데 쓴다. */
+  updatedAt: z.string().nullable().default(null),
   /** 승인할 때 고른 발행 방식. 승인 전에는 `null`. */
   publishMode: z.enum(['manual', 'auto']).nullable().default(null),
   /** 글을 만들 때 쓴 재료. 운영진이 고친 뒤 `runChecks`를 다시 돌리는 데 쓴다. */

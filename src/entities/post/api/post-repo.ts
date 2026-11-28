@@ -1,4 +1,15 @@
-import { and, collection, doc, onSnapshot, or, query, updateDoc, where } from 'firebase/firestore';
+import {
+  and,
+  collection,
+  doc,
+  onSnapshot,
+  or,
+  query,
+  runTransaction,
+  updateDoc,
+  where,
+} from 'firebase/firestore';
+import { nowSeoulIso } from '@/shared/lib/date';
 import { getDb } from '@/shared/lib/firebase';
 import { type Post, postSchema } from '../model/schema';
 
@@ -63,4 +74,30 @@ export function subscribePost(
 
 export function updatePost(id: string, patch: Partial<Omit<Post, 'id'>>) {
   return updateDoc(doc(getDb(), 'posts', id), patch);
+}
+
+export class StalePostError extends Error {
+  constructor() {
+    super('다른 사람이 글을 고쳤습니다. 새로고침 후 다시 시도해 주세요');
+    this.name = 'StalePostError';
+  }
+}
+
+/**
+ * 사용자가 본 글(`seenUpdatedAt`)이 그대로일 때만 쓴다. 최신 문서를 읽어 `build`에 넘기고,
+ * 그 결과를 `updatedAt`과 함께 저장한다. 그사이 바뀌었으면 `StalePostError`.
+ */
+export async function updatePostIfUnchanged(
+  id: string,
+  seenUpdatedAt: string | null,
+  build: (fresh: Post) => Partial<Omit<Post, 'id'>>,
+) {
+  const ref = doc(getDb(), 'posts', id);
+  await runTransaction(getDb(), async (tx) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists()) throw new Error('글을 찾을 수 없습니다');
+    const fresh = postSchema.parse({ ...snap.data(), id });
+    if (fresh.updatedAt !== seenUpdatedAt) throw new StalePostError();
+    tx.update(ref, { ...build(fresh), updatedAt: nowSeoulIso() });
+  });
 }

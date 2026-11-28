@@ -9,7 +9,7 @@ import { Button } from '@/shared/ui/button';
 
 const LINKS = [
   { href: '/events', label: '행사' },
-  { href: '/calendar', label: '캘린더' },
+  { href: '/calendar', label: '발행 달력' },
   { href: '/settings', label: '설정' },
 ];
 

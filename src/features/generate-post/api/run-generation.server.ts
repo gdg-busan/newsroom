@@ -8,6 +8,7 @@ import {
   ClaudeFormatError,
   ClaudeRefusalError,
 } from '@/shared/lib/claude/client.server';
+import { nowSeoulIso } from '@/shared/lib/date';
 import { buildEventMaterial } from '../model/material';
 import { loadGenerationContext } from './load-context.server';
 import { generatePost } from './pipeline.server';
@@ -40,7 +41,12 @@ export async function runGeneration(postId: string, { db, caller }: Deps): Promi
   const snap = await postRef.get();
   if (!snap.exists) throw new Error('글을 찾을 수 없습니다');
   const fail = (error: string) =>
-    postRef.update({ status: 'failed', error, generationStartedAt: null });
+    postRef.update({
+      status: 'failed',
+      error,
+      generationStartedAt: null,
+      updatedAt: nowSeoulIso(),
+    });
 
   try {
     const post = postSchema.parse({ ...snap.data(), id: postId });
@@ -70,6 +76,7 @@ export async function runGeneration(postId: string, { db, caller }: Deps): Promi
       usedFields,
       checkContext: { info, sources: post.sources, material },
       status: 'draft',
+      updatedAt: nowSeoulIso(),
       error: null,
       generationStartedAt: null,
     });

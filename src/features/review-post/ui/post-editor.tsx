@@ -7,9 +7,12 @@ import { ErrorText } from '@/shared/ui/error-text';
 import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
 import { Textarea } from '@/shared/ui/textarea';
+import { STATUS_STYLE } from '@/shared/ui/tokens';
 
 type Props = {
   content: PostContent;
+  /** 글이 마지막으로 저장된 시각. 바뀌면 다른 곳에서 고친 것이다. */
+  updatedAt: string | null;
   readOnly?: boolean;
   onSave: (content: PostContent) => Promise<void>;
 };
@@ -23,11 +26,26 @@ function Count({ id, n, max }: { id: string; n: number; max: number }) {
 }
 
 /** 카드 제목·본문·대체 텍스트, 캡션, 스레드 본문을 고친다. */
-export function PostEditor({ content, readOnly, onSave }: Props) {
+export function PostEditor({ content, updatedAt, readOnly, onSave }: Props) {
   const [draft, setDraft] = useState(content);
+  const [synced, setSynced] = useState({ updatedAt, content });
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
   const { slides, caption } = draft.instagram;
+
+  // 저장된 글이 바뀌면 고치던 내용이 없을 때만(내 저장이 돌아온 경우 포함) 다시 채운다.
+  const incoming = updatedAt !== synced.updatedAt;
+  const dirty = JSON.stringify(draft) !== JSON.stringify(synced.content);
+  const sameAsDraft = JSON.stringify(content) === JSON.stringify(draft);
+  if (incoming && (!dirty || sameAsDraft)) {
+    setSynced({ updatedAt, content });
+    setDraft(content);
+  }
+  const stale = incoming && dirty && !sameAsDraft;
+  const loadLatest = () => {
+    setSynced({ updatedAt, content });
+    setDraft(content);
+  };
 
   const setSlide = (i: number, patch: Partial<(typeof slides)[number]>) =>
     setDraft({
@@ -127,9 +145,18 @@ export function PostEditor({ content, readOnly, onSave }: Props) {
             수정 저장
           </Button>
         )}
-        <div role="status" className="text-[13px] text-[#1D6436]">
-          {notice}
+        <div
+          role="status"
+          className="text-[13px]"
+          style={{ color: stale ? undefined : STATUS_STYLE.approved.fg }}
+        >
+          {stale ? '다른 사람이 이 글을 고쳤습니다' : notice}
         </div>
+        {stale && (
+          <Button type="button" variant="outline" size="sm" onClick={loadLatest}>
+            최신 내용 불러오기
+          </Button>
+        )}
         <div role="alert">{error && <ErrorText>{error}</ErrorText>}</div>
       </div>
       {/* AI 수정 요청 패널(Task 18)이 들어갈 자리 */}

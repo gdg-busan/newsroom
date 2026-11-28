@@ -40,10 +40,9 @@ export function transition(post: Post, action: PostAction): Post {
     case 'markPosted': {
       if (status !== 'approved')
         throw new TransitionError('승인한 글만 게시 완료로 기록할 수 있습니다');
-      const entries = Object.entries(action.urls).filter(([, u]) => u) as [
-        'instagram' | 'threads',
-        string,
-      ][];
+      const entries = Object.entries(action.urls)
+        .map(([c, u]) => [c, u?.trim()])
+        .filter(([, u]) => u) as ['instagram' | 'threads', string][];
       if (entries.length === 0) throw new TransitionError('게시물 주소를 하나 이상 입력해 주세요');
       for (const [channel, url] of entries) {
         if (!isValidPostUrl(channel, url))
@@ -56,6 +55,12 @@ export function transition(post: Post, action: PostAction): Post {
     case 'edit':
       if (status === 'posted' || status === 'generating')
         throw new TransitionError('게시 완료됐거나 만드는 중인 글은 고칠 수 없습니다');
-      return { ...post, status: 'draft', content: action.content, issues: action.issues };
+      return {
+        ...post,
+        status: 'draft',
+        publishMode: null,
+        content: action.content,
+        issues: action.issues,
+      };
   }
 }

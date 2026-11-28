@@ -26,3 +26,12 @@ test('달 이동과 조회 범위', () => {
   expect(shiftMonth('2026-01', -1)).toBe('2025-12');
   expect(monthQueryRange('2026-12')).toEqual({ from: '2026-11-29', to: '2027-01-05' });
 });
+
+test('같은 날 글은 시각 순으로 놓는다', () => {
+  const late = makePost({ id: 'late', scheduledAt: '2026-12-03T10:00:00+09:00' });
+  const early = makePost({ id: 'early', scheduledAt: '2026-12-03T09:00:00+09:00' });
+  const cell = monthGrid('2026-12', [late, early])
+    .flat()
+    .find((c) => c.date === '2026-12-03');
+  expect(cell?.posts.map((p) => p.id)).toEqual(['early', 'late']);
+});

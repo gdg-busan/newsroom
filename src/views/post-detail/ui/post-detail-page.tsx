@@ -88,6 +88,7 @@ function PostDetail({ post, cardUrls }: { post: Post; cardUrls: string[] }) {
           {post.content && (
             <PostEditor
               content={post.content}
+              updatedAt={post.updatedAt}
               readOnly={!editable}
               onSave={(content) =>
                 savePostEdit(post, {
@@ -105,6 +106,7 @@ function PostDetail({ post, cardUrls }: { post: Post; cardUrls: string[] }) {
             <h2 id="sec-checks" className="mb-2 text-base">
               검사 결과
             </h2>
+            <p className="mb-1 text-[13px] text-muted">마지막으로 저장한 내용의 검사 결과입니다.</p>
             <PostChecks issues={post.issues} />
           </section>
 

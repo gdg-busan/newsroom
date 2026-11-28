@@ -21,5 +21,5 @@ test('header와 nav 랜드마크가 있다', () => {
 test('현재 경로의 링크에만 aria-current="page"가 붙는다', () => {
   render(<AppHeader />);
   expect(screen.getByRole('link', { name: '행사' })).toHaveAttribute('aria-current', 'page');
-  expect(screen.getByRole('link', { name: '캘린더' })).not.toHaveAttribute('aria-current');
+  expect(screen.getByRole('link', { name: '발행 달력' })).not.toHaveAttribute('aria-current');
 });

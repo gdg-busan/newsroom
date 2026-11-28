@@ -96,6 +96,7 @@ export async function runWeeklyNews(deps: WeeklyNewsDeps, now: Date): Promise<We
     checkContext: { info: {}, sources, material },
     scheduledAt: new Date(seoulDateTimeToIso(ymd(addDays(monday, 3)), '12:00')).toISOString(),
     createdAt: now.toISOString(),
+    updatedAt: now.toISOString(),
   });
   await deps.savePost(post);
   return 'created';

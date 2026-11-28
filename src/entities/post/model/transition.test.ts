@@ -91,3 +91,25 @@ test('게시물 주소는 채널별 접두사와 /post/를 확인한다', () => 
   expect(isValidPostUrl('threads', 'https://www.threads.net/@gdg/post/abc')).toBe(true);
   expect(isValidPostUrl('threads', 'https://www.threads.com/@gdg')).toBe(false);
 });
+
+test('승인한 글을 고치면 초안으로 돌아가며 발행 방식은 비우고 예약은 둔다', () => {
+  const p = transition(
+    makePost({ status: 'approved', publishMode: 'manual', scheduledAt: '2026-12-03T03:00:00Z' }),
+    { type: 'edit', content: sampleContent(), issues: [] },
+  );
+  expect(p).toMatchObject({
+    status: 'draft',
+    publishMode: null,
+    scheduledAt: '2026-12-03T03:00:00Z',
+  });
+});
+
+test('스레드 주소는 앞뒤 공백을 떼고 경로에 /post/가 있어야 하며 쿼리의 /post/는 인정하지 않는다', () => {
+  expect(isValidPostUrl('threads', ' https://www.threads.com/@gdg/post/abc ')).toBe(true);
+  expect(isValidPostUrl('threads', 'https://www.threads.com/@gdg?x=/post/')).toBe(false);
+  const p = transition(makePost({ status: 'approved' }), {
+    type: 'markPosted',
+    urls: { instagram: ' https://www.instagram.com/p/a/ ' },
+  });
+  expect(p.publishedUrls.instagram).toBe('https://www.instagram.com/p/a/');
+});

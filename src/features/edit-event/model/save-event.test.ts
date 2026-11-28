@@ -26,7 +26,10 @@ test('확정 정보가 바뀌면 행사와 함께 해당 글을 재확인 필요
   const next = makeEvent({ date: { value: '2026-11-28', confirmed: true } });
   const result = await saveEvent(prev, next, { budget: '1', contacts: '', notes: '' });
   expect(result).toEqual({ recheckCount: 1 });
-  expect(batch.update).toHaveBeenCalledWith('posts/p1', { status: 'needsRecheck' });
+  expect(batch.update).toHaveBeenCalledWith('posts/p1', {
+    status: 'needsRecheck',
+    updatedAt: expect.any(String),
+  });
   expect(batch.update).toHaveBeenCalledTimes(1);
   expect(batch.set).toHaveBeenCalledWith(
     'events/e1',

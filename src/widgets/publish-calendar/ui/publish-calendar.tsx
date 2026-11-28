@@ -8,7 +8,7 @@ import { useFirestoreQuery } from '@/shared/lib/query';
 import { Button } from '@/shared/ui/button';
 import { ErrorText } from '@/shared/ui/error-text';
 import { EVENT_TONES, NEWS_COLOR } from '@/shared/ui/event-color';
-import { STATUS_STYLE } from '@/shared/ui/tokens';
+import { STATUS_STYLE, TOKENS } from '@/shared/ui/tokens';
 import { calendarMonthAtom } from '../model/calendar-atoms';
 import { monthGrid, monthQueryRange, shiftMonth } from '../model/month-grid';
 
@@ -42,8 +42,8 @@ export function PublishCalendar() {
             e ? { name: e.title, color: e.color } : { name: '빌더 노트', color: NEWS_COLOR },
           ] as const;
         }),
-    ).values(),
-  ];
+    ).entries(),
+  ].map(([id, l]) => ({ id, ...l }));
 
   return (
     <div className="grid gap-5">
@@ -65,7 +65,7 @@ export function PublishCalendar() {
       {legend.length > 0 && (
         <ul aria-label="행사 색" className="flex flex-wrap gap-4 text-[13px] text-muted">
           {legend.map((l) => (
-            <li key={l.name} className="inline-flex items-center gap-1.5">
+            <li key={l.id} className="inline-flex items-center gap-1.5">
               <span
                 aria-hidden="true"
                 className="size-3 rounded-[2px] border"
@@ -123,9 +123,7 @@ export function PublishCalendar() {
                             className="text-xs font-semibold"
                             style={{
                               color:
-                                STATUS_STYLE[p.status].bg === '#A4231A'
-                                  ? '#A4231A'
-                                  : STATUS_STYLE[p.status].fg,
+                                p.status === 'failed' ? TOKENS.error : STATUS_STYLE[p.status].fg,
                             }}
                           >
                             {STATUS_LABELS[p.status]}
