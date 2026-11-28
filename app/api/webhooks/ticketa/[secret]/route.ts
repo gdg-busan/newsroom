@@ -12,6 +12,9 @@ import {
 import { adminDb } from '@/shared/lib/firebase/admin.server';
 
 const MAX_BODY_BYTES = 64 * 1024;
+/** 티켓타코는 10초 안의 응답을 기다린다. 외부 호출은 이 시간 안에 끝낸다. */
+const DEADLINE_MS = 8000;
+export const maxDuration = 15;
 
 function secretMatches(given: string, expected: string): boolean {
   const a = Buffer.from(given);
@@ -29,6 +32,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ secret:
     return new Response(null, { status: 404 });
   }
 
+  if (Number(req.headers.get('content-length')) > MAX_BODY_BYTES) {
+    return new Response(null, { status: 413 });
+  }
   const text = await req.text();
   if (Buffer.byteLength(text) > MAX_BODY_BYTES) return new Response(null, { status: 413 });
 
@@ -41,16 +47,34 @@ export async function POST(req: Request, { params }: { params: Promise<{ secret:
     return new Response(null, { status: 200 });
   }
 
-  const db = adminDb();
-  const outcome = await handleWebhook(
-    { deliveryId: req.headers.get('ticketaco-webhook-delivery-id'), body },
-    webhookDeps(apiKey, db, async (eventId) => {
-      await requestGeneration(
-        { eventId, stage: 'deadlineReminder' },
-        { db, token: githubDispatchToken() },
-      );
-    }),
-  );
-  console.log(`티켓타코 웹훅 ${outcome}`);
-  return Response.json({ ok: true }, { status: 200 });
+  const deadline = Date.now() + DEADLINE_MS;
+  try {
+    const db = adminDb();
+    const outcome = await handleWebhook(
+      { deliveryId: req.headers.get('ticketaco-webhook-delivery-id'), body },
+      webhookDeps(
+        apiKey,
+        db,
+        async (eventId) => {
+          await requestGeneration(
+            { eventId, stage: 'deadlineReminder' },
+            {
+              db,
+              token: githubDispatchToken(),
+              signal: AbortSignal.timeout(Math.max(1, deadline - Date.now())),
+            },
+          );
+        },
+        deadline,
+      ),
+    );
+    // 실패는 5xx로 돌려 티켓타코가 다시 보내게 한다. 나머지는 모두 받은 것으로 처리한다.
+    return Response.json(
+      { ok: outcome !== 'failed' },
+      { status: outcome === 'failed' ? 500 : 200 },
+    );
+  } catch (e) {
+    console.error('티켓타코 웹훅 설정 오류', e instanceof Error ? e.name : 'unknown');
+    return new Response(null, { status: 500 });
+  }
 }

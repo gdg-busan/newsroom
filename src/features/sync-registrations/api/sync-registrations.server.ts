@@ -34,15 +34,6 @@ export async function syncEvent(
   return 'reminder-requested';
 }
 
-/** `ticketa.eventId`가 이 id인 행사 하나를 동기화한다. 연결된 행사가 없으면 아무것도 쓰지 않는다. */
-export async function syncOneEvent(
-  deps: Omit<Deps, 'listEvents'> & { findEventByTicketaId: (id: string) => Promise<Event | null> },
-  ticketaEventId: string,
-): Promise<SyncOutcome> {
-  const event = await deps.findEventByTicketaId(ticketaEventId);
-  return event ? syncEvent(deps, event) : 'not-linked';
-}
-
 /**
  * 티켓타코에 연결된 진행 중 행사의 신청 인원을 세어 `ticketa`만 갱신한다.
  * 한 행사가 실패해도 나머지는 계속한다. 로그에는 행사 id만 남기고 오류 내용은 남기지 않는다.

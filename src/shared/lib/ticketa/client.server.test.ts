@@ -93,3 +93,22 @@ test('Retry-After는 최대 60초까지만 기다린다', async () => {
   await createTicketaClient({ apiKey: 'k', fetch, sleep }).countActiveTickets('e');
   expect(sleep).toHaveBeenCalledWith(60_000);
 });
+
+test('마감 시각이 지나면 응답 없는 요청을 끊는다', async () => {
+  const hanging = vi.fn(
+    (_url: string | URL | Request, init?: RequestInit) =>
+      new Promise<Response>((_, reject) =>
+        init?.signal?.addEventListener('abort', () => reject(new Error('aborted'))),
+      ),
+  ) as unknown as typeof fetch;
+  const client = createTicketaClient({ apiKey: 'k', fetch: hanging, deadline: Date.now() + 30 });
+  await expect(client.countActiveTickets('e1')).rejects.toThrow();
+});
+
+test('Retry-After 대기가 마감을 넘기면 기다리지 않고 실패한다', async () => {
+  const sleep = vi.fn(async () => {});
+  const fetch = fakeFetch([{ status: 429, headers: { 'Retry-After': '30' } }]);
+  const client = createTicketaClient({ apiKey: 'k', fetch, sleep, deadline: Date.now() + 5000 });
+  await expect(client.countActiveTickets('e1')).rejects.toBeInstanceOf(TicketaError);
+  expect(sleep).not.toHaveBeenCalled();
+});

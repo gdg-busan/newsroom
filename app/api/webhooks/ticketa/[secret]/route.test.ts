@@ -8,7 +8,7 @@ vi.mock('@/features/sync-registrations/api/handle-webhook.server', () => ({
 
 vi.mock('@/shared/lib/firebase/admin.server', () => ({ adminDb: () => ({}) }));
 
-import { POST } from './route';
+import { maxDuration, POST } from './route';
 
 const SECRET = 's'.repeat(40);
 const call = (secret: string, body: string, headers: Record<string, string> = {}) =>
@@ -60,4 +60,26 @@ test('깨진 JSON은 200으로 받고 처리하지 않는다', async () => {
   expect(res.status).toBe(200);
   expect(handleWebhook).not.toHaveBeenCalled();
   log.mockRestore();
+});
+
+test('처리 실패는 500으로 돌려 티켓타코가 다시 보내게 한다', async () => {
+  handleWebhook.mockResolvedValueOnce('failed');
+  expect((await call(SECRET, JSON.stringify({ data: { event_id: 't1' } }))).status).toBe(500);
+});
+
+test('설정 오류도 같은 실패 경로로 500이다', async () => {
+  handleWebhook.mockRejectedValueOnce(new Error('GITHUB_DISPATCH_TOKEN'));
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  expect((await call(SECRET, '{}')).status).toBe(500);
+  log.mockRestore();
+});
+
+test('Content-Length가 64KB를 넘으면 본문을 읽지 않고 413이다', async () => {
+  const res = await call(SECRET, '{}', { 'content-length': String(64 * 1024 + 1) });
+  expect(res.status).toBe(413);
+  expect(handleWebhook).not.toHaveBeenCalled();
+});
+
+test('함수 실행 시간 상한이 짧게 정해져 있다', () => {
+  expect(maxDuration).toBeLessThanOrEqual(15);
 });

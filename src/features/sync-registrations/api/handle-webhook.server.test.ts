@@ -13,6 +13,7 @@ function setup(o: { count?: number; delivered?: string[]; linked?: boolean } = {
   const requested: string[] = [];
   const deps = {
     findEventByTicketaId: async (id: string) => (o.linked === false || id !== 't1' ? null : event),
+    releaseDelivery: vi.fn(async (id: string) => void delivered.delete(id)),
     claimDelivery: vi.fn(async (id: string) => {
       if (delivered.has(id)) return false;
       delivered.add(id);
@@ -74,7 +75,7 @@ test('테스트 전송, 행사 id 없음, 배달 id 없음은 무시한다', asy
   expect(await handleWebhook({ deliveryId: null, body: body({ event_id: 't1' }) }, deps)).toBe(
     'ignored',
   );
-  expect(await handleWebhook({ deliveryId: 'a/b', body: body({ event_id: 't1' }) }, deps)).toBe(
+  expect(await handleWebhook({ deliveryId: '', body: body({ event_id: 't1' }) }, deps)).toBe(
     'ignored',
   );
   expect(deps.claimDelivery).not.toHaveBeenCalled();
@@ -98,7 +99,42 @@ test('처리 실패는 던지지 않고 failed를 돌려주며 본문 내용을 
   );
   expect(out).toBe('failed');
   const logged = JSON.stringify(log.mock.calls);
-  expect(logged).toContain('d1');
+  expect(logged).toContain('t1');
   expect(logged).not.toMatch(/홍길동|010/);
+  log.mockRestore();
+});
+
+test('처리에 실패하면 기록을 지워 같은 전달의 재전송을 다시 처리한다', async () => {
+  const { deps, saved } = setup({ count: 5 });
+  deps.countActiveTickets.mockRejectedValueOnce(new Error('x'));
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const input = { deliveryId: 'd1', body: body({ event_id: 't1' }) };
+  expect(await handleWebhook(input, deps)).toBe('failed');
+  expect(await handleWebhook(input, deps)).toBe('synced');
+  expect(saved).toHaveLength(1);
+  log.mockRestore();
+});
+
+test('전달 id는 모양과 상관없이 받고 문서 id로는 해시를 쓴다', async () => {
+  const { deps } = setup();
+  for (const id of ['a.b', 'a:b', 'a/b', '..', 'x'.repeat(128)]) {
+    expect(await handleWebhook({ deliveryId: id, body: body({ event_id: 't1' }) }, deps)).toBe(
+      'synced',
+    );
+  }
+  for (const [key] of deps.claimDelivery.mock.calls) expect(key).toMatch(/^[0-9a-f]{64}$/);
+  expect(
+    await handleWebhook({ deliveryId: 'x'.repeat(129), body: body({ event_id: 't1' }) }, deps),
+  ).toBe('ignored');
+});
+
+test('성공 로그에 전달 id(해시)·행사 id·결과가 남는다', async () => {
+  const { deps } = setup();
+  const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+  await handleWebhook({ deliveryId: 'd1', body: body({ event_id: 't1' }) }, deps);
+  const line = String(log.mock.calls[0]?.[0]);
+  expect(line).toMatch(/delivery=[0-9a-f]{16}/);
+  expect(line).toContain('event=t1');
+  expect(line).toContain('synced');
   log.mockRestore();
 });
