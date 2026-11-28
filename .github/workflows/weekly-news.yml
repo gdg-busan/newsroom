@@ -1,0 +1,24 @@
+name: Weekly news
+
+on:
+  schedule:
+    - cron: "0 0 * * 1" # 월요일 09:00 서울
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: weekly-news
+
+jobs:
+  news:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: jdx/mise-action@v2
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm tsx scripts/weekly-news.ts
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}

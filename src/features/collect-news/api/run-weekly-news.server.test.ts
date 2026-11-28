@@ -1,0 +1,106 @@
+import { expect, test, vi } from 'vitest';
+import { makePost, type Post, sampleContent } from '@/entities/post';
+import type { NewsCandidate } from './collect-news.server';
+
+const news = vi.hoisted(() => ({ collectNews: vi.fn() }));
+vi.mock('./collect-news.server', async (orig) => ({ ...(await orig<object>()), ...news }));
+
+import { type GenerateNewsInput, runWeeklyNews } from './run-weekly-news.server';
+
+const cand = (url: string): NewsCandidate => ({
+  title: '제목',
+  url,
+  publishedAt: '2026-11-25',
+  whatChanged: '바뀐 점',
+  whyItMatters: '중요한 이유',
+  tryThisWeek: '해볼 것',
+});
+const MON = new Date('2026-11-30T00:00:00Z');
+
+function fakeDeps(o: {
+  spentUsd?: number;
+  capUsd?: number;
+  picked?: NewsCandidate;
+  posts?: Post[];
+  domains?: string[];
+}) {
+  const saved: Omit<Post, 'id'>[] = [];
+  news.collectNews.mockReset().mockResolvedValue({ picked: o.picked ?? null, candidates: [] });
+  const generatePost = vi.fn(async (_c: unknown, _i: GenerateNewsInput) => ({
+    content: sampleContent(),
+    issues: ['문제'],
+  }));
+  const deps = {
+    caller: {} as never,
+    generatePost,
+    loadPosts: async () => o.posts ?? [],
+    loadContext: async () => ({
+      styleSamples: [],
+      bannedPhrases: ['혁신적'],
+      newsDomains: o.domains ?? [],
+    }),
+    getSpentAndCap: async () => ({ spentUsd: o.spentUsd ?? 0, capUsd: o.capUsd ?? 100 }),
+    savePost: async (p: Omit<Post, 'id'>) => void saved.push(p),
+  };
+  return { deps, saved, generatePost };
+}
+
+test('행사 글이 잡힌 주는 건너뛴다', async () => {
+  const { deps } = fakeDeps({ posts: [makePost({ scheduledAt: '2026-12-02T03:00:00Z' })] });
+  expect(await runWeeklyNews(deps, MON)).toBe('skipped-event-week');
+  expect(news.collectNews).not.toHaveBeenCalled();
+});
+test('같은 주에 소식 글이 이미 있으면 다시 만들지 않는다', async () => {
+  const { deps } = fakeDeps({
+    posts: [
+      makePost({
+        kind: 'news',
+        eventId: null,
+        stage: null,
+        scheduledAt: '2026-12-03T03:00:00.000Z',
+      }),
+    ],
+  });
+  expect(await runWeeklyNews(deps, MON)).toBe('skipped-already-created');
+});
+test('한도 80%를 넘으면 소식 글을 만들지 않는다', async () => {
+  const { deps } = fakeDeps({ spentUsd: 81, capUsd: 100 });
+  expect(await runWeeklyNews(deps, MON)).toBe('skipped-budget');
+  expect(news.collectNews).not.toHaveBeenCalled();
+});
+test('고른 글이 없으면 건너뛴다', async () => {
+  const { deps, saved } = fakeDeps({});
+  expect(await runWeeklyNews(deps, MON)).toBe('skipped-no-topic');
+  expect(saved).toEqual([]);
+});
+test('만든 소식 글은 그 주 목요일 정오(서울)에 잡힌다', async () => {
+  const { deps, saved, generatePost } = fakeDeps({ picked: cand('https://blog.google/a') });
+  expect(await runWeeklyNews(deps, MON)).toBe('created');
+  expect(saved[0]).toMatchObject({
+    kind: 'news',
+    eventId: null,
+    stage: null,
+    status: 'draft',
+    sources: ['https://blog.google/a'],
+    scheduledAt: '2026-12-03T03:00:00.000Z',
+    issues: ['문제'],
+  });
+  expect(generatePost.mock.calls[0][1]).toMatchObject({
+    kind: 'news',
+    stageOrTopic: '제목',
+    operatorMemo: '',
+    info: {},
+    bannedPhrases: ['혁신적'],
+  });
+  expect(generatePost.mock.calls[0][1].material).toContain('바뀐 점');
+});
+test('설정 도메인이 비어 있으면 기본 도메인을 쓰고, 기준일은 지난주 월요일이다', async () => {
+  const { deps } = fakeDeps({});
+  await runWeeklyNews(deps, MON);
+  const [, opts] = news.collectNews.mock.calls[0] as [
+    unknown,
+    { domains: string[]; since: string },
+  ];
+  expect(opts.domains).toContain('blog.google');
+  expect(opts.since).toBe('2026-11-23');
+});
