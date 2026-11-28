@@ -1,8 +1,22 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
-@custom-variant dark (&:is(.dark *));
+/* 「교정지 + 행사 색」 토큰. 값은 `src/shared/ui/tokens.ts`의 TOKENS와 같다. */
+@theme {
+  --color-paper: #f6f4ef;
+  --color-sheet: #ffffff;
+  --color-ink: #1e1e1e;
+  --color-muted: #5d5950;
+  --color-line: #d8d3c8;
+  --color-border: #8c877c;
+  --color-error: #a4231a;
+  --color-focus: #4285f4;
+  --radius-sm: 4px;
+  --radius-md: 4px;
+  --radius-lg: 8px;
+}
 
+/* shadcn/ui 변수. 새로 추가하는 shadcn 컴포넌트도 같은 색을 쓰게 한다. */
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -10,47 +24,91 @@
   --color-primary-foreground: var(--primary-foreground);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
-  --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
-  --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
   --color-popover: var(--popover);
   --color-popover-foreground: var(--popover-foreground);
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --font-sans: "Pretendard", system-ui, sans-serif;
+  --font-sans: var(--font-pretendard), "Pretendard Variable", system-ui, sans-serif;
+  --font-serif: var(--font-noto-serif-kr), serif;
+  --font-mono: var(--font-google-sans-code), ui-monospace, monospace;
 }
 
 :root {
-  --radius: 0.5rem;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.45 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.55 0.22 27);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.45 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
+  --radius: 4px;
+  --background: #f6f4ef;
+  --foreground: #1e1e1e;
+  --primary: #1e1e1e;
+  --primary-foreground: #ffffff;
+  --secondary: #ffffff;
+  --secondary-foreground: #1e1e1e;
+  --muted-foreground: #5d5950;
+  --accent: #f6f4ef;
+  --accent-foreground: #1e1e1e;
+  --destructive: #a4231a;
+  --border: #8c877c;
+  --input: #8c877c;
+  --ring: #4285f4;
+  --popover: #ffffff;
+  --popover-foreground: #1e1e1e;
 }
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-line;
   }
   body {
-    @apply bg-background text-foreground font-sans;
+    @apply bg-paper font-sans text-ink;
+    font-size: 15px;
+    line-height: 1.65;
+    word-break: keep-all;
+    overflow-wrap: break-word;
+  }
+  h1 {
+    font-size: 28px;
+    font-weight: 700;
+    line-height: 1.35;
+    letter-spacing: -0.02em;
+  }
+  h2 {
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 1.4;
+  }
+  table,
+  time {
+    font-variant-numeric: tabular-nums;
+  }
+  main a:not([data-plain]) {
+    text-decoration-line: underline;
+    text-decoration-color: var(--color-border);
+    text-decoration-thickness: 1px;
+    text-underline-offset: 4px;
+  }
+  main a:not([data-plain]):hover {
+    text-decoration-color: var(--color-ink);
+    text-decoration-thickness: 2px;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+  ::selection {
+    background-color: #ffe7a5;
+    color: var(--color-ink);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    /* 유틸리티 클래스의 transition·animation보다 앞서야 해서 !important를 쓴다. */
+    *,
+    ::before,
+    ::after {
+      /* biome-ignore lint/complexity/noImportantStyles: 동작 줄이기 설정이 유틸리티를 이겨야 한다 */
+      transition: none !important;
+      /* biome-ignore lint/complexity/noImportantStyles: 동작 줄이기 설정이 유틸리티를 이겨야 한다 */
+      animation: none !important;
+    }
   }
 }
