@@ -26,3 +26,7 @@ export function seoulWeekRange(now: Date): { start: string; end: string } {
 export function seoulDateTimeToIso(date: string, time: string): string {
   return `${date}T${time}:00+09:00`;
 }
+
+export function nowSeoulIso(): string {
+  return new TZDate(new Date(), SEOUL).toISOString();
+}

@@ -1,0 +1,49 @@
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, expect, test, vi } from 'vitest';
+import { makeEvent, PUBLIC_FIELD_KEYS, PUBLIC_FIELD_LABELS } from '@/entities/event';
+import { EventForm } from './event-form';
+
+vi.mock('@/shared/lib/firebase', () => ({ db: {} }));
+
+const ops = { budget: '', contacts: '', notes: '' };
+
+afterEach(cleanup);
+
+test('모든 공개 정보 입력과 공개 확정 체크박스에 이름이 있다', () => {
+  render(<EventForm event={makeEvent()} ops={ops} onSave={vi.fn()} />);
+  for (const key of PUBLIC_FIELD_KEYS) {
+    const label = PUBLIC_FIELD_LABELS[key];
+    expect(screen.getByLabelText(label)).toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: `${label} 공개 확정` })).toBeInTheDocument();
+  }
+});
+
+test('운영 정보 영역은 SNS 글에 쓰지 않는다고 안내한다', () => {
+  render(<EventForm event={makeEvent()} ops={ops} onSave={vi.fn()} />);
+  expect(screen.getByRole('heading', { name: '운영 정보' })).toBeInTheDocument();
+  expect(screen.getByText('SNS 글에 쓰지 않습니다')).toBeInTheDocument();
+});
+
+test('신청 링크가 https://로 시작하지 않으면 오류를 연결하고 저장하지 않는다', async () => {
+  const onSave = vi.fn();
+  render(<EventForm event={makeEvent()} ops={ops} onSave={onSave} />);
+  const input = screen.getByLabelText('신청 링크');
+  await userEvent.type(input, 'http://example.com');
+  await userEvent.click(screen.getByRole('button', { name: '저장' }));
+  const message = await screen.findByText('신청 링크는 https://로 시작해야 합니다');
+  expect(input).toHaveAttribute('aria-invalid', 'true');
+  expect(input.getAttribute('aria-describedby')).toContain(message.id);
+  expect(onSave).not.toHaveBeenCalled();
+});
+
+test('입력한 값과 확정 여부로 저장한다', async () => {
+  const onSave = vi.fn();
+  render(<EventForm event={makeEvent()} ops={ops} onSave={onSave} />);
+  await userEvent.type(screen.getByLabelText('장소'), '엘리스랩');
+  await userEvent.click(screen.getByRole('checkbox', { name: '장소 공개 확정' }));
+  await userEvent.click(screen.getByRole('button', { name: '저장' }));
+  await waitFor(() => expect(onSave).toHaveBeenCalledOnce());
+  const [next] = onSave.mock.calls[0];
+  expect(next.public.venue).toEqual({ value: '엘리스랩', confirmed: true });
+});

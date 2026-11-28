@@ -1,0 +1,55 @@
+import { collection, doc, getDoc, onSnapshot, orderBy, query, setDoc } from 'firebase/firestore';
+import { nowSeoulIso } from '@/shared/lib/date';
+import { db } from '@/shared/lib/firebase';
+import {
+  type Event,
+  type EventOps,
+  eventOpsSchema,
+  eventSchema,
+  PUBLIC_FIELD_KEYS,
+} from '../model/schema';
+
+type OnData<T> = (data: T) => void;
+type OnError = (e: Error) => void;
+
+export function subscribeEvents(onData: OnData<Event[]>, onError: OnError) {
+  return onSnapshot(
+    query(collection(db, 'events'), orderBy('createdAt', 'desc')),
+    (snap) => onData(snap.docs.map((d) => eventSchema.parse({ ...d.data(), id: d.id }))),
+    onError,
+  );
+}
+
+/** 문서가 없으면 `null`. */
+export function subscribeEvent(id: string, onData: OnData<Event | null>, onError: OnError) {
+  return onSnapshot(
+    doc(db, 'events', id),
+    (snap) => onData(snap.exists() ? eventSchema.parse({ ...snap.data(), id: snap.id }) : null),
+    onError,
+  );
+}
+
+export async function getEventOps(id: string): Promise<EventOps> {
+  const snap = await getDoc(doc(db, 'events', id, 'private', 'ops'));
+  return snap.exists()
+    ? eventOpsSchema.parse(snap.data())
+    : { budget: '', contacts: '', notes: '' };
+}
+
+/** 모든 공개 정보가 빈 값·미확정인 행사를 만들고 id를 돌려준다. */
+export async function createEvent(title: string): Promise<string> {
+  const ref = doc(collection(db, 'events'));
+  const event: Omit<Event, 'id'> = {
+    title,
+    status: 'planning',
+    public: Object.fromEntries(
+      PUBLIC_FIELD_KEYS.map((k) => [k, { value: '', confirmed: false }]),
+    ) as Event['public'],
+    purpose: '',
+    retro: '',
+    surveySummary: '',
+    createdAt: nowSeoulIso(),
+  };
+  await setDoc(ref, event);
+  return ref.id;
+}
