@@ -24,6 +24,9 @@ export const GRAPH = {
   },
 } as const;
 
+/** 응답 없는 호출 하나가 게시 작업 전체를 멈추지 않게 한다. 시간이 지나면 일반 연결 실패로 처리된다. */
+const REQUEST_TIMEOUT_MS = 30_000;
+
 /** 컨테이너 상태는 1분에 한 번, 다섯 번까지 본다(문서 권고). */
 export const STATUS_POLL_MS = 60_000;
 export const STATUS_POLL_MAX = 5;
@@ -66,7 +69,11 @@ export async function graphRequest(
   params: Record<string, string>,
 ): Promise<Json> {
   const body = new URLSearchParams(params);
-  const res = method === 'GET' ? await fetch(`${url}?${body}`) : await fetch(url, { method, body });
+  const signal = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
+  const res =
+    method === 'GET'
+      ? await fetch(`${url}?${body}`, { signal })
+      : await fetch(url, { method, body, signal });
   const json = (await res.json().catch(() => ({}))) as Json;
   if (!res.ok) {
     const error = (json.error ?? {}) as Json;
