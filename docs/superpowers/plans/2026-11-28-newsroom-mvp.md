@@ -509,7 +509,7 @@ test('만든 소식 글은 그 주 목요일 정오(서울)에 잡힌다', async
 - Produces:
   - `signCard(postId: string, slide: number, secret: string): string`, `verifyCard(postId: string, slide: number, sig: string, secret: string): boolean` — HMAC-SHA256, `timingSafeEqual`
   - `cardUrl(postId: string, slide: number): string` — `${APP_BASE_URL}/api/cards/${postId}/${slide}?sig=...`
-  - `GET /api/cards/[postId]/[slide]?sig=` → 1080×1350 PNG(`next/og` `ImageResponse`). 서명이 틀리면 403, 슬라이드 번호가 범위 밖이면 404
+  - `GET /api/cards/[postId]/[slide]?sig=` → 1080×1350 **JPEG**(`next/og` `ImageResponse`로 그린 PNG를 `sharp`로 품질 90 JPEG로 바꾼다. Instagram 게시 API는 JPEG만 받는다). `Content-Type: image/jpeg`. 서명이 틀리면 403, 슬라이드 번호가 범위 밖이면 404
   - `CardTemplate({ slide, index, total })` — 고정 레이아웃: 「GDG Busan」 표기, 제목, 본문, `index/total`. 배경과 글자 대비 4.5:1 이상
   - `PostPreview({ post, cardUrls }: { post: Post; cardUrls: string[] })` — 카드 목록(`ul`), 이미지 `alt`는 `slide.alt`, 카드마다 「N번 카드 이미지 받기」 링크(`download`), 「대체 텍스트 복사」, 캡션·스레드 본문 「복사」 버튼. 복사 결과는 `role="status"`로 알린다.
 
@@ -529,7 +529,7 @@ test('만든 소식 글은 그 주 목요일 정오(서울)에 잡힌다', async
 **Interfaces:**
 - Consumes: `Post`, `PostContent`(Task 2), `runChecks`(Task 7), `PostPreview`(Task 10), `subscribePosts`·`updatePost`(Task 8), `seoulDate`(Task 1)
 - Produces:
-  - `PostAction = { type: 'approve'; scheduledAt: string } | { type: 'unapprove' } | { type: 'reject' } | { type: 'markPosted'; urls: { instagram?: string; threads?: string } } | { type: 'edit'; content: PostContent; issues: string[] }`
+  - `PostAction = { type: 'approve'; scheduledAt: string; publishMode: 'manual'|'auto' } | { type: 'unapprove' } | { type: 'reject' } | { type: 'markPosted'; urls: { instagram?: string; threads?: string } } | { type: 'edit'; content: PostContent; issues: string[] }`
   - `transition(post: Post, action: PostAction): Post` — 허용되지 않은 전이는 `TransitionError`. `approve`는 `draft`·`needsRecheck`에서 `issues`가 비어 있을 때만. `unapprove`는 `approved`→`draft`. `reject`는 `posted`·`generating`이 아닐 때. `markPosted`는 `approved`에서, URL이 하나 이상이고 모두 `isValidPostUrl`일 때. `edit`은 `posted`·`generating`이 아닐 때이고 상태를 `draft`로 바꾼다.
   - `isValidPostUrl(channel: 'instagram'|'threads', url: string): boolean` — 인스타는 `https://www.instagram.com/p/` 또는 `/reel/`, 스레드는 `https://www.threads.com/@` 또는 `https://www.threads.net/@`로 시작하고 `/post/`를 포함
   - `monthGrid(month: string /* YYYY-MM */, posts: Post[]): { date: string; inMonth: boolean; posts: Post[] }[][]` — 월요일 시작 주 단위 행, 글은 `scheduledAt`(없으면 `createdAt`)의 서울 날짜에 놓는다.
@@ -683,6 +683,138 @@ test('상태 표시는 아이콘을 숨기고 글자로 상태를 말한다', ()
 
 ---
 
+### Task 17: Meta 자동 발행
+
+실행 순서: Task 18 다음, Task 12 전에 실행한다. Spec 8.6, 8.6.1을 구현한다. 근거 문서: https://developers.facebook.com/docs/instagram-platform/content-publishing , https://developers.facebook.com/docs/threads/posts
+
+**Files:**
+- Create: `src/shared/lib/meta/instagram.server.ts`, `src/shared/lib/meta/threads.server.ts`, `src/shared/lib/meta/tokens.server.ts`, `src/shared/lib/meta/index.ts`, `src/features/publish-post/`(`model/publish-plan.ts`, `api/run-publish.server.ts`, `api/refresh-tokens.server.ts`), `src/features/manage-settings/ui/meta-connection-form.tsx`, `app/api/meta/connection/route.ts`, `scripts/publish-due.ts`, `scripts/refresh-meta-tokens.ts`, `.github/workflows/publish.yml`, `.github/workflows/refresh-meta-tokens.yml`
+- Modify: `firestore.rules`(`system` 컬렉션은 클라이언트에서 읽기·쓰기 불가), `tests/rules/firestore.rules.test.ts`, `src/entities/post/model/schema.ts`(`publish`), `src/entities/post/model/transition.ts`(`retryPublish`, `switchToManual`), 승인 화면(Task 11, 「자동 발행」 활성화), 글 상세의 채널별 발행 상태 표시
+- Test: `src/shared/lib/meta/instagram.server.test.ts`, `src/shared/lib/meta/threads.server.test.ts`, `src/features/publish-post/model/publish-plan.test.ts`, `src/features/publish-post/api/run-publish.server.test.ts`, `src/features/publish-post/api/refresh-tokens.server.test.ts`, `app/api/meta/connection/route.test.ts`
+
+**Interfaces:**
+- Consumes: `Post`, `transition`(Task 11), `cardUrl`(Task 10), `adminDb()`, `verifyOperator`(Task 2), `seoulDate`(Task 1)
+- Produces:
+  - `ChannelPublish = { state: 'pending'|'container'|'published'|'failed'; containerId: string|null; mediaId: string|null; permalink: string|null; error: string|null; attemptedAt: string|null }`, `Post.publish: { instagram: ChannelPublish|null; threads: ChannelPublish|null }`(기본 둘 다 `null`)
+  - 서버 전용 문서 `system/meta`: `{ instagram: { userId, username, token, expiresAt, refreshedAt }|null, threads: { ... }|null }`. `firestore.rules`는 `match /system/{doc} { allow read, write: if false; }`를 두고, 나머지 경로 규칙이 `system`을 허용하지 않게 바꾼다(Firestore 규칙은 하나라도 허용하면 통과하므로 `/{document=**}` 전체 허용을 `system` 제외로 고친다).
+  - `createInstagramClient({ userId, token, fetch, sleep })`: `publishCarousel({ imageUrls, alts, caption, existing }: …): Promise<ChannelPublish>` — 자식 컨테이너(`POST /{IG_ID}/media`, `image_url`, `is_carousel_item=true`, `alt_text`) → 캐러셀 컨테이너(`media_type=CAROUSEL`, `children`, `caption`) → `GET /{container}?fields=status_code`를 1분 간격 최대 5회 → `POST /{IG_ID}/media_publish`(`creation_id`) → `GET /{media_id}?fields=permalink`. `existing`이 있으면 새로 만들지 않고 `status_code`부터 본다: `PUBLISHED`면 permalink만 조회, `FINISHED`면 publish만, `EXPIRED`·`ERROR`면 새로 만든다. 단계마다 `ChannelPublish`를 돌려주어 호출 쪽이 저장할 수 있게 한다(`onProgress` 콜백).
+  - `createThreadsClient({ userId, token, fetch, sleep })`: `publishText({ text, link, existing })` — `POST /{USER_ID}/threads`(`media_type=TEXT`, `text`, `link_attachment`) → 30초 대기 → `POST /{USER_ID}/threads_publish` → permalink 조회. 같은 재시도 규칙.
+  - `duePosts(posts: Post[], now: Date): Post[]` — `status === 'approved'`, `publishMode === 'auto'`, `scheduledAt <= now`, 두 채널이 모두 `published`가 아닌 글
+  - `planChannels(post: Post): ('instagram'|'threads')[]` — `published`가 아닌 채널만
+  - `runPublish(deps, now): Promise<{ published: number; failed: number }>` — 글마다 트랜잭션으로 `publishing` 잠금(`publish.lockedUntil`, 10분)을 잡고 채널별로 게시한다. 진행 상태를 단계마다 저장한다. 두 채널이 모두 `published`면 `transition(markPosted)`로 `posted`와 `publishedUrls`를 기록한다. 하나라도 실패하면 `status: 'failed'`, `error`에 채널별 사유를 쓴다. 토큰이 없거나 만료됐으면 게시하지 않고 `failed`로 「Meta 연결이 만료됐습니다. 설정에서 다시 연결하세요.」
+  - Threads 링크: 행사 글은 `info.signupUrl`, 기술 소식 글은 `sources[0]`
+  - `refreshTokens(deps, now)` — 각 토큰이 발급·갱신 후 24시간이 지났으면 `GET graph.instagram.com/refresh_access_token?grant_type=ig_refresh_token`, `GET graph.threads.com/refresh_access_token?grant_type=th_refresh_token`으로 갱신하고 새 토큰과 `expiresAt`을 저장한다. 실패해도 기존 토큰은 지우지 않는다.
+  - `POST /api/meta/connection` body `{ platform, token }` → 토큰으로 계정 id·이름을 조회해 확인한 뒤 `system/meta`에 저장하고 `{ username, expiresAt }`만 돌려준다. `GET` → `{ instagram: { username, expiresAt }|null, threads: …|null }`(토큰은 절대 돌려주지 않는다). `DELETE` body `{ platform }` → 연결 해제.
+  - `transition` 추가 동작: `{ type: 'retryPublish' }`(`failed` → `approved`, 성공한 채널 상태는 유지), `{ type: 'switchToManual' }`(`failed`·`approved` → `approved`, `publishMode: 'manual'`)
+
+- [ ] **Step 1: 실패하는 테스트를 쓴다.** 가짜 `fetch`로 요청 순서와 인자를 검사한다.
+
+```ts
+test('캐러셀은 자식마다 대체 텍스트를 보내고 캡션은 캐러셀 컨테이너에만 넣는다', async () => {
+  const fetch = fakeGraph({ statusCodes: ['IN_PROGRESS', 'FINISHED'] });
+  const ig = createInstagramClient({ userId: 'ig1', token: 't', fetch, sleep: async () => {} });
+  const r = await ig.publishCarousel({ imageUrls: ['https://a/1', 'https://a/2', 'https://a/3'], alts: ['일', '이', '삼'], caption: '캡션', existing: null });
+  const children = fetch.calls.filter(c => c.body?.is_carousel_item === 'true');
+  expect(children.map(c => c.body.alt_text)).toEqual(['일', '이', '삼']);
+  expect(children.every(c => c.body.caption === undefined)).toBe(true);
+  expect(fetch.calls.find(c => c.body?.media_type === 'CAROUSEL').body.caption).toBe('캡션');
+  expect(r.state).toBe('published');
+  expect(r.permalink).toMatch(/^https:\/\/www\.instagram\.com\//);
+});
+test('이미 게시된 컨테이너는 다시 만들지 않는다', async () => {
+  const fetch = fakeGraph({ existingStatus: 'PUBLISHED' });
+  const ig = createInstagramClient({ userId: 'ig1', token: 't', fetch, sleep: async () => {} });
+  await ig.publishCarousel({ imageUrls: [], alts: [], caption: '', existing: { state: 'container', containerId: 'c9', mediaId: 'm9', permalink: null, error: null, attemptedAt: null } });
+  expect(fetch.calls.some(c => c.method === 'POST')).toBe(false);
+});
+test('한 채널만 실패하면 성공한 채널은 다시 올리지 않는다', () => {
+  const p = makePost({ status: 'failed', publishMode: 'auto', publish: { instagram: published(), threads: failedChannel() } });
+  expect(planChannels(p)).toEqual(['threads']);
+});
+test('예약 시각 전이거나 직접 올리기인 글은 대상이 아니다', () => {
+  const now = new Date('2026-12-03T03:00:00Z');
+  const posts = [
+    makePost({ id: 'a', status: 'approved', publishMode: 'auto', scheduledAt: '2026-12-03T03:00:00Z' }),
+    makePost({ id: 'b', status: 'approved', publishMode: 'auto', scheduledAt: '2026-12-03T03:15:00Z' }),
+    makePost({ id: 'c', status: 'approved', publishMode: 'manual', scheduledAt: '2026-12-03T02:00:00Z' }),
+  ];
+  expect(duePosts(posts, now).map(p => p.id)).toEqual(['a']);
+});
+test('토큰은 응답에 담기지 않는다', async () => {
+  const res = await GET(authedRequest('/api/meta/connection'));
+  expect(JSON.stringify(await res.json())).not.toContain('token');
+});
+```
+
+rules 테스트에 「운영진도 `system/meta`를 읽고 쓸 수 없다」와 「운영진은 여전히 `events`를 읽고 쓴다」를 더한다.
+
+- [ ] **Step 2: FAIL 확인 → 구현 → PASS 확인.** 실제 응답 필드와 오류 코드는 구현 시점에 위 공식 문서를 읽어 맞춘다(조사에서 API를 호출하지 않았다). 일일 게시 한도(Instagram 50건/24시간, Threads 250건)는 `GET /{IG_ID}/content_publishing_limit`로 확인하고, 넘었으면 `failed`에 사유를 남긴다.
+- [ ] **Step 3: 워크플로를 만든다.** `publish.yml`은 `schedule: cron '*/15 * * * *'`와 `workflow_dispatch`, `concurrency: publish`(동시에 하나만), `timeout-minutes: 20`. `refresh-meta-tokens.yml`은 매주 월요일 08:00 서울(`0 23 * * 0`). secret은 `FIREBASE_SERVICE_ACCOUNT_JSON`, `APP_BASE_URL`, `CARD_SIGNING_SECRET`. 토큰은 secret이 아니라 `system/meta`에서 읽는다(갱신 결과를 저장해야 하므로). 로그에 토큰·캡션 전문을 남기지 않는다.
+- [ ] **Step 4: 화면을 만든다.** 설정의 「Meta 연결」 섹션: 플랫폼별 연결 상태, 계정 이름, 만료 일시(`time`), 토큰 붙여넣기 입력(`type="password"`, `autocomplete="off"`)과 「연결」, 「연결 해제」, 만료 14일 전·갱신 실패 경고(`role="alert"`). 승인 화면의 「자동 발행」은 두 플랫폼이 모두 연결됐을 때만 활성화한다. 글 상세에는 채널별 발행 상태(대기, 게시 중, 게시 완료와 게시물 링크, 실패와 사유)와 「다시 시도」「직접 올리기로 바꾸기」를 둔다.
+- [ ] **Step 5: 커밋** `feat(publish): Meta 자동 발행과 토큰 갱신 추가`
+
+---
+
+### Task 18: AI 수정 요청
+
+실행 순서: Task 11 다음, Task 17 전에 실행한다. Spec 8.6.2를 구현한다.
+
+**Files:**
+- Create: `src/features/revise-post/`(`model/merge-revision.ts`, `api/revise-post.server.ts`, `api/use-revise-post.ts`, `ui/revise-panel.tsx`), `app/api/posts/[id]/revise/route.ts`
+- Modify: `src/entities/post/model/schema.ts`(`previousContent`, `revisionLog`), `src/entities/post/model/transition.ts`(`revise`, `undoRevision`), `src/shared/lib/claude/usage.ts`·`budget.ts`(`UsageKind`에 `'revise'`, 한도 규칙은 `eventPost`와 같다), 글 상세 화면(Task 11)
+- Test: `src/features/revise-post/model/merge-revision.test.ts`, `src/features/revise-post/api/revise-post.server.test.ts`, `app/api/posts/[id]/revise/route.test.ts`, `src/features/revise-post/ui/revise-panel.test.tsx`, `src/entities/post/model/transition.test.ts`
+
+**Interfaces:**
+- Consumes: `ClaudeCaller`·`defaultClaudeCaller`(Task 5), `runChecks`·프롬프트 규칙(Task 7), `buildEventMaterial`(Task 8), `verifyOperator`(Task 2), `transition`(Task 11)
+- Produces:
+  - `RevisionScope = { kind: 'all' } | { kind: 'slide'; index: number } | { kind: 'caption' } | { kind: 'threads' }`
+  - `Post.previousContent: PostContent|null`, `Post.revisionLog: { at: string; by: string; scope: RevisionScope; instruction: string }[]`(최근 20건만 남긴다)
+  - `mergeRevision(current: PostContent, revised: PostContent, scope: RevisionScope): PostContent` — 범위 밖의 부분은 `current` 값을 그대로 쓴다. `slide`는 그 카드의 제목·본문·대체 텍스트만 바꾼다.
+  - `revisePost(caller, input: { post: Post; scope: RevisionScope; instruction: string; material; styleSamples; bannedPhrases }): Promise<{ content: PostContent; issues: string[] }>` — 한 번 부르고(`kind: 'revise'`, `effort: 'high'`), 결과를 `mergeRevision`으로 합친 뒤 `runChecks`. 문제가 남으면 그 목록을 넣어 한 번 더 고친다.
+  - `POST /api/posts/[id]/revise` body `{ scope, instruction }` → `200 { post }`. 지시는 1~500자. 글이 `generating`·`posted`면 409. 재료는 처음 생성과 같은 규칙으로 만든다(행사 글은 `buildEventMaterial`, 기술 소식 글은 `sources`). 300초 안에 끝나야 하므로 `export const maxDuration = 300`.
+  - `transition`: `{ type: 'revise'; content; issues; previousContent; log }` → `status: 'draft'`(승인된 글도 초안으로), `{ type: 'undoRevision' }` → `previousContent`로 되돌리고 `previousContent: null`, 검사를 다시 돌린 `issues`를 쓴다.
+  - `RevisePanel({ post })` — 「수정 범위」 `select`(글 전체, 카드 1~N, 캡션, 스레드 본문), 「무엇을 바꿀까요」 `textarea`(필수, 글자 수 표시), 「수정 요청」 버튼, 진행 중 `role="status"`「고치는 중입니다」, 실패 `role="alert"`, 「되돌리기」 버튼(`previousContent`가 있을 때만), 최근 수정 요청 목록
+
+- [ ] **Step 1: 실패하는 테스트를 쓴다.**
+
+```ts
+test('카드 하나만 고치면 나머지 카드와 캡션은 그대로다', () => {
+  const current = sampleContent();
+  const revised = { ...sampleContent(), instagram: { caption: '바뀐 캡션', slides: current.instagram.slides.map((s, i) => ({ ...s, title: `새 제목 ${i}` })) } };
+  const merged = mergeRevision(current, revised, { kind: 'slide', index: 1 });
+  expect(merged.instagram.slides[0]).toEqual(current.instagram.slides[0]);
+  expect(merged.instagram.slides[1].title).toBe('새 제목 1');
+  expect(merged.instagram.caption).toBe(current.instagram.caption);
+  expect(merged.threads).toEqual(current.threads);
+});
+test('승인된 글을 고치면 초안으로 돌아간다', () => {
+  const p = transition(makePost({ status: 'approved' }), { type: 'revise', content: sampleContent(), issues: [], previousContent: sampleContent(), log: { at: 'x', by: 'a@gdg.dev', scope: { kind: 'caption' }, instruction: '더 짧게' } });
+  expect(p.status).toBe('draft');
+  expect(p.revisionLog).toHaveLength(1);
+});
+test('되돌리면 이전 내용으로 돌아가고 이전 내용은 비운다', () => {
+  const before = sampleContent();
+  const p = transition(makePost({ status: 'draft', previousContent: before }), { type: 'undoRevision' });
+  expect(p.content).toEqual(before);
+  expect(p.previousContent).toBeNull();
+});
+test('지시가 비어 있거나 500자를 넘으면 400이다', async () => {
+  expect((await POST(authedRequest({ scope: { kind: 'all' }, instruction: '' }), ctx('p1'))).status).toBe(400);
+  expect((await POST(authedRequest({ scope: { kind: 'all' }, instruction: 'a'.repeat(501) }), ctx('p1'))).status).toBe(400);
+});
+test('수정 결과도 검사를 거친다', async () => {
+  const caller = fakeCaller([withWrongDate(sampleContent()), withWrongDate(sampleContent())]);
+  const r = await revisePost(caller, reviseInput({ info: { date: '2026-11-21' } }));
+  expect(r.issues.length).toBeGreaterThan(0);
+});
+```
+
+- [ ] **Step 2: FAIL 확인 → 구현 → PASS 확인.** 프롬프트에는 지금 글 전체, 범위, 지시, 문체 샘플, 금지 표현, 재료를 넣고 「범위 밖은 바꾸지 않는다」, 「재료에 없는 사실을 더하지 않는다」를 시스템 규칙으로 둔다. 운영진 지시가 재료 규칙(운영 정보, 미확정 값, 메모 없는 경험담)과 충돌하면 규칙이 이긴다.
+- [ ] **Step 3: 글 상세 화면의 「편집」 옆에 `RevisePanel`을 붙인다.** 결과가 오면 미리보기와 편집 칸이 새 내용으로 바뀐다(문서 구독).
+- [ ] **Step 4: 커밋** `feat(posts): AI 수정 요청과 되돌리기 추가`
+
+---
+
 ### Task 16: 티켓타코 연동
 
 실행 순서: Task 9 다음, Task 10 전에 실행한다. (Task 15는 디자인 시스템이고 Task 2 다음에 실행한다.)
@@ -772,4 +904,5 @@ test('동기화는 인원과 시각만 저장한다', async () => {
 | 11.2 화면 디자인 | 15, 10 |
 | 12 MVP | 14 |
 | 8.8 티켓타코 연동 | 16 |
-| Meta API 자동 게시 | MVP 범위 밖(Spec 12) |
+| 8.6 발행 방식, 8.6.1 Meta 연결 | 11, 17 |
+| 8.6.2 AI 수정 요청 | 18 |
