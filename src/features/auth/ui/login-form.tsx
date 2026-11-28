@@ -1,0 +1,32 @@
+'use client';
+
+import { GoogleAuthProvider, signInWithPopup } from 'firebase/auth';
+import { useRouter } from 'next/navigation';
+import { useState } from 'react';
+import { auth } from '@/shared/lib/firebase';
+import { Button } from '@/shared/ui/button';
+
+export function LoginForm({ denied }: { denied: boolean }) {
+  const router = useRouter();
+  const [failed, setFailed] = useState(false);
+
+  async function signIn() {
+    setFailed(false);
+    try {
+      await signInWithPopup(auth, new GoogleAuthProvider());
+      router.replace('/events');
+    } catch {
+      setFailed(true);
+    }
+  }
+
+  return (
+    <>
+      {denied && <p role="alert">운영진 계정으로 로그인해 주세요</p>}
+      {failed && <p role="alert">로그인하지 못했습니다. 다시 시도해 주세요</p>}
+      <Button type="button" onClick={signIn}>
+        Google 계정으로 로그인
+      </Button>
+    </>
+  );
+}

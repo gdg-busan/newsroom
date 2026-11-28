@@ -1,0 +1,59 @@
+import { z } from 'zod';
+
+export const PUBLIC_FIELD_KEYS = [
+  'name',
+  'date',
+  'startTime',
+  'venue',
+  'signupUrl',
+  'topic',
+  'goals',
+  'audience',
+  'capacity',
+  'program',
+  'speakers',
+] as const;
+
+export type PublicFieldKey = (typeof PUBLIC_FIELD_KEYS)[number];
+
+export const PUBLIC_FIELD_LABELS: Record<PublicFieldKey, string> = {
+  name: '행사명',
+  date: '날짜',
+  startTime: '시작 시각',
+  venue: '장소',
+  signupUrl: '신청 링크',
+  topic: '주제',
+  goals: '목표',
+  audience: '참가 대상',
+  capacity: '정원',
+  program: '프로그램',
+  speakers: '연사·세션',
+};
+
+export const publicFieldSchema = z.object({ value: z.string(), confirmed: z.boolean() });
+export type PublicField = z.infer<typeof publicFieldSchema>;
+
+export const eventSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  status: z.enum(['planning', 'open', 'done']),
+  public: z.object(
+    Object.fromEntries(PUBLIC_FIELD_KEYS.map((k) => [k, publicFieldSchema])) as Record<
+      PublicFieldKey,
+      typeof publicFieldSchema
+    >,
+  ),
+  purpose: z.string(),
+  retro: z.string(),
+  surveySummary: z.string(),
+  createdAt: z.string(),
+});
+export type Event = z.infer<typeof eventSchema>;
+
+/** 경로 `events/{id}/private/ops`. SNS 생성 코드는 읽지 않는다. */
+export const eventOpsSchema = z.object({
+  budget: z.string(),
+  contacts: z.string(),
+  notes: z.string(),
+});
+export type EventOps = z.infer<typeof eventOpsSchema>;

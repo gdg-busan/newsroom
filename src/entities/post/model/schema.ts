@@ -1,0 +1,72 @@
+import { z } from 'zod';
+import { PUBLIC_FIELD_KEYS } from '@/entities/event/@x/post';
+
+export const EVENT_STAGES = [
+  'recruitOpen',
+  'speakerCall',
+  'deadlineReminder',
+  'dayBefore',
+  'review',
+] as const;
+export type EventStage = (typeof EVENT_STAGES)[number];
+
+export const STAGE_LABELS: Record<EventStage, string> = {
+  recruitOpen: '모집 오픈',
+  speakerCall: '발표자 모집',
+  deadlineReminder: '마감 리마인드',
+  dayBefore: '전날 안내',
+  review: '후기',
+};
+
+export const POST_STATUSES = [
+  'generating',
+  'draft',
+  'needsRecheck',
+  'approved',
+  'posted',
+  'rejected',
+  'failed',
+] as const;
+export const postStatusSchema = z.enum(POST_STATUSES);
+export type PostStatus = z.infer<typeof postStatusSchema>;
+
+export const STATUS_LABELS: Record<PostStatus, string> = {
+  generating: '만드는 중',
+  draft: '초안',
+  needsRecheck: '재확인 필요',
+  approved: '승인',
+  posted: '게시 완료',
+  rejected: '반려',
+  failed: '실패',
+};
+
+export const slideSchema = z.object({
+  title: z.string(),
+  body: z.string(),
+  alt: z.string().min(1),
+});
+export type Slide = z.infer<typeof slideSchema>;
+
+export const postContentSchema = z.object({
+  instagram: z.object({ slides: z.array(slideSchema).min(3).max(5), caption: z.string() }),
+  threads: z.object({ text: z.string() }),
+});
+export type PostContent = z.infer<typeof postContentSchema>;
+
+export const postSchema = z.object({
+  id: z.string(),
+  kind: z.enum(['event', 'news']),
+  eventId: z.string().nullable(),
+  stage: z.enum(EVENT_STAGES).nullable(),
+  status: postStatusSchema,
+  scheduledAt: z.string().nullable(),
+  createdAt: z.string(),
+  usedFields: z.array(z.enum(PUBLIC_FIELD_KEYS)),
+  content: postContentSchema.nullable(),
+  sources: z.array(z.string()),
+  issues: z.array(z.string()),
+  publishedUrls: z.object({ instagram: z.string().optional(), threads: z.string().optional() }),
+  operatorMemo: z.string(),
+  error: z.string().nullable(),
+});
+export type Post = z.infer<typeof postSchema>;

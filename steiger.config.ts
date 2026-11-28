@@ -13,4 +13,14 @@ export default defineConfig([
     files: ['./src/app/providers/**'],
     rules: { 'fsd/segments-by-purpose': 'off' },
   },
+  {
+    // 서버 전용 모듈(`*.server.ts`)은 클라이언트 번들에 실리지 않도록 slice index를 거치지 않고 직접 import한다.
+    files: ['./src/**/*.server.ts'],
+    rules: { 'fsd/no-public-api-sidestep': 'off' },
+  },
+  {
+    // 엔티티 이름 `settings`는 Firestore 경로(`config/settings`)와 맞춘 것이다.
+    files: ['./src/entities/**'],
+    rules: { 'fsd/inconsistent-naming': 'off' },
+  },
 ]);

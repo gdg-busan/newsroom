@@ -1,0 +1,25 @@
+import { cleanup, render, screen } from '@testing-library/react';
+import { afterEach, expect, test, vi } from 'vitest';
+import { AppHeader } from './app-header';
+
+vi.mock('next/navigation', () => ({
+  usePathname: () => '/events/e1',
+  useRouter: () => ({ replace: vi.fn() }),
+}));
+vi.mock('@/shared/lib/firebase', () => ({ auth: {} }));
+vi.mock('firebase/auth', () => ({ signOut: vi.fn() }));
+
+afterEach(cleanup);
+
+test('header와 nav 랜드마크가 있다', () => {
+  render(<AppHeader />);
+  expect(screen.getByRole('banner')).toBeInTheDocument();
+  expect(screen.getByRole('navigation')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: '로그아웃' })).toBeInTheDocument();
+});
+
+test('현재 경로의 링크에만 aria-current="page"가 붙는다', () => {
+  render(<AppHeader />);
+  expect(screen.getByRole('link', { name: '행사' })).toHaveAttribute('aria-current', 'page');
+  expect(screen.getByRole('link', { name: '캘린더' })).not.toHaveAttribute('aria-current');
+});

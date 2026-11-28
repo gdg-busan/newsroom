@@ -11,3 +11,5 @@ playwright-report
 .firebase
 firebase-debug.log
 .DS_Store
+.serena/
+firestore-debug.log
