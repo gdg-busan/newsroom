@@ -104,6 +104,7 @@ Task 1~20 검토와 배포에서 나온 규칙이다. 새 교훈은 「규칙 �
 - `useFirestoreQuery`의 구독 모의는 첫 응답을 비동기로 보낸다. 동기로 `onError`를 부르면 `queryFn`이 기다리기 전이라 오류가 버려진다(Task 23).
 - 알 수 없는 주소를 화면 틀 안의 404로 그리려면 `app/(operator)/[...slug]/page.tsx`에서 `notFound()`를 부른다. 그룹의 `not-found.tsx`만으로는 루트 404가 나온다. 상태 코드는 200으로 나오며 원인은 미확인이다(Task 23).
 - 서버가 외부 API를 부르는 흐름의 E2E는 앱 코드에 테스트 분기를 두지 않고, 기준 주소 환경 변수(`GITHUB_API_URL`)를 Playwright `webServer`로 띄운 가짜 서버로 돌린다. 비밀값을 함께 보내는 주소는 에뮬레이터 실행(`NEXT_PUBLIC_USE_EMULATORS=1`)에서만 바꿀 수 있게 한다. 에뮬레이터 데이터를 비우는 E2E는 `firebase-admin`으로 지운 문서를 `afterAll`에서 되돌린다. E2E는 전체 Chromium(`channel: 'chromium'`)으로 돈다. 기본 headless shell은 언어 설정을 무시해 날짜 입력칸을 미국식으로 그린다(Task 25).
+- 가로로 넘치는 표는 `overflow-x-auto` 영역에 `relative`를 함께 준다. 안의 `sr-only`(absolute)가 스크롤 영역 밖 기준으로 놓여 화면 전체를 넓힌다. 화면 캡처 E2E에서 `document.documentElement.scrollWidth`가 화면 폭 이하인지 확인한다(Task 26).
 - 같은 저장소에서 다른 세션의 개발 서버(:8000)가 돌 수 있다. 끄거나 `.next`를 지우지 않는다. E2E는 `.next/e2e`에 빌드한다(Task 13).
 
 ## 검증

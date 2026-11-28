@@ -104,6 +104,8 @@
 - [ ] **Step 3: 브라우저 확인**(일정 표의 지남·확정 필요·켜기/끄기·지금 만들기).
 - [ ] **Step 4: 커밋** `feat(events): 행사 글 자동 일정 추가`
 
+구현 메모(Task 26): `computeSchedule`은 4번째 인자로 이미 있는 글 id 집합을 받고, 행마다 `postId`를 돌려준다. `markGenerating`은 `day`·`scheduledAt`·`onlyIfMissing`을 받는다. 저장 모양과 나머지 판단은 명세 §5 「구현에서 정한 것」에 있다.
+
 ### Task 27: AI 쓰기 진입점, 회의 목록, 달력 확장
 
 **Files:**
