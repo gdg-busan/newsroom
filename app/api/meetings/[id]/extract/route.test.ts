@@ -4,6 +4,7 @@ const mocks = vi.hoisted(() => ({
   verifyOperator: vi.fn(),
   extractMeeting: vi.fn(),
   meeting: null as null | Record<string, unknown>,
+  blockData: null as null | Record<string, unknown>,
 }));
 vi.mock('@/features/auth/api/verify-operator.server', async () => {
   class OperatorError extends Error {
@@ -29,15 +30,16 @@ vi.mock('@/shared/lib/firebase/admin.server', () => ({
           docs: [
             {
               id: 'b1',
-              data: () => ({
-                section: 'memo',
-                order: 1,
-                text: '회의 원문',
-                authorEmail: 'a@gdg.dev',
-                updatedAt: 0,
-                editingBy: null,
-                editingUntil: null,
-              }),
+              data: () =>
+                mocks.blockData ?? {
+                  section: 'memo',
+                  order: 1,
+                  text: '회의 원문',
+                  authorEmail: 'a@gdg.dev',
+                  updatedAt: 0,
+                  editingBy: null,
+                  editingUntil: null,
+                },
             },
           ],
         }),
@@ -59,6 +61,7 @@ const extraction = { decisions: ['d'], tasks: [], undecided: [], eventFieldPropo
 beforeEach(() => {
   vi.resetAllMocks();
   mocks.verifyOperator.mockResolvedValue({ email: 'a@gdg.dev' });
+  mocks.blockData = null;
   mocks.meeting = {
     eventId: 'e1',
     title: 't',
@@ -99,4 +102,11 @@ test('한도 초과는 429, 거부는 502이고 원문을 싣지 않는다', asy
   const refused = await call();
   expect(refused.status).toBe(502);
   expect(JSON.stringify(await refused.json())).not.toContain('회의 원문');
+});
+
+test('손상된 블록도 구조화된 오류로 답한다', async () => {
+  mocks.blockData = { section: 'bad' };
+  const res = await call();
+  expect(res.status).toBe(500);
+  expect(await res.json()).toEqual({ error: '회의를 정리하지 못했습니다' });
 });

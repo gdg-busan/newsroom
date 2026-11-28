@@ -41,6 +41,12 @@ export function subscribeEvent(id: string, onData: OnData<Event | null>, onError
   );
 }
 
+/** 문서가 없으면 `null`. */
+export async function getEvent(id: string): Promise<Event | null> {
+  const snap = await getDoc(doc(getDb(), 'events', id));
+  return snap.exists() ? eventSchema.parse({ ...snap.data(), id: snap.id }) : null;
+}
+
 export async function getEventOps(id: string): Promise<EventOps> {
   const snap = await getDoc(doc(getDb(), 'events', id, 'private', 'ops'));
   return snap.exists()

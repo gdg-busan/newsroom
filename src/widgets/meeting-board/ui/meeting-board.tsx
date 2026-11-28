@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { type Event, subscribeEvent } from '@/entities/event';
+import { type Event, getEvent, PUBLIC_FIELD_KEYS, subscribeEvent } from '@/entities/event';
 import {
   addBlock,
   type Block,
@@ -54,18 +54,24 @@ function Extraction({
   });
   // 제안은 값만 바꾼다. 확정 여부는 운영진이 행사 화면에서 정한다.
   async function apply(proposals: FieldProposal[]) {
-    const prev = event.data;
+    if (eventId === null) throw new Error('행사가 없습니다');
+    // 정리 요청이 길어 구독 스냅샷이 낡았을 수 있으므로 저장 직전에 다시 읽는다.
+    const prev = await getEvent(eventId);
     if (!prev) throw new Error('행사를 불러오지 못했습니다');
     const next = structuredClone(prev);
     for (const p of proposals) next.public[p.key].value = p.value;
-    await saveEvent(prev, next);
+    return saveEvent(prev, next);
   }
+  const confirmedKeys = event.data
+    ? PUBLIC_FIELD_KEYS.filter((k) => event.data?.public[k].confirmed)
+    : [];
   return (
     <ExtractionPanel
       meetingId={meeting.id}
       eventId={eventId}
       email={email}
       getIdToken={getIdToken}
+      confirmedKeys={confirmedKeys}
       onApplyProposals={apply}
     />
   );

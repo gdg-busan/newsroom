@@ -18,7 +18,9 @@ type Props = {
   email: string;
   getIdToken: () => Promise<string>;
   /** 값만 반영한다. 확정 여부는 바꾸지 않는다. */
-  onApplyProposals?: (proposals: FieldProposal[]) => Promise<void>;
+  onApplyProposals?: (proposals: FieldProposal[]) => Promise<{ recheckCount: number }>;
+  /** 공개 확정된 필드. 제안이 값을 바꾸면 안내한다. */
+  confirmedKeys?: PublicFieldKey[];
 };
 
 type Picked = {
@@ -40,13 +42,15 @@ export function ExtractionPanel({
   email,
   getIdToken,
   onApplyProposals,
+  confirmedKeys = [],
 }: Props) {
   const extract = useExtractMeeting(meetingId, getIdToken);
   const [picked, setPicked] = useState<Picked>(empty);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
-  const [saved, setSaved] = useState(false);
-  const data = extract.data;
+  const [saved, setSaved] = useState('');
+  // 새 정리 요청 중에는 이전 결과를 숨긴다.
+  const data = extract.isPending ? undefined : extract.data;
 
   const toggle = (group: keyof Picked, i: number) =>
     setPicked((p) => {
@@ -58,26 +62,44 @@ export function ExtractionPanel({
   async function save(d: Extraction) {
     setSaving(true);
     setSaveError('');
-    setSaved(false);
+    setSaved('');
+    const pick = <T,>(items: T[], set: Set<number>) => items.filter((_, i) => set.has(i));
+    const clear = (...groups: (keyof Picked)[]) =>
+      setPicked((p) => ({ ...p, ...Object.fromEntries(groups.map((g) => [g, new Set()])) }));
+    // 쓰기마다 성공한 묶음의 선택을 지워, 재시도가 앞 묶음을 다시 쓰지 않게 한다.
+    let step = '';
+    let recheck = 0;
     try {
-      const pick = <T,>(items: T[], set: Set<number>) => items.filter((_, i) => set.has(i));
       const tasks = pick(d.tasks, picked.tasks);
       if (tasks.length > 0) {
+        step = '할 일';
         await createTasks(
           tasks.map((t) => ({ ...t, status: 'open', eventId, meetingId, carriedFrom: [] })),
         );
+        clear('tasks');
       }
       const memos = [
         ...pick(d.decisions, picked.decisions).map((t) => `결정: ${t}`),
         ...pick(d.undecided, picked.undecided).map((t) => `미정: ${t}`),
       ];
-      if (memos.length > 0) await addTextBlocks(meetingId, 'memo', memos, email);
+      if (memos.length > 0) {
+        step = '결정 사항·미정 항목';
+        await addTextBlocks(meetingId, 'memo', memos, email);
+        clear('decisions', 'undecided');
+      }
       const proposals = pick(d.eventFieldProposals, picked.proposals);
-      if (proposals.length > 0) await onApplyProposals?.(proposals);
-      setPicked(empty());
-      setSaved(true);
+      if (proposals.length > 0) {
+        step = '행사 정보 제안';
+        recheck = (await onApplyProposals?.(proposals))?.recheckCount ?? 0;
+        clear('proposals');
+      }
+      setSaved(
+        recheck > 0
+          ? `선택한 항목을 저장했습니다. 게시글 ${recheck}건이 재확인 필요로 바뀌었습니다.`
+          : '선택한 항목을 저장했습니다.',
+      );
     } catch {
-      setSaveError('선택한 항목을 저장하지 못했습니다. 다시 시도해 주세요.');
+      setSaveError(`${step}을(를) 저장하지 못했습니다. 다시 시도해 주세요.`);
     } finally {
       setSaving(false);
     }
@@ -121,14 +143,14 @@ export function ExtractionPanel({
           disabled={extract.isPending}
           onClick={() => {
             setPicked(empty());
-            setSaved(false);
+            setSaved('');
             extract.mutate();
           }}
         >
           회의 정리
         </Button>
         <p role="status" className="text-sm text-muted">
-          {extract.isPending ? '정리하는 중' : saved ? '선택한 항목을 저장했습니다.' : ''}
+          {extract.isPending ? '정리하는 중' : saved}
         </p>
       </div>
       {extract.isError && <ErrorText role="alert">{extract.error.message}</ErrorText>}
@@ -166,7 +188,7 @@ export function ExtractionPanel({
               data.eventFieldProposals.map((p, i) => ({
                 id: String(i),
                 label: `${PUBLIC_FIELD_LABELS[p.key as PublicFieldKey]}: ${p.value}`,
-                hint: `근거: ${p.evidence}`,
+                hint: `근거: ${p.evidence}${confirmedKeys.includes(p.key) ? ' · 공개 확정된 값을 바꿉니다' : ''}`,
               })),
             )}
           {saveError && <ErrorText role="alert">{saveError}</ErrorText>}

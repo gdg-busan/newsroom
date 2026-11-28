@@ -24,17 +24,16 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   }
 
   const { id } = await params;
-  const db = adminDb();
-  const meeting = await db.doc(`meetings/${id}`).get();
-  if (!meeting.exists) return fail(404, '회의를 찾을 수 없습니다');
-  const snap = await db.collection(`meetings/${id}/blocks`).orderBy('order').get();
-  const blocks = snap.docs.map((d) => blockSchema.parse({ ...d.data(), id: d.id }));
-  const attendees = ((meeting.data()?.attendees ?? []) as string[]).map((email) => ({
-    email,
-    name: email.split('@')[0],
-  }));
-
   try {
+    const db = adminDb();
+    const meeting = await db.doc(`meetings/${id}`).get();
+    if (!meeting.exists) return fail(404, '회의를 찾을 수 없습니다');
+    const snap = await db.collection(`meetings/${id}/blocks`).orderBy('order').get();
+    const blocks = snap.docs.map((d) => blockSchema.parse({ ...d.data(), id: d.id }));
+    const attendees = ((meeting.data()?.attendees ?? []) as string[]).map((email) => ({
+      email,
+      name: email.split('@')[0],
+    }));
     const out = await extractMeeting(defaultClaudeCaller(), {
       blocks,
       attendees,

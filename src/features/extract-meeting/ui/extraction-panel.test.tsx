@@ -41,7 +41,10 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-function mount(onApplyProposals = vi.fn().mockResolvedValue(undefined)) {
+function mount(
+  onApplyProposals = vi.fn().mockResolvedValue(undefined),
+  confirmedKeys: string[] = [],
+) {
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => extraction }));
   render(
     <QueryClientProvider client={new QueryClient()}>
@@ -51,6 +54,7 @@ function mount(onApplyProposals = vi.fn().mockResolvedValue(undefined)) {
         email="b@gdg.dev"
         getIdToken={async () => 'tok'}
         onApplyProposals={onApplyProposals}
+        confirmedKeys={confirmedKeys as never}
       />
     </QueryClientProvider>,
   );
@@ -90,4 +94,31 @@ test('선택한 항목만 저장한다', async () => {
   ]);
   expect(repo.addTextBlocks).toHaveBeenCalledWith('m1', 'memo', ['미정: 연사 섭외'], 'b@gdg.dev');
   expect(apply).toHaveBeenCalledWith([extraction.eventFieldProposals[0]]);
+});
+
+test('일부 쓰기가 실패하면 실패한 묶음을 알리고, 재시도에서 앞 묶음을 다시 쓰지 않는다', async () => {
+  mount();
+  repo.addTextBlocks.mockRejectedValueOnce(new Error('x'));
+  await userEvent.click(screen.getByRole('button', { name: '회의 정리' }));
+  await userEvent.click(await screen.findByRole('checkbox', { name: /포스터 제작/ }));
+  await userEvent.click(screen.getByRole('checkbox', { name: /연사 섭외/ }));
+  await userEvent.click(screen.getByRole('button', { name: '선택한 항목 저장' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('결정 사항·미정 항목');
+  await userEvent.click(screen.getByRole('button', { name: '선택한 항목 저장' }));
+  await waitFor(() => expect(repo.addTextBlocks).toHaveBeenCalledTimes(2));
+  expect(repo.createTasks).toHaveBeenCalledTimes(1);
+});
+
+test('행사 정보를 바꿔 재확인이 필요해진 글 수를 알린다', async () => {
+  mount(vi.fn().mockResolvedValue({ recheckCount: 2 }));
+  await userEvent.click(screen.getByRole('button', { name: '회의 정리' }));
+  await userEvent.click(await screen.findByRole('checkbox', { name: /^장소: 센텀/ }));
+  await userEvent.click(screen.getByRole('button', { name: '선택한 항목 저장' }));
+  expect(await screen.findByText(/게시글 2건이 재확인 필요로 바뀌었습니다/)).toBeInTheDocument();
+});
+
+test('공개 확정된 필드를 바꾸는 제안에는 안내를 붙인다', async () => {
+  mount(undefined, ['venue']);
+  await userEvent.click(screen.getByRole('button', { name: '회의 정리' }));
+  expect(await screen.findByText(/공개 확정된 값을 바꿉니다/)).toBeInTheDocument();
 });
