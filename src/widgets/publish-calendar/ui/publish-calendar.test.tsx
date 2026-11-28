@@ -86,3 +86,42 @@ test('이전 달·다음 달 버튼이 달을 바꾼다', async () => {
   await user.click(screen.getByRole('button', { name: '이전 달' }));
   expect(store.get(calendarMonthAtom)).toBe('2026-11');
 });
+
+test('행사가 삭제된 글은 남겨 둔 행사 이름과 함께 「삭제된 행사」로 보인다', () => {
+  data.events = [];
+  data.posts = [
+    makePost({
+      id: 'd1',
+      eventId: 'gone',
+      eventTitle: 'DevFest',
+      stage: 'review',
+      status: 'posted',
+      scheduledAt: '2026-12-03T03:00:00Z',
+    }),
+    makePost({
+      id: 'd2',
+      eventId: 'gone2',
+      stage: 'review',
+      status: 'posted',
+      scheduledAt: '2026-12-04T03:00:00Z',
+    }),
+  ];
+  setup();
+  expect(
+    screen.getByRole('link', { name: '삭제된 행사 · DevFest 후기 게시 완료' }),
+  ).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: '삭제된 행사 후기 게시 완료' })).toBeInTheDocument();
+});
+
+test('삭제된 행사 글의 범례 색은 달력 띠 색과 같다', () => {
+  data.events = [];
+  data.posts = [
+    makePost({ id: 'd1', eventId: 'gone', stage: 'review', scheduledAt: '2026-12-03T03:00:00Z' }),
+  ];
+  setup();
+  const swatch = within(screen.getByRole('list', { name: '행사 색' })).getByText('삭제된 행사')
+    .firstElementChild as HTMLElement;
+  const chip = screen.getByRole('link', { name: /삭제된 행사 후기/ });
+  expect(swatch.style.borderColor).not.toBe('');
+  expect(swatch.style.borderColor).toBe(chip.style.borderColor);
+});

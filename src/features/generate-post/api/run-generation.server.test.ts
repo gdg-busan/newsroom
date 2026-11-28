@@ -96,3 +96,19 @@ test('글 문서가 손상돼도 failed로 기록하고 다시 던진다', async
   await expect(run()).rejects.toThrow();
   expect(store.get('posts/p1')).toMatchObject({ status: 'failed', generationStartedAt: null });
 });
+
+test('생성 중 글이 지워졌으면(NOT_FOUND) 던지지 않고 마친다', async () => {
+  gen.generatePost.mockRejectedValue(new Error('알 수 없는 오류'));
+  const { db, run } = setup();
+  const doc = db.doc;
+  db.doc = (path: string) => {
+    const r = doc(path);
+    return path === 'posts/p1'
+      ? { ...r, update: async () => Promise.reject(Object.assign(new Error('x'), { code: 5 })) }
+      : r;
+  };
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  await expect(run()).resolves.toBeUndefined();
+  expect(log).toHaveBeenCalledWith(expect.stringContaining('p1'));
+  log.mockRestore();
+});

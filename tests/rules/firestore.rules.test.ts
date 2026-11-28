@@ -167,3 +167,20 @@ test('allowlist 쓰기: 빈 목록과 본인 제거는 거부하고 다른 운�
   await assertSucceeds(setDoc(ref, { monthlyCapUsd: 70 }, { merge: true }));
   await assertSucceeds(setDoc(ref, { allowlist: arrayRemove('c@example.com') }, { merge: true }));
 });
+
+test('행사 삭제: 운영진은 행사와 운영 정보를 지우고 비운영진·비로그인은 지우지 못한다', async () => {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(doc(ctx.firestore(), 'events/del1'), { title: 't' });
+    await setDoc(doc(ctx.firestore(), 'events/del1/private/ops'), { budget: '' });
+  });
+  const outsider = env
+    .authenticatedContext('u2', { email: 'x@gmail.com', email_verified: true })
+    .firestore();
+  await assertFails(deleteDoc(doc(outsider, 'events/del1')));
+  await assertFails(deleteDoc(doc(env.unauthenticatedContext().firestore(), 'events/del1')));
+  const op = env
+    .authenticatedContext('u1', { email: 'a@gdg.dev', email_verified: true })
+    .firestore();
+  await assertSucceeds(deleteDoc(doc(op, 'events/del1/private/ops')));
+  await assertSucceeds(deleteDoc(doc(op, 'events/del1')));
+});

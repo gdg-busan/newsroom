@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { type Event, subscribeEvent } from '@/entities/event';
 import {
+  deletedEventLabel,
   type Post,
   type PostAction,
   PostStatusTag,
@@ -59,7 +60,8 @@ function PostDetail({ post, cardUrls }: { post: Post; cardUrls: string[] }) {
   const [memo, setMemo] = useState(post.operatorMemo);
 
   const isNews = post.kind === 'news';
-  const eventTitle = event.data?.title ?? '행사';
+  const eventTitle =
+    event.data?.title ?? (post.eventId && event.data === null ? deletedEventLabel(post) : '행사');
   const title = isNews
     ? post.content?.instagram.slides[0]?.title || '빌더 노트'
     : `${eventTitle} ${post.stage ? STAGE_LABELS[post.stage] : ''}`.trim();

@@ -830,6 +830,24 @@ test('수정 결과도 검사를 거친다', async () => {
 
 ---
 
+### Task 22: 행사 삭제와 티켓타코 연결 화면 정리
+
+실행 순서: MVP 이후 첫 작업(묶음 A). Spec 8.2(행사 삭제)와 8.8(연결 상태 표시)을 구현한다.
+
+**Files:**
+- Modify: `src/features/edit-event/model/delete-event.ts`(삭제. 글을 다뤄야 해서 `entities/event`가 아니라 `edit-event`에 둔다), `src/shared/ui/confirm-action.tsx`(2단계 확인 공용화), 행사 상세 위젯·화면, `src/features/link-ticketa/ui/ticketa-panel.tsx`, `src/entities/post/model/schema.ts`(`eventTitle` 보존 필드가 없으면 추가), 게시글 표시(삭제된 행사), `firestore.rules`(변경 없음: 운영진 쓰기 규칙이 삭제를 이미 허용하고 규칙 테스트만 더한다), 관련 테스트·E2E
+
+**Interfaces:**
+- `deleteEvent(eventId): Promise<'deleted' | 'locked'>` — 트랜잭션 또는 배치로: 게시 잠금이 유효한 글이 있으면 `'locked'`. 아니면 미게시 글 삭제, 게시된 글은 `eventTitle`을 남기고 그대로, 연결 회의는 `eventId: null`, 행사 문서 삭제. 이벤트에 딸린 할 일·블록 등 하위 데이터 정리 범위는 현재 저장 구조를 읽고 정해 보고서에 적는다.
+- 행사 목록·달력·글 상세는 행사가 없는 글을 「삭제된 행사 · <eventTitle>」로 보이고 깨지지 않는다.
+- 티켓타코 패널: 연결 전(선택 상자 + 「연결」), 연결 후(연결됨 정보 + 「연결 해제」), 해제 확인(같은 자리 2단계, Escape 취소), 해제 후 선택 상자 초기화와 상태 알림(`role="status"`).
+
+- [ ] **Step 1: 실패하는 테스트.** 미게시 글은 지워지고 게시 글은 남는다. 잠금 글이 있으면 `'locked'`이고 아무것도 지우지 않는다. 회의 연결이 끊긴다. 해제 후 선택 상자가 비고 상태 문구가 나온다. 규칙: 운영진만 행사를 지울 수 있다.
+- [ ] **Step 2: FAIL → 구현 → PASS.** 브라우저(에뮬레이터)로 행사 상세의 삭제·연결·해제를 열어 캡처하고 보고서에 남긴다.
+- [ ] **Step 3: 커밋** `feat(events): 행사 삭제와 티켓타코 연결 상태 표시 정리`
+
+---
+
 ### Task 21: Meta 연결을 서비스 내부에서 자동 처리
 
 실행 순서: 최종 검토 수정 다음, PR 전. Spec 8.6.1의 2026-11-28 사용자 결정(운영진은 Meta 연결에 아무것도 하지 않는다)을 구현한다.

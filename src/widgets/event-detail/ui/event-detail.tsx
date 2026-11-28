@@ -2,13 +2,15 @@
 
 import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { type Event, getEventOps, type PublicFieldKey, subscribeEvent } from '@/entities/event';
 import { type Meeting, subscribeMeetings } from '@/entities/meeting';
-import { EventForm, saveEvent } from '@/features/edit-event';
+import { deleteEvent, EventForm, saveEvent } from '@/features/edit-event';
 import { StagePosts } from '@/features/generate-post';
 import { TicketaPanel } from '@/features/link-ticketa';
 import { useFirestoreQuery } from '@/shared/lib/query';
+import { ConfirmAction } from '@/shared/ui/confirm-action';
 import { ErrorText } from '@/shared/ui/error-text';
 import { EVENT_COLOR_LABELS, EVENT_TONES } from '@/shared/ui/event-color';
 
@@ -20,6 +22,8 @@ export function EventDetail({ id }: { id: string }) {
   const meetings = useFirestoreQuery<Meeting[]>(['meetings', { eventId: id }], (onData, onError) =>
     subscribeMeetings({ eventId: id }, onData, onError),
   );
+  const router = useRouter();
+  const [deleteError, setDeleteError] = useState('');
   const [announcement, setAnnouncement] = useState('');
   const [saveError, setSaveError] = useState('');
   // 가져온 제안은 저장하지 않고 폼에 채운다. 저장은 운영진이 「저장」으로 한다.
@@ -66,6 +70,7 @@ export function EventDetail({ id }: { id: string }) {
               });
             } catch {
               setSaveError('저장하지 못했습니다. 다시 시도해 주세요.');
+              throw new Error('link failed');
             }
           }}
         />
@@ -94,6 +99,35 @@ export function EventDetail({ id }: { id: string }) {
             }}
           />
         )}
+        <section aria-labelledby="sec-delete" className="grid justify-items-start gap-2">
+          <h2 id="sec-delete" className="text-base">
+            행사 삭제
+          </h2>
+          <p className="max-w-prose text-sm text-muted">
+            게시되지 않은 글은 함께 지워집니다. 게시한 글은 「삭제된 행사」로 남습니다. 연결된
+            회의와 그 할 일은 지워지지 않고 일반 회의·일반 할 일로 옮겨집니다.
+          </p>
+          <ConfirmAction
+            label="행사 삭제"
+            confirmLabel="정말 삭제"
+            size="default"
+            onConfirm={async () => {
+              setDeleteError('');
+              try {
+                if ((await deleteEvent(id)) === 'locked') {
+                  setDeleteError(
+                    '자동 발행 중인 글이 있어 삭제하지 못했습니다. 발행이 끝난 뒤 다시 시도해 주세요.',
+                  );
+                  return;
+                }
+                router.push('/events');
+              } catch {
+                setDeleteError('삭제하지 못했습니다. 다시 시도해 주세요.');
+              }
+            }}
+          />
+          <div role="alert">{deleteError && <ErrorText>{deleteError}</ErrorText>}</div>
+        </section>
       </div>
 
       <aside aria-label="행사 요약" className="grid content-start gap-10 lg:col-span-4 lg:pt-5">

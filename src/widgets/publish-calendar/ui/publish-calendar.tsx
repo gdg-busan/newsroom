@@ -3,7 +3,13 @@
 import { useAtom } from 'jotai';
 import Link from 'next/link';
 import { type Event, subscribeEvents } from '@/entities/event';
-import { type Post, STAGE_LABELS, STATUS_LABELS, subscribePosts } from '@/entities/post';
+import {
+  deletedEventLabel,
+  type Post,
+  STAGE_LABELS,
+  STATUS_LABELS,
+  subscribePosts,
+} from '@/entities/post';
 import { useFirestoreQuery } from '@/shared/lib/query';
 import { Button } from '@/shared/ui/button';
 import { ErrorText } from '@/shared/ui/error-text';
@@ -14,9 +20,9 @@ import { monthGrid, monthQueryRange, shiftMonth } from '../model/month-grid';
 
 const DAYS = ['월', '화', '수', '목', '금', '토', '일'];
 
-function postTitle(post: Post, event: Event | undefined) {
+function postTitle(post: Post, eventName: string) {
   if (post.kind === 'event')
-    return `${event?.title ?? '행사'} ${post.stage ? STAGE_LABELS[post.stage] : ''}`.trim();
+    return `${eventName} ${post.stage ? STAGE_LABELS[post.stage] : ''}`.trim();
   return post.content?.instagram.slides[0]?.title || '빌더 노트';
 }
 
@@ -29,6 +35,9 @@ export function PublishCalendar() {
   const events = useFirestoreQuery<Event[]>(['events'], subscribeEvents);
   const [year, mm] = month.split('-').map(Number);
   const eventById = new Map((events.data ?? []).map((e) => [e.id, e]));
+  // 행사 목록을 다 읽은 뒤에도 없는 행사는 삭제된 것이다.
+  const eventName = (p: Post, e: Event | undefined) =>
+    e?.title ?? (events.data && p.eventId ? deletedEventLabel(p) : '행사');
   const grid = monthGrid(month, posts.data ?? []);
   const legend = [
     ...new Map(
@@ -37,6 +46,8 @@ export function PublishCalendar() {
         .flatMap((c) => c.posts)
         .map((p) => {
           const e = p.eventId ? eventById.get(p.eventId) : undefined;
+          if (p.kind === 'event' && !e && p.eventId)
+            return [p.eventId, { name: eventName(p, e), color: NEWS_COLOR }] as const;
           return [
             e?.id ?? 'news',
             e ? { name: e.title, color: e.color } : { name: '빌더 노트', color: NEWS_COLOR },
@@ -109,7 +120,7 @@ export function PublishCalendar() {
                     {cell.posts.map((p) => {
                       const event = p.eventId ? eventById.get(p.eventId) : undefined;
                       const tone = EVENT_TONES[event?.color ?? NEWS_COLOR];
-                      const title = postTitle(p, event);
+                      const title = postTitle(p, eventName(p, event));
                       return (
                         <Link
                           key={p.id}

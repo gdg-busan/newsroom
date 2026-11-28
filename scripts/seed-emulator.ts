@@ -119,6 +119,46 @@ batch.set(
   db.doc(`posts/${SEED.draftPostId}`),
   post({ stage: 'dayBefore', status: 'draft', usedFields: ['topic'], scheduledAt: null }),
 );
+// 삭제 흐름 전용 행사. 다른 흐름 테스트와 데이터를 나누려고 따로 둔다.
+batch.set(db.doc(`events/${SEED.deleteEventId}`), {
+  title: '삭제 시험 행사 (예시)',
+  status: 'planning',
+  color: 'green',
+  public: Object.fromEntries(PUBLIC_FIELD_KEYS.map((k) => [k, { value: '', confirmed: false }])),
+  ticketa: { eventId: null, registeredCount: null, syncedAt: null },
+  purpose: '',
+  retro: '',
+  surveySummary: '',
+  createdAt: now,
+});
+batch.set(db.doc(`meetings/${SEED.deleteMeetingId}`), {
+  eventId: SEED.deleteEventId,
+  title: '삭제 시험 회의 (예시)',
+  heldAt: today,
+  attendees: [SEED.operator],
+  status: 'open',
+});
+batch.set(
+  db.doc(`posts/${SEED.deleteDraftPostId}`),
+  post({
+    eventId: SEED.deleteEventId,
+    usedFields: [],
+    stage: 'speakerCall',
+    status: 'draft',
+    scheduledAt: null,
+  }),
+);
+batch.set(
+  db.doc(`posts/${SEED.deletePostedPostId}`),
+  post({
+    eventId: SEED.deleteEventId,
+    usedFields: [],
+    stage: 'review',
+    status: 'posted',
+    scheduledAt: seoulDateTimeToIso(today, '11:00'),
+    publishMode: 'manual',
+  }),
+);
 batch.set(db.doc('styleSamples/s1'), {
   channel: 'instagram',
   text: '예시 문체 샘플입니다. 짧고 친근하게 씁니다.',

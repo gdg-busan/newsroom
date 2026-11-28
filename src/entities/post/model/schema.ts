@@ -107,6 +107,8 @@ export const postSchema = z.object({
   id: z.string(),
   kind: z.enum(['event', 'news']),
   eventId: z.string().nullable(),
+  /** 행사를 지울 때 남아 있는 글에 적어 두는 행사 이름. 예전 글과 행사가 있는 글에는 없다. */
+  eventTitle: z.string().optional(),
   stage: z.enum(EVENT_STAGES).nullable(),
   status: postStatusSchema,
   scheduledAt: z.string().nullable(),
@@ -150,6 +152,10 @@ export const postSchema = z.object({
     .default({ instagram: null, threads: null, lockedUntil: null, lockedBy: null }),
 });
 export type Post = z.infer<typeof postSchema>;
+
+/** 행사가 삭제된 글을 부르는 이름. 지울 때 이름을 남기지 못한 예전 글은 「삭제된 행사」만 쓴다. */
+export const deletedEventLabel = (post: Pick<Post, 'eventTitle'>) =>
+  post.eventTitle ? `삭제된 행사 · ${post.eventTitle}` : '삭제된 행사';
 
 /** GitHub Actions 작업 제한(30분)에 여유를 더한 시간. 이보다 오래 `generating`이면 멈춘 것으로 본다. */
 export const GENERATION_STALE_MS = 35 * 60 * 1000;
