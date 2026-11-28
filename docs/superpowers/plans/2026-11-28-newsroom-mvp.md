@@ -622,6 +622,67 @@ test('2026년 12월 표는 11월 30일(월)에서 시작한다', () => {
 
 ---
 
+### Task 15: 디자인 시스템 「교정지 + 행사 색」
+
+실행 순서: Task 5 다음, Task 6 전에 실행한다. Task 2~4에서 만든 화면에도 적용한다.
+
+**Files:**
+- Create: `src/shared/ui/tokens.ts`, `src/shared/ui/status-tag.tsx`, `src/entities/post/ui/post-status-tag.tsx`, `src/shared/ui/event-color.ts`, `src/shared/lib/a11y/contrast.ts`, `public/fonts/PretendardVariable.woff2`, `public/fonts/LICENSE-Pretendard.txt`, `app/fonts.ts`
+- Modify: `app/globals.css`(토큰, 기본 요소 스타일), `app/layout.tsx`(글꼴), `src/shared/ui/*`(shadcn 컴포넌트 재스타일), `src/entities/event/model/schema.ts`(`color`), `src/features/edit-event/ui/event-form.tsx`(행사 색 선택), `src/widgets/app-header/`, 지금까지의 화면(로그인, 행사 목록·상세, 회의록, 새 회의)
+- Test: `src/shared/ui/tokens.test.ts`, `src/shared/ui/status-tag.test.tsx`, `src/shared/ui/no-generic-styles.test.ts`, `src/shared/ui/event-color.test.ts`
+
+**Interfaces:**
+- Produces:
+  - `TOKENS = { paper: '#F6F4EF', sheet: '#FFFFFF', ink: '#1E1E1E', muted: '#5D5950', line: '#D8D3C8', border: '#8C877C', error: '#A4231A', focus: '#4285F4' }` — `globals.css`의 `@theme` 변수와 같은 값이다(`--color-paper` 등). shadcn 변수(`--background`, `--foreground`, `--border`, `--ring` 등)도 이 값으로 바꾼다. `@custom-variant dark`와 `.dark` 블록은 지운다.
+  - `EVENT_COLORS = ['blue','green','yellow','red'] as const`, `EventColor`, `EVENT_TONES: Record<EventColor, { core: string; halftone: string; pastel: string }>` — Blue `#4285F4`/`#57CAFF`/`#C3ECF6`, Green `#34A853`/`#5CDB6D`/`#CCF6C5`, Yellow `#F9AB00`/`#FFD427`/`#FFE7A5`, Red `#EA4335`/`#FF7DAF`/`#F8D8D8`. `NEWS_COLOR: EventColor = 'green'`.
+  - `STATUS_STYLE: Record<StatusTone, { fg: string; bg: string; icon: 'circle-dashed'|'triangle-alert'|'check'|'send'|'x'|'circle-alert'|'loader' }>` — draft `#4F4B44`, needsRecheck `#7A4A00`, approved `#1D6436`, posted `#174EA6`, rejected `#A4231A`, failed 글자 `#FFFFFF`·면 `#A4231A`, generating `#3F4A5A`. failed를 뺀 나머지 바탕은 `#FFFFFF`. 아이콘은 `lucide-react`의 같은 이름 컴포넌트다(설치된 버전에서 이름을 확인한다).
+  - `StatusTag({ tone, label }: { tone: StatusTone; label: string })` — 아이콘(`aria-hidden`) + 글자, 1px 테두리(글자색), 모서리 4px, hover 효과 없음. `StatusTone`은 `PostStatus`와 같은 7개 문자열이고 `STATUS_STYLE`의 키다. shared는 entities를 import할 수 없으므로, `entities/post/ui/post-status-tag.tsx`의 `PostStatusTag({ status })`가 `STATUS_LABELS[status]`를 넘겨 감싼다. 이후 화면은 `PostStatusTag`를 쓴다.
+  - `contrastRatio(fg: string, bg: string): number` — WCAG 2 상대 휘도 공식
+  - `Event.color: EventColor`(기본값 `'blue'`)
+- 글꼴: Pretendard Variable은 `next/font/local`(`weight: '45 920'`)로 `--font-sans`, Noto Serif KR은 `next/font/google`(`weight: ['700']`, 한글 subset이 없어 `preload: false`가 필요하면 설정)로 `--font-serif`, Google Sans Code는 `next/font/google`로 `--font-mono`. Pretendard 파일은 공식 저장소 릴리스(https://github.com/orioncactus/pretendard)에서 받고 OFL 라이선스 파일을 함께 커밋한다.
+
+- [ ] **Step 1: 실패하는 테스트를 쓴다.**
+
+```ts
+test('글자 토큰은 바탕 대비 4.5:1 이상이다', () => {
+  for (const fg of [TOKENS.ink, TOKENS.muted]) {
+    expect(contrastRatio(fg, TOKENS.paper)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(fg, TOKENS.sheet)).toBeGreaterThanOrEqual(4.5);
+  }
+  expect(contrastRatio(TOKENS.error, TOKENS.paper)).toBeGreaterThanOrEqual(4.5);
+});
+test('입력 경계와 포커스는 바탕 대비 3:1 이상이다', () => {
+  expect(contrastRatio(TOKENS.border, TOKENS.paper)).toBeGreaterThanOrEqual(3);
+  expect(contrastRatio(TOKENS.focus, TOKENS.paper)).toBeGreaterThanOrEqual(3);
+});
+test('모든 상태 표시 글자는 바탕 대비 4.5:1 이상이다', () => {
+  for (const s of Object.values(STATUS_STYLE)) expect(contrastRatio(s.fg, s.bg)).toBeGreaterThanOrEqual(4.5);
+});
+test('행사 연한 톤 위 잉크 글자는 4.5:1 이상이다', () => {
+  for (const t of Object.values(EVENT_TONES)) expect(contrastRatio(TOKENS.ink, t.pastel)).toBeGreaterThanOrEqual(4.5);
+});
+test('상태 표시는 아이콘을 숨기고 글자로 상태를 말한다', () => {
+  render(<StatusTag tone="needsRecheck" label="재확인 필요" />);
+  expect(screen.getByText('재확인 필요')).toBeInTheDocument();
+  expect(document.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+});
+```
+
+`no-generic-styles.test.ts`는 `src/`와 `app/`의 `.ts`·`.tsx`·`.css` 파일에서 `shadow-`(단, `shadow-none` 제외), `rounded-full`, `rounded-xl`, `rounded-2xl`, `bg-gradient`, `bg-linear`, `backdrop-blur`, `dark:` 문자열이 없음을 검사한다.
+
+- [ ] **Step 2: FAIL 확인 → 토큰·`contrastRatio`·`StatusTag`·`EVENT_TONES` 구현 → PASS 확인**
+- [ ] **Step 3: `globals.css`를 바꾼다.** `body`는 `bg-paper text-ink`, 전역 `word-break: keep-all; overflow-wrap: break-word`, 표·날짜는 `font-variant-numeric: tabular-nums`. 본문 링크(`main a:not([data-plain])`)는 `text-decoration-color: var(--color-border); text-decoration-thickness: 1px; text-underline-offset: 4px`, hover에서 `var(--color-ink)` 2px. `:focus-visible`은 `outline: 2px solid var(--color-focus); outline-offset: 2px`. `::selection`은 `#FFE7A5`. `prefers-reduced-motion: reduce`에서 transition을 끈다.
+- [ ] **Step 4: `src/shared/ui` 컴포넌트를 재스타일한다.** 공통: `rounded-[4px]`, 그림자·블러·확대 애니메이션 제거, transition은 `transition-colors duration-100`. Button `default`= 잉크 면 흰 글자, `outline`= 흰 면 `border` 경계, `destructive`= 흰 면 오류색 테두리·글자(채운 빨강 없음), 아이콘 없이 글자만. Input·Textarea·Select= 흰 면, `border` 1px, 높이 36px, 오류 시 오류색 2px. Checkbox= 18px, 잉크 1.5px 테두리, 체크 시 잉크 면. Tabs= 글자 탭, 활성은 700 + 잉크 2px 밑줄, 목록 아래 `line` 1px. Dialog= 흰 면, 잉크 1px 테두리, 8px 모서리, 오버레이 `ink/40`, 100ms 페이드만. Badge는 쓰지 않고 `StatusTag`로 바꾼다.
+- [ ] **Step 5: 앱 헤더를 바꾼다.** 왼쪽에 명조 제호 「GDG 부산 편집실」과 고정폭 날짜줄(`2026.11.28 (토)` 형식), 오른쪽에 로고 자리와 사용자, 「로그아웃」. 아래 메뉴는 글자 링크, 활성은 700 + Blue 2px 막대(`box-shadow: inset 0 -2px 0 var(--color-focus)` 대신 `border-bottom`이나 `::after`를 쓴다. `shadow-` 금지 검사에 걸리지 않게 한다). 헤더 아래는 `line` 1px 한 줄. 로고는 GDG 키트 파일을 받기 전까지 「GDG Busan」 글자로 둔다.
+- [ ] **Step 6: 행사 색을 넣는다.** `Event.color`를 스키마에 더하고(기존 문서는 `blue`로 읽는다), 행사 폼에 「행사 색」 라디오 그룹(Blue·Green·Yellow·Red, 글자 라벨과 색 견본)을 둔다. 행사 상세 제목 위에 진한 톤 4px 선, 제목 옆 행사 표지(연한 톤 면, 진한 톤 1px 테두리, 행사명)를 둔다.
+- [ ] **Step 7: 지금까지의 화면에 적용한다.** 로그인, 행사 목록·상세, 회의록, 새 회의 화면에서 구획은 `section` + `h2`(Pretendard 700) + `line` 1px 위 선과 40px 간격으로 바꾸고, 화면별 임의 색·그림자·둥근 상자를 없앤다. 회의록 블록 잠금 안내와 오류 문구는 오류색과 아이콘을 함께 쓴다.
+- [ ] **Step 8: `pnpm test && pnpm typecheck && pnpm lint && pnpm build` → PASS 확인. `pnpm dev`로 로그인·행사 상세·회의록 화면을 열어 견본과 비교한다.**
+- [ ] **Step 9: 커밋** `feat(ui): 교정지 디자인 시스템과 행사 색 적용`
+
+이후 Task의 화면(6, 8, 10, 11, 12, 16)은 이 토큰과 `src/shared/ui`, `StatusTag`, `EVENT_TONES`만 쓴다. Task 10의 카드 템플릿은 11.2의 인스타 카드 규칙을 따르고, `public/fonts/`에 `SourceHanSerifKR-Bold.otf`와 Google Sans Code 파일, 각 라이선스를 더한다.
+
+---
+
 ### Task 16: 티켓타코 연동
 
 실행 순서: Task 9 다음, Task 10 전에 실행한다. (Task 15는 디자인 시스템이고 Task 2 다음에 실행한다.)
@@ -708,6 +769,7 @@ test('동기화는 인원과 시각만 저장한다', async () => {
 | 8.7 Claude 사용량 | 5, 12 |
 | 9 제약 | Global Constraints, 14 |
 | 11.1 기술 스택·문서 구조·접근성·SEO | Global Constraints, 1, 13 |
+| 11.2 화면 디자인 | 15, 10 |
 | 12 MVP | 14 |
 | 8.8 티켓타코 연동 | 16 |
 | Meta API 자동 게시 | MVP 범위 밖(Spec 12) |
