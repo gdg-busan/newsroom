@@ -22,3 +22,20 @@ test('설정이 없거나 배열이 비어 있으면 기본값을 쓴다', async
     expect(ctx.newsDomains).toEqual(DEFAULT_NEWS_DOMAINS);
   }
 });
+
+test('문체 샘플은 채널마다 최신 5개만 쓴다', async () => {
+  const docs: Record<string, Record<string, unknown>> = {};
+  for (let i = 1; i <= 7; i++) {
+    docs[`styleSamples/t${i}`] = {
+      channel: 'threads',
+      text: `t${i}`,
+      createdAt: `2026-11-0${i}T00:00:00+09:00`,
+    };
+  }
+  docs['styleSamples/i1'] = { channel: 'instagram', text: 'i1' }; // createdAt 없는 예전 문서
+  const { db } = fakeFirestore(docs);
+  const { styleSamples } = await loadGenerationContext(db as never);
+  const threads = styleSamples.filter((s) => s.channel === 'threads').map((s) => s.id);
+  expect(threads).toEqual(['t7', 't6', 't5', 't4', 't3']);
+  expect(styleSamples.filter((s) => s.channel === 'instagram')).toHaveLength(1);
+});

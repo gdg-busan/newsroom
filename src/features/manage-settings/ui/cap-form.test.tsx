@@ -30,3 +30,38 @@ test('0 이하 한도는 저장하지 않고 알리며, 올바른 값은 숫자�
   await user.click(screen.getByRole('button', { name: '저장' }));
   expect(onSave).toHaveBeenCalledWith(50);
 });
+
+test('힌트를 보이고, 1000 초과는 거부하며, 이번 달 사용액보다 낮으면 경고한다', async () => {
+  const user = userEvent.setup();
+  const onSave = vi.fn();
+  render(<CapForm capUsd={100} spentUsd={30} byKind={byKind} onSave={onSave} />);
+  expect(screen.getByText(/한도의 80%를 넘으면 기술 소식 생성이 멈춥니다/)).toBeInTheDocument();
+  const input = screen.getByLabelText('월 한도(USD)');
+  await user.clear(input);
+  await user.type(input, '1001');
+  await user.click(screen.getByRole('button', { name: '저장' }));
+  expect(onSave).not.toHaveBeenCalled();
+  expect(await screen.findByRole('alert')).toHaveTextContent('1000');
+  await user.clear(input);
+  await user.type(input, '20');
+  expect(screen.getByRole('status')).toHaveTextContent('이번 달 사용 금액($30.00)보다 낮습니다');
+});
+
+test('저장 후 다시 고치면 「저장했습니다」가 사라진다', async () => {
+  const user = userEvent.setup();
+  render(
+    <CapForm
+      capUsd={100}
+      spentUsd={0}
+      byKind={byKind}
+      onSave={vi.fn().mockResolvedValue(undefined)}
+    />,
+  );
+  const input = screen.getByLabelText('월 한도(USD)');
+  await user.clear(input);
+  await user.type(input, '50');
+  await user.click(screen.getByRole('button', { name: '저장' }));
+  expect(await screen.findByText('저장했습니다')).toBeInTheDocument();
+  await user.type(input, '1');
+  expect(screen.queryByText('저장했습니다')).not.toBeInTheDocument();
+});

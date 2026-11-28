@@ -17,8 +17,13 @@ export const USAGE_KIND_LABELS: Record<UsageKind, string> = {
   revise: '글 수정',
 };
 
+const MAX_CAP_USD = 1000;
+
 const formSchema = z.object({
-  cap: z.coerce.number<string>('숫자를 입력해 주세요').positive('0보다 큰 금액을 입력해 주세요'),
+  cap: z.coerce
+    .number<string>('숫자를 입력해 주세요')
+    .positive('0보다 큰 금액을 입력해 주세요')
+    .max(MAX_CAP_USD, `월 한도는 ${MAX_CAP_USD}달러까지 정할 수 있습니다`),
 });
 type FormValues = z.input<typeof formSchema>;
 
@@ -40,6 +45,7 @@ export function CapForm({ capUsd, spentUsd, byKind, onSave }: Props) {
     handleSubmit,
     reset,
     setError,
+    watch,
     formState: { errors, isSubmitting, isDirty },
   } = useForm<FormValues, unknown, z.output<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -60,6 +66,8 @@ export function CapForm({ capUsd, spentUsd, byKind, onSave }: Props) {
     }
   }
 
+  const draft = Number(watch('cap'));
+  const belowSpent = Number.isFinite(draft) && draft > 0 && draft < spentUsd;
   const inputId = `${uid}-cap`;
   const errorId = `${uid}-error`;
   return (
@@ -77,18 +85,25 @@ export function CapForm({ capUsd, spentUsd, byKind, onSave }: Props) {
             step="any"
             className="max-w-40"
             aria-invalid={errors.cap ? true : undefined}
-            aria-describedby={errors.cap ? errorId : undefined}
+            aria-describedby={errors.cap ? `${uid}-hint ${errorId}` : `${uid}-hint`}
             {...register('cap')}
           />
           <Button type="submit" disabled={isSubmitting}>
             저장
           </Button>
         </div>
+        <p id={`${uid}-hint`} className="text-[13px] text-muted">
+          이번 달 사용 금액이 한도의 80%를 넘으면 기술 소식 생성이 멈춥니다.
+        </p>
         <div role="alert">
           {errors.cap && <ErrorText id={errorId}>{errors.cap.message}</ErrorText>}
         </div>
         <p role="status" className="text-[13px] text-muted">
-          {done}
+          {belowSpent
+            ? `입력한 한도가 이번 달 사용 금액(${usd(spentUsd)})보다 낮습니다. 저장하면 글 생성이 바로 멈춥니다.`
+            : isDirty
+              ? ''
+              : done}
         </p>
       </form>
       <p className="text-sm">

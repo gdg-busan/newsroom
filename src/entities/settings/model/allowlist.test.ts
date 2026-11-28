@@ -24,3 +24,9 @@ test('다른 사람은 남는 사람이 있으면 지울 수 있다', () => {
     canRemoveFromAllowlist(['a@example.com', 'b@example.com'], 'b@example.com', 'a@example.com'),
   ).toBe(true);
 });
+
+test('본인 이메일 대소문자가 달라도 본인으로 본다', () => {
+  expect(
+    canRemoveFromAllowlist(['a@example.com', 'b@example.com'], 'a@example.com', 'A@Example.com'),
+  ).toBe(false);
+});

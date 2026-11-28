@@ -1,4 +1,5 @@
 import { addDoc, collection, deleteDoc, doc, onSnapshot } from 'firebase/firestore';
+import { nowSeoulIso } from '@/shared/lib/date';
 import { getDb } from '@/shared/lib/firebase';
 import { type StyleSample, styleSampleSchema } from '../model/schema';
 
@@ -19,8 +20,8 @@ export function subscribeStyleSamples(
   );
 }
 
-export async function addStyleSample(sample: Omit<StyleSample, 'id'>): Promise<void> {
-  await addDoc(collection(getDb(), 'styleSamples'), sample);
+export async function addStyleSample(sample: Pick<StyleSample, 'channel' | 'text'>): Promise<void> {
+  await addDoc(collection(getDb(), 'styleSamples'), { ...sample, createdAt: nowSeoulIso() });
 }
 
 export function deleteStyleSample(id: string) {

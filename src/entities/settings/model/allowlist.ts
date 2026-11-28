@@ -13,5 +13,8 @@ export function canRemoveFromAllowlist(
   email: string,
   selfEmail: string,
 ): boolean {
-  return email !== selfEmail && allowlist.some((e) => e !== email);
+  return (
+    email.toLowerCase() !== selfEmail.toLowerCase() &&
+    allowlist.some((e) => e.toLowerCase() !== email.toLowerCase())
+  );
 }

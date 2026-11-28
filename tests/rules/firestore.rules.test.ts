@@ -130,3 +130,20 @@ test('설정 화면: 운영진은 설정 필드·문체 샘플을 쓰고 사용 
     getDocs(query(collection(other, 'usageLogs'), where('monthKey', '==', '2026-11'))),
   );
 });
+
+test('allowlist 쓰기: 빈 목록과 본인 제거는 거부하고 다른 운영진 제거는 허용한다', async () => {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(doc(ctx.firestore(), 'config/settings'), {
+      allowlist: ['a@gdg.dev', 'c@example.com'],
+    });
+  });
+  const db = env
+    .authenticatedContext('u1', { email: 'a@gdg.dev', email_verified: true })
+    .firestore();
+  const ref = doc(db, 'config/settings');
+  await assertFails(setDoc(ref, { allowlist: [] }, { merge: true }));
+  await assertFails(setDoc(ref, { allowlist: arrayRemove('a@gdg.dev') }, { merge: true }));
+  await assertFails(setDoc(ref, { allowlist: ['c@example.com'] }, { merge: true }));
+  await assertSucceeds(setDoc(ref, { monthlyCapUsd: 70 }, { merge: true }));
+  await assertSucceeds(setDoc(ref, { allowlist: arrayRemove('c@example.com') }, { merge: true }));
+});

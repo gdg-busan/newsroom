@@ -12,11 +12,21 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
-    // 규칙은 하나라도 허용하면 통과하므로 전체 허용에서 system을 뺀다.
+    // 설정 문서: allowlist를 바꾸는 쓰기는 목록을 비우거나 작성자 본인을 빼지 못한다.
+    // 두 운영진이 동시에 서로를 지워 전원이 잠기는 일을 막는다.
+    match /config/{doc} {
+      allow read: if isOperator();
+      allow write: if isOperator()
+        && (doc != 'settings'
+          || (request.resource.data.allowlist.size() >= 1
+            && request.auth.token.email.lower() in request.resource.data.allowlist));
+    }
+
+    // 규칙은 하나라도 허용하면 통과하므로 전체 허용에서 system·config를 뺀다.
     // webhookDeliveries(웹훅 중복 방지 기록)는 서버만 쓴다. 운영진은 읽기만 한다.
     match /{collection}/{rest=**} {
-      allow read: if isOperator() && collection != 'system';
-      allow write: if isOperator() && collection != 'system' && collection != 'webhookDeliveries';
+      allow read: if isOperator() && collection != 'system' && collection != 'config';
+      allow write: if isOperator() && collection != 'system' && collection != 'config' && collection != 'webhookDeliveries';
     }
   }
 }
