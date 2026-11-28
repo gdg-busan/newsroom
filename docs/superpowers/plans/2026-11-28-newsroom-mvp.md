@@ -839,7 +839,8 @@ test('수정 결과도 검사를 거친다', async () => {
   - `POST /api/webhooks/ticketa/[secret]` — `secret`을 `TICKETA_WEBHOOK_SECRET`과 `timingSafeEqual`로 비교해 다르면 404. 키나 비밀값이 설정되지 않았으면 404. 본문 크기 64KB 상한. 본문에서 행사 id만 꺼낸다(필드 이름은 웹훅 이벤트 문서에서 확인하고 한 곳에 둔다). 응답은 항상 10초 안에 2xx(처리 실패도 200으로 받고 로그에 행사 id와 오류 이름만 남긴다).
   - `syncOneEvent(deps, ticketaEventId): Promise<'synced' | 'not-linked' | 'reminder-requested'>` — `ticketa.eventId`가 그 id인 행사를 찾아 인원을 다시 세고 `ticketa.registeredCount`·`syncedAt`만 쓴다. 기준을 넘으면 리마인드 글을 `generating`으로 표시하고 GitHub `generate.yml`을 dispatch한다(웹 라우트 안에서 Claude를 부르지 않는다).
   - 중복 처리: `webhookDeliveries/{deliveryId}` 문서를 트랜잭션으로 만들고, 이미 있으면 처리하지 않는다. 문서는 `receivedAt`만 가진다. 보안 규칙상 운영진만 읽을 수 있다.
-  - `syncRegistrations`(매일 작업)는 `syncOneEvent`를 행사마다 부르도록 정리한다(동작 동일).
+  - `syncRegistrations`(매일 작업)는 행사 하나를 처리하는 `syncEvent(deps, event)`를 행사마다 부르도록 정리한다(동작 동일). `syncOneEvent`는 `findEventByTicketaId`로 행사를 찾아 `syncEvent`를 부른다.
+  - 구현 메모(2026-11-28): 행사 id는 `data.event_id`다(Order·Ticket·Entry 객체 모두 `event_id`를 가진다. 출처: `references/objects`). 경로는 `WEBHOOK_EVENT_ID_PATH` 한 곳에 둔다. 처리기 `handleWebhook({ deliveryId, body }, deps)`는 `test: true`·행사 id 없음·전달 id 없음은 무시하고, 연결된 행사를 찾은 뒤에만 `webhookDeliveries`를 만든다(연결되지 않은 행사는 쓰기 없음). 본문이 64KB를 넘으면 413, 깨진 JSON은 200이다. 리마인드 요청은 슬라이스 간 import를 피하려고 라우트가 `requestGeneration`을 `webhookDeps`에 넘긴다. `firestore.rules`는 `webhookDeliveries`의 클라이언트 쓰기를 막는다.
 
 - [ ] **Step 1: 실패하는 테스트를 쓴다.** 비밀값이 틀리면 404, 맞으면 200. 연결되지 않은 행사 id는 아무것도 쓰지 않는다. 같은 delivery id를 두 번 보내면 인원 조회는 한 번만 일어난다. 본문에 인원 수가 들어 있어도 쓰지 않고 API로 센 값만 쓴다. 정원 80%를 넘으면 dispatch가 한 번 호출된다. 웹훅 본문 전체가 로그에 남지 않는다.
 - [ ] **Step 2: FAIL 확인 → 구현 → PASS 확인.**
