@@ -1,11 +1,22 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeAll, expect, test, vi } from 'vitest';
 import { makeEvent } from '@/entities/event';
 import { makePost } from '@/entities/post';
 import { NewPostForm } from './new-post-form';
 
+// jsdom에는 Radix Select가 쓰는 scrollIntoView·포인터 캡처가 없다.
+beforeAll(() => {
+  Element.prototype.scrollIntoView = () => undefined;
+  Element.prototype.hasPointerCapture = () => false;
+  Element.prototype.releasePointerCapture = () => undefined;
+});
 afterEach(cleanup);
+
+async function choose(user: ReturnType<typeof userEvent.setup>, label: string, option: string) {
+  await user.click(screen.getByLabelText(label));
+  await user.click(screen.getByRole('option', { name: option }));
+}
 
 const setup = (props: Partial<Parameters<typeof NewPostForm>[0]> = {}) => {
   const onSubmit = vi.fn();
@@ -63,12 +74,12 @@ test('행사 글은 그 단계 글이 이미 있으면 새로 요청하지 않�
     posts: [makePost({ id: 'e1__recruitOpen' })],
   });
   await user.click(screen.getByRole('radio', { name: /행사 글/ }));
-  await user.selectOptions(screen.getByLabelText('행사'), 'e1');
+  await choose(user, '행사', makeEvent().title);
   expect(screen.getByRole('link', { name: '글 보기' })).toHaveAttribute(
     'href',
     '/posts/e1__recruitOpen',
   );
-  await user.selectOptions(screen.getByLabelText('단계'), 'review');
+  await choose(user, '단계', '후기');
   await user.click(screen.getByRole('button', { name: 'AI로 쓰기' }));
   expect(onSubmit).toHaveBeenCalledWith({ eventId: 'e1', stage: 'review' });
 });

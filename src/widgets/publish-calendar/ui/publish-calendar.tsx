@@ -7,6 +7,7 @@ import {
   deletedEventLabel,
   type Post,
   postColor,
+  provisionalTitle,
   STAGE_LABELS,
   STATUS_LABELS,
   standaloneLabel,
@@ -27,7 +28,7 @@ const DAYS = ['월', '화', '수', '목', '금', '토', '일'];
 function postTitle(post: Post, eventName: string) {
   if (post.kind === 'event')
     return `${eventName} ${post.stage ? STAGE_LABELS[post.stage] : ''}`.trim();
-  return post.content?.instagram.slides[0]?.title || standaloneLabel(post.kind);
+  return provisionalTitle(post);
 }
 
 export function PublishCalendar() {

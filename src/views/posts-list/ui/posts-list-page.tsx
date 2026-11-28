@@ -1,5 +1,6 @@
 'use client';
 
+import { TriangleAlert } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import type { ReactNode } from 'react';
@@ -8,11 +9,14 @@ import {
   deletedEventLabel,
   POST_KIND_LABELS,
   POST_KINDS,
+  POST_TABS,
   type Post,
   PostKindTag,
   PostStatusTag,
+  type PostTab,
+  postTab,
+  provisionalTitle,
   STAGE_LABELS,
-  standaloneLabel,
   subscribeAllPosts,
 } from '@/entities/post';
 import { seoulDate, seoulTime } from '@/shared/lib/date';
@@ -21,18 +25,19 @@ import { Button } from '@/shared/ui/button';
 import { EmptyState } from '@/shared/ui/empty-state';
 import { ErrorState } from '@/shared/ui/error-state';
 import { Label } from '@/shared/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select';
 import { Skeleton } from '@/shared/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs';
-import { groupPosts, POST_TABS, type PostFilter, type PostTab } from '../model/tabs';
+import { Tag } from '@/shared/ui/tag';
+import { groupPosts, type PostFilter } from '../model/group';
 
 const stamp = (iso: string) => `${seoulDate(iso).slice(5).replace('-', '.')} ${seoulTime(iso)}`;
-const SELECT = 'h-9 rounded-[4px] border border-border bg-sheet px-3 text-[15px]';
 
 const EMPTY: Record<PostTab, string> = {
   waiting: '승인을 기다리는 글이 없습니다.',
   scheduled: '예약한 글이 없습니다.',
-  draft: '손볼 초안이 없습니다.',
   generating: '생성 중인 글이 없습니다.',
+  failed: '실패한 글이 없습니다.',
   posted: '게시한 글이 없습니다.',
   rejected: '반려한 글이 없습니다.',
 };
@@ -62,7 +67,7 @@ export function PostsListPage({ tab, kind, eventId }: PostsListQuery) {
   const label = (p: Post) =>
     p.kind === 'event'
       ? `${eventTitle(p) ?? '행사'} ${p.stage ? STAGE_LABELS[p.stage] : ''}`.trim()
-      : p.content?.instagram.slides[0]?.title || standaloneLabel(p.kind);
+      : provisionalTitle(p);
   const newPost = <Link href="/posts/new">새 글</Link>;
 
   return (
@@ -78,35 +83,35 @@ export function PostsListPage({ tab, kind, eventId }: PostsListQuery) {
       <div className="flex flex-wrap gap-4">
         <div className="grid gap-1.5">
           <Label htmlFor="posts-kind">종류</Label>
-          <select
-            id="posts-kind"
-            className={SELECT}
-            value={kind}
-            onChange={(e) => go({ kind: e.target.value as PostFilter['kind'] })}
-          >
-            <option value="all">모든 종류</option>
-            {POST_KINDS.map((k) => (
-              <option key={k} value={k}>
-                {POST_KIND_LABELS[k]}
-              </option>
-            ))}
-          </select>
+          <Select value={kind} onValueChange={(v) => go({ kind: v as PostFilter['kind'] })}>
+            <SelectTrigger id="posts-kind" className="min-w-36">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">모든 종류</SelectItem>
+              {POST_KINDS.map((k) => (
+                <SelectItem key={k} value={k}>
+                  {POST_KIND_LABELS[k]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
         <div className="grid gap-1.5">
           <Label htmlFor="posts-event">행사</Label>
-          <select
-            id="posts-event"
-            className={SELECT}
-            value={eventId}
-            onChange={(e) => go({ eventId: e.target.value })}
-          >
-            <option value="all">모든 행사</option>
-            {events.data?.map((e) => (
-              <option key={e.id} value={e.id}>
-                {e.title}
-              </option>
-            ))}
-          </select>
+          <Select value={eventId} onValueChange={(v) => go({ eventId: v })}>
+            <SelectTrigger id="posts-event" className="min-w-36">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">모든 행사</SelectItem>
+              {events.data?.map((e) => (
+                <SelectItem key={e.id} value={e.id}>
+                  {e.title}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
       </div>
       {posts.isError || events.isError ? (
@@ -136,6 +141,9 @@ export function PostsListPage({ tab, kind, eventId }: PostsListQuery) {
                   <span>
                     예약 <time dateTime={p.scheduledAt}>{stamp(p.scheduledAt)}</time>
                   </span>
+                )}
+                {p.issues.length > 0 && postTab(p) === 'waiting' && (
+                  <Tag icon={TriangleAlert} label={`검사 문제 ${p.issues.length}`} />
                 )}
                 <PostKindTag kind={p.kind} />
                 <PostStatusTag status={p.status} />

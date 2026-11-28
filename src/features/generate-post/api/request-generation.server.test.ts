@@ -1,10 +1,13 @@
 import { expect, test, vi } from 'vitest';
 import { makeEvent } from '@/entities/event';
+import { makePost } from '@/entities/post';
 import { fakeFirestore } from './fake-firestore';
 import {
+  GenerationConflictError,
   GenerationDispatchError,
   GenerationTargetError,
   markGenerating,
+  regenerateStandalonePost,
   requestStandalonePost,
 } from './request-generation.server';
 
@@ -73,4 +76,53 @@ test('일반 글 dispatch가 실패하면 글을 failed로 둔다', async () => 
   ).rejects.toBeInstanceOf(GenerationDispatchError);
   expect([...store.values()][0]).toMatchObject({ kind: 'news', status: 'failed' });
   vi.unstubAllGlobals();
+});
+
+test('일반 글 「처음부터 다시 만들기」는 같은 문서를 메모·지시 그대로 generating으로 되돌리고 dispatch한다', async () => {
+  const { id: _id, ...post } = makePost({
+    kind: 'notice',
+    eventId: null,
+    stage: null,
+    status: 'failed',
+    memo: '메모',
+    instruction: '짧게',
+  });
+  const { db, store } = fakeFirestore({ 'posts/n1': post });
+  const fetch = vi.fn(async () => new Response(null, { status: 204 }));
+  vi.stubGlobal('fetch', fetch);
+  expect(await regenerateStandalonePost('n1', { db: db as never, token: 't' })).toEqual({
+    postId: 'n1',
+  });
+  expect(store.get('posts/n1')).toMatchObject({
+    status: 'generating',
+    memo: '메모',
+    instruction: '짧게',
+    error: null,
+  });
+  expect(fetch).toHaveBeenCalledTimes(1);
+
+  // 방금 시작한 작업이 있으면 다시 시작하지 않는다.
+  await expect(
+    regenerateStandalonePost('n1', { db: db as never, token: 't' }),
+  ).rejects.toBeInstanceOf(GenerationConflictError);
+  // dispatch가 실패하면 이전 상태로 되돌린다.
+  store.set('posts/n1', { ...post, status: 'draft' });
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => new Response(null, { status: 500 })),
+  );
+  await expect(
+    regenerateStandalonePost('n1', { db: db as never, token: 't' }),
+  ).rejects.toBeInstanceOf(GenerationDispatchError);
+  expect(store.get('posts/n1')).toMatchObject({ status: 'draft' });
+  vi.unstubAllGlobals();
+});
+
+test('행사 글이나 없는 글은 일반 글로 다시 만들지 않는다', async () => {
+  const { id: _id, ...post } = makePost();
+  const { db } = fakeFirestore({ 'posts/e1__recruitOpen': post });
+  for (const id of ['e1__recruitOpen', 'nope'])
+    await expect(
+      regenerateStandalonePost(id, { db: db as never, token: 't' }),
+    ).rejects.toBeInstanceOf(GenerationTargetError);
 });

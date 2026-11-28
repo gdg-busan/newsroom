@@ -62,11 +62,14 @@ export default defineConfig({
   use: {
     baseURL: BASE_URL,
     locale: 'ko-KR',
+    // 날짜·시각 입력칸의 표시 형식은 브라우저 UI 언어를 따른다. 운영진의 한국어 Chrome과 같게 둔다.
+    // 기본 headless shell은 언어 설정을 무시하므로(2026-11-28 확인: `12/04/2026, 07:30 PM`) 전체 Chromium을 쓴다.
+    launchOptions: { args: ['--lang=ko-KR'] },
     timezoneId: 'Asia/Seoul',
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
   },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'], channel: 'chromium' } }],
   webServer: [
     {
       command: 'node tests/e2e/dispatch-stub.mjs',

@@ -10,12 +10,13 @@ import {
   type PostAction,
   PostStatusTag,
   postColor,
+  provisionalTitle,
   STAGE_LABELS,
   standaloneLabel,
   subscribePost,
 } from '@/entities/post';
 import { effectiveLimits, getSettings } from '@/entities/settings';
-import { useRequestGeneration } from '@/features/generate-post';
+import { useRegeneratePost, useRequestGeneration } from '@/features/generate-post';
 import { useMetaConnection } from '@/features/manage-settings';
 import {
   ApprovalActions,
@@ -76,7 +77,9 @@ function PostDetail({ post, cardUrls }: { post: Post; cardUrls: string[] }) {
     return () => {};
   });
   const settings = useQuery({ queryKey: ['settings'], queryFn: getSettings });
-  const request = useRequestGeneration();
+  const eventRequest = useRequestGeneration();
+  const standaloneRequest = useRegeneratePost();
+  const request = post.kind === 'event' ? eventRequest : standaloneRequest;
   const meta = useMetaConnection();
   const [memo, setMemo] = useState(post.operatorMemo);
 
@@ -86,7 +89,7 @@ function PostDetail({ post, cardUrls }: { post: Post; cardUrls: string[] }) {
   const source = isEvent ? eventTitle : standaloneLabel(post.kind);
   const title = isEvent
     ? `${eventTitle} ${post.stage ? STAGE_LABELS[post.stage] : ''}`.trim()
-    : post.content?.instagram.slides[0]?.title || standaloneLabel(post.kind);
+    : provisionalTitle(post);
   const tone = EVENT_TONES[postColor(post.kind, event.data?.color, NEWS_COLOR)];
   const act = (action: PostAction) => applyPostAction(post, action);
   const editable = post.status !== 'posted' && post.status !== 'generating';
@@ -193,15 +196,17 @@ function PostDetail({ post, cardUrls }: { post: Post; cardUrls: string[] }) {
               onAction={act}
               autoPublishReady={canAutoPublish(meta.data, new Date())}
               onRegenerate={
-                post.kind === 'event' && post.eventId && post.stage
-                  ? () =>
-                      request.mutate({
-                        eventId: post.eventId as string,
-                        stage: post.stage as NonNullable<Post['stage']>,
-                        postId: post.id,
-                        operatorMemo: memo,
-                      })
-                  : undefined
+                post.kind !== 'event'
+                  ? () => standaloneRequest.mutate(post.id)
+                  : post.eventId && post.stage
+                    ? () =>
+                        eventRequest.mutate({
+                          eventId: post.eventId as string,
+                          stage: post.stage as NonNullable<Post['stage']>,
+                          postId: post.id,
+                          operatorMemo: memo,
+                        })
+                    : undefined
               }
             />
             <div role="status" className="text-[13px] text-muted">

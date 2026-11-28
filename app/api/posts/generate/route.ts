@@ -6,11 +6,14 @@ import {
   GenerationConflictError,
   GenerationDispatchError,
   GenerationTargetError,
+  regenerateStandalonePost,
   requestGeneration,
   requestStandalonePost,
 } from '@/features/generate-post/api/request-generation.server';
 import { githubDispatchToken } from '@/shared/config/env.server';
 import { adminDb } from '@/shared/lib/firebase/admin.server';
+
+const POST_ID = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/);
 
 /** 메모·추가 지시 한도는 요청 시점의 설정 값이다. 입력 폼도 같은 값을 읽는다. */
 const bodySchema = ({
@@ -22,10 +25,7 @@ const bodySchema = ({
     z.strictObject({
       eventId: z.string().min(1),
       stage: z.enum(EVENT_STAGES),
-      postId: z
-        .string()
-        .regex(/^[A-Za-z0-9_-]{1,64}$/)
-        .optional(),
+      postId: POST_ID.optional(),
       operatorMemo: z.string().max(memoMaxChars).optional(),
       instruction,
     }),
@@ -38,6 +38,8 @@ const bodySchema = ({
       })
       // 메모 글은 메모가 재료이므로 비어 있으면 만들지 않는다. 기술 소식은 메모를 받지 않는다.
       .refine((b) => (isMemoKind(b.kind) ? !!b.memo?.trim() : b.memo === undefined)),
+    // 일반 글 「처음부터 다시 만들기」. 재료(메모·지시)는 글 문서의 값을 그대로 쓴다.
+    z.strictObject({ postId: POST_ID }),
   ]);
 };
 
@@ -58,10 +60,13 @@ export async function POST(req: Request) {
     if (!body.success) return fail(400, '요청이 올바르지 않습니다');
 
     const deps = { db, token: githubDispatchToken() };
+    const b = body.data;
     const out =
-      'kind' in body.data
-        ? await requestStandalonePost(body.data, deps)
-        : await requestGeneration(body.data, deps);
+      'kind' in b
+        ? await requestStandalonePost(b, deps)
+        : 'eventId' in b
+          ? await requestGeneration(b, deps)
+          : await regenerateStandalonePost(b.postId, deps);
     return Response.json(out, { status: 202 });
   } catch (e) {
     if (e instanceof GenerationConflictError) return fail(409, '이미 초안을 만드는 중입니다');

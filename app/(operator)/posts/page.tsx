@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
-import { POST_KINDS } from '@/entities/post';
-import { POST_TABS, PostsListPage, type PostTab } from '@/views/posts-list';
+import { POST_KINDS, POST_TABS, type PostTab } from '@/entities/post';
+import { PostsListPage } from '@/views/posts-list';
 
 export const metadata: Metadata = {
   title: '글 | GDG 부산 편집실',

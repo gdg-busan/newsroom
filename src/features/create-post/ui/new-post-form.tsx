@@ -19,6 +19,7 @@ import { Button } from '@/shared/ui/button';
 import { ErrorText } from '@/shared/ui/error-text';
 import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select';
 import { Textarea } from '@/shared/ui/textarea';
 
 export type NewPostRequest =
@@ -32,7 +33,6 @@ const KIND_HELP: Record<PostKind, string> = {
   teamIntro: '소개할 사람이 직접 준 내용만 씁니다. 메모에 없는 연락처·회사는 쓰지 않습니다.',
   notice: '메모에 적은 사실만 씁니다.',
 };
-const SELECT = 'h-9 w-full rounded-[4px] border border-border bg-sheet px-3 text-[15px]';
 
 /**
  * 「새 글」 입력. 종류 → (행사 글이면 행사·단계 / 일반 글이면 메모·추가 지시·희망 시각) → 「AI로 쓰기」.
@@ -107,25 +107,28 @@ export function NewPostForm({
     <form onSubmit={submit} noValidate className="grid gap-6">
       <fieldset className="grid gap-2">
         <legend className="mb-2 text-[13px] font-semibold">종류</legend>
-        {POST_KINDS.map((k) => (
-          <label key={k} className="flex items-start gap-2 text-[15px]">
-            <input
-              type="radio"
-              name="kind"
-              value={k}
-              checked={kind === k}
-              onChange={() => setKind(k)}
-              aria-describedby={`kind-help-${k}`}
-              className="mt-1"
-            />
-            <span className="grid gap-0.5">
-              <span>{POST_KIND_LABELS[k]}</span>
-              <span id={`kind-help-${k}`} className="text-[13px] text-muted">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {POST_KINDS.map((k) => (
+            <label
+              key={k}
+              className="grid cursor-pointer grid-cols-[auto_1fr] items-start gap-x-2.5 gap-y-1 rounded-[4px] border border-border bg-sheet p-3.5 transition-colors duration-100 hover:bg-paper has-checked:border-2 has-checked:border-ink has-checked:p-[13px] has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-focus"
+            >
+              <input
+                type="radio"
+                name="kind"
+                value={k}
+                checked={kind === k}
+                onChange={() => setKind(k)}
+                aria-describedby={`kind-help-${k}`}
+                className="mt-1 accent-ink focus-visible:outline-none"
+              />
+              <span className="text-[15px] font-semibold">{POST_KIND_LABELS[k]}</span>
+              <span id={`kind-help-${k}`} className="col-start-2 text-[13px] text-muted">
                 {KIND_HELP[k]}
               </span>
-            </span>
-          </label>
-        ))}
+            </label>
+          ))}
+        </div>
       </fieldset>
 
       {kind === 'event' &&
@@ -137,36 +140,34 @@ export function NewPostForm({
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="grid gap-1.5">
               <Label htmlFor="new-post-event">행사</Label>
-              <select
-                id="new-post-event"
-                className={SELECT}
-                value={eventId}
-                onChange={(e) => setEventId(e.target.value)}
-                {...errorProps('event')}
-              >
-                <option value="">행사 고르기</option>
-                {events.map((ev) => (
-                  <option key={ev.id} value={ev.id}>
-                    {ev.title}
-                  </option>
-                ))}
-              </select>
+              <Select value={eventId} onValueChange={setEventId}>
+                <SelectTrigger id="new-post-event" className="w-full" {...errorProps('event')}>
+                  <SelectValue placeholder="행사 고르기" />
+                </SelectTrigger>
+                <SelectContent>
+                  {events.map((ev) => (
+                    <SelectItem key={ev.id} value={ev.id}>
+                      {ev.title}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
               {errorText('event')}
             </div>
             <div className="grid gap-1.5">
               <Label htmlFor="new-post-stage">단계</Label>
-              <select
-                id="new-post-stage"
-                className={SELECT}
-                value={stage}
-                onChange={(e) => setStage(e.target.value as EventStage)}
-              >
-                {EVENT_STAGES.map((s) => (
-                  <option key={s} value={s}>
-                    {STAGE_LABELS[s]}
-                  </option>
-                ))}
-              </select>
+              <Select value={stage} onValueChange={(v) => setStage(v as EventStage)}>
+                <SelectTrigger id="new-post-stage" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {EVENT_STAGES.map((st) => (
+                    <SelectItem key={st} value={st}>
+                      {STAGE_LABELS[st]}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
             {existing && (
               <p role="status" className="text-sm sm:col-span-2">

@@ -165,3 +165,17 @@ test('행사 글 운영진 메모도 설정의 메모 한도를 따른다', asyn
     (await req({ eventId: 'e1', stage: 'review', operatorMemo: '가'.repeat(201) })).status,
   ).toBe(400);
 });
+
+test('일반 글 id만 보내면 그 글을 처음부터 다시 만든다', async () => {
+  const { id: _id, ...notice } = makePost({
+    kind: 'notice',
+    eventId: null,
+    stage: null,
+    memo: '메모',
+  });
+  store().set('posts/n1', notice);
+  const res = await req({ postId: 'n1' });
+  expect(res.status).toBe(202);
+  expect(store().get('posts/n1')).toMatchObject({ status: 'generating', memo: '메모' });
+  expect((await req({ postId: ID })).status).toBe(404);
+});

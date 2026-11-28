@@ -72,7 +72,8 @@ test('행사 0개에서 「새 글 → 공지」로 요청하면 글 상세로 �
   await page.getByRole('radio', { name: /행사 글/ }).check();
   await expect(page.getByText('아직 행사가 없습니다.')).toBeVisible();
   await page.getByRole('radio', { name: /공지/ }).check();
-  await page.getByLabel('사실 메모').fill('12월 정기 모임은 부산 예시홀 3층에서 합니다.');
+  const memo = '12월 정기 모임은 부산 예시홀 3층에서 합니다.';
+  await page.getByLabel('사실 메모').fill(memo);
   await page.getByLabel('추가 지시 (선택)').fill('짧게');
   await page.getByLabel('희망 게시 시각 (선택)').fill('2026-12-04T19:30');
   await capture(page, 'post-new-notice');
@@ -80,7 +81,8 @@ test('행사 0개에서 「새 글 → 공지」로 요청하면 글 상세로 �
 
   await expect(page).toHaveURL(/\/posts\/(?!new$)[A-Za-z0-9]+$/);
   const postId = page.url().split('/').pop() as string;
-  await expect(page.getByRole('heading', { level: 1, name: '공지' })).toBeVisible();
+  // 제목이 생기기 전에는 메모 앞부분을 임시 제목으로 쓴다.
+  await expect(page.getByRole('heading', { level: 1, name: memo })).toBeVisible();
   await expect(page.getByText('생성 중', { exact: true })).toBeVisible();
   await capture(page, 'post-detail-generating');
 
@@ -99,6 +101,6 @@ test('행사 0개에서 「새 글 → 공지」로 요청하면 글 상세로 �
     'true',
   );
   const row = page.getByRole('tabpanel').getByRole('listitem');
-  await expect(row.getByRole('link', { name: '공지' })).toHaveAttribute('href', `/posts/${postId}`);
+  await expect(row.getByRole('link', { name: memo })).toHaveAttribute('href', `/posts/${postId}`);
   await capture(page, 'posts-filled');
 });

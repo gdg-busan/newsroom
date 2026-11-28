@@ -4,6 +4,7 @@ import {
   isStaleGeneration,
   type PostStatus,
   postSchema,
+  STANDALONE_KINDS,
   type StandaloneKind,
 } from '@/entities/post';
 import { githubApiUrl } from '@/shared/config/env.server';
@@ -129,6 +130,35 @@ export async function markStandaloneGenerating(
   return { id: ref.id, ref, previous: null };
 }
 
+/**
+ * 이미 있는 일반 글을 「처음부터 다시 만들기」로 `generating`으로 되돌린다. 메모·지시·기존 `content`는 그대로 둔다.
+ * 행사 글과 같은 규칙: 방금 시작한 작업이 있으면 `GenerationConflictError`, 멈춘 작업이면 되돌릴 상태 없이 실패로 둔다.
+ */
+export async function markStandaloneRegenerating(postId: string, db: Firestore) {
+  const ref = db.doc(`posts/${postId}`);
+  const startedAt = nowSeoulIso();
+  const previous = await db.runTransaction(async (tx): Promise<PostStatus | null> => {
+    const snap = await tx.get(ref);
+    const data = snap.exists ? (snap.data() ?? {}) : null;
+    if (!data || !(STANDALONE_KINDS as readonly unknown[]).includes(data.kind)) {
+      throw new GenerationTargetError();
+    }
+    const stale = isStaleGeneration({
+      status: data.status,
+      generationStartedAt: data.generationStartedAt ?? null,
+    });
+    if (data.status === 'generating' && !stale) throw new GenerationConflictError();
+    tx.update(ref, {
+      status: 'generating',
+      error: null,
+      generationStartedAt: startedAt,
+      updatedAt: startedAt,
+    });
+    return stale ? null : (data.status as PostStatus);
+  });
+  return { id: postId, ref, previous };
+}
+
 /** `generate.yml`을 시작한다. 시작하지 못하면 이전 상태(없으면 `failed`)로 되돌리고 `error`를 남긴다. */
 async function dispatch(
   { id, ref, previous }: { id: string; ref: DocumentReference; previous: PostStatus | null },
@@ -169,4 +199,9 @@ export async function requestGeneration(input: Input, { db, ...deps }: Deps) {
 /** 일반 글(`requestStandalonePost`)을 새로 만들고 GitHub Actions 작업을 시작한다. */
 export async function requestStandalonePost(input: StandaloneInput, { db, ...deps }: Deps) {
   return dispatch(await markStandaloneGenerating(input, db), deps);
+}
+
+/** 일반 글을 같은 문서로 처음부터 다시 만든다. */
+export async function regenerateStandalonePost(postId: string, { db, ...deps }: Deps) {
+  return dispatch(await markStandaloneRegenerating(postId, db), deps);
 }

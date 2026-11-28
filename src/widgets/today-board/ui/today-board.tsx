@@ -6,9 +6,12 @@ import { type ReactNode, useId } from 'react';
 import { type Event, subscribeEvents } from '@/entities/event';
 import { type Meeting, subscribeMeetingsBetween } from '@/entities/meeting';
 import {
+  AWAITING_APPROVAL_STATUSES,
   deletedEventLabel,
   type Post,
   PostStatusTag,
+  postTab,
+  provisionalTitle,
   STAGE_LABELS,
   standaloneLabel,
   subscribePosts,
@@ -57,7 +60,7 @@ function Loaded({ loads, error, children }: { loads: Load[]; error: string; chil
 export function TodayBoard({ now = new Date() }: { now?: Date }) {
   const range = todayRanges(now);
   const pending = useFirestoreQuery<Post[]>(['posts', 'today-status'], (onData, onError) =>
-    subscribePostsByStatus(['draft', 'needsRecheck', 'failed'], onData, onError),
+    subscribePostsByStatus([...AWAITING_APPROVAL_STATUSES, 'failed'], onData, onError),
   );
   const week = useFirestoreQuery<Post[]>(['posts', { range: range.week }], (onData, onError) =>
     subscribePosts({ range: range.week }, onData, onError),
@@ -79,7 +82,7 @@ export function TodayBoard({ now = new Date() }: { now?: Date }) {
   const postLabel = (p: Post) =>
     p.kind === 'event'
       ? `${eventName(p)} ${p.stage ? STAGE_LABELS[p.stage] : ''}`.trim()
-      : p.content?.instagram.slides[0]?.title || standaloneLabel(p.kind);
+      : provisionalTitle(p);
   const postItem = (p: Post) => (
     <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
       <Link href={`/posts/${p.id}`}>{postLabel(p)}</Link>
@@ -90,9 +93,7 @@ export function TodayBoard({ now = new Date() }: { now?: Date }) {
     </li>
   );
 
-  const waiting = (pending.data ?? []).filter(
-    (p) => p.status === 'draft' || p.status === 'needsRecheck',
-  );
+  const waiting = (pending.data ?? []).filter((p) => postTab(p) === 'waiting');
   const failed = (pending.data ?? []).filter((p) => failedRecently(p, now));
   const scheduled = (week.data ?? [])
     .filter((p) => p.status === 'approved' || p.status === 'posted')
