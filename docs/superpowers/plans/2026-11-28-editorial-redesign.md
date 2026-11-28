@@ -56,6 +56,7 @@
   `memoMaxChars` 2000 [200, 10000], `styleSampleMaxChars` 4000 [500, 20000], `styleSamplesPerChannel` 5 [1, 20], `reviseInstructionMaxChars` 500 [100, 2000], `bannedPhrasesMax` 200 [10, 1000], `newsDomainsMax` 100 [5, 500]. `effectiveLimits(settings): Limits`(없거나 범위 밖이면 기본값).
 - `autoScheduleSchema` + `DEFAULT_AUTO_SCHEDULE`(명세 §5 표):
   `teaser { enabled: true, offsetDays: -21 }`, `recruitOpen { enabled: true, offsetDays: -14 }`(신청 시작일 우선), `speakerCall { enabled: false, offsetDays: -28 }`, `deadlineReminder { enabled: true, offsetDays: -2 }`(신청 마감 기준), `countdown { enabled: true, days: [7, 3] }`, `dayBefore { enabled: true, offsetDays: -1 }`, `review { enabled: true, offsetDays: 2 }`, `draftLeadDays: 3`, `publishTime: '10:00'`. `effectiveAutoSchedule(settings)`.
+  입력 범위(설계자 판단, 2026-11-28): 단계 일수 1~90일, 카운트다운 D-값 1~60일 최대 5개, 초안 준비 1~14일. 저장은 기본값과 다른 항목만 하고 나머지는 지워 기본값을 따른다(기본값이 바뀌면 따라간다).
 - 서버 검증(revise 라우트, 생성 컨텍스트)과 입력 폼이 모두 `effectiveLimits`를 쓴다.
 
 - [ ] **Step 1: 실패하는 테스트.** 범위 밖 값 저장 거부(폼 오류). 설정 `styleSampleMaxChars: 1000`이면 1001자 샘플 등록 거부, 이미 저장된 3000자 샘플은 목록·생성에서 계속 읽히고 생성 컨텍스트에서 1000자로 잘린다. `styleSamplesPerChannel: 2`면 컨텍스트에 채널별 2개. 다시 쓰기 지시 한도가 설정을 따른다(서버 400).
