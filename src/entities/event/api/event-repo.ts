@@ -1,6 +1,16 @@
-import { collection, doc, getDoc, onSnapshot, orderBy, query, setDoc } from 'firebase/firestore';
+import {
+  collection,
+  doc,
+  getDoc,
+  onSnapshot,
+  orderBy,
+  query,
+  setDoc,
+  updateDoc,
+} from 'firebase/firestore';
 import { nowSeoulIso } from '@/shared/lib/date';
 import { getDb } from '@/shared/lib/firebase';
+import type { EventSchedule } from '../model/schedule';
 import {
   type Event,
   type EventOps,
@@ -54,8 +64,8 @@ export async function getEventOps(id: string): Promise<EventOps> {
     : { budget: '', contacts: '', notes: '' };
 }
 
-/** 모든 공개 정보가 빈 값·미확정인 행사를 만들고 id를 돌려준다. */
-export async function createEvent(title: string): Promise<string> {
+/** 모든 공개 정보가 빈 값·미확정인 행사를 만들고 id를 돌려준다. `schedule`은 지금 설정으로 만든 자동 일정이다. */
+export async function createEvent(title: string, schedule: EventSchedule): Promise<string> {
   const ref = doc(collection(getDb(), 'events'));
   const event: Omit<Event, 'id'> = {
     title,
@@ -69,7 +79,13 @@ export async function createEvent(title: string): Promise<string> {
     retro: '',
     surveySummary: '',
     createdAt: nowSeoulIso(),
+    schedule,
   };
   await setDoc(ref, event);
   return ref.id;
+}
+
+/** 자동 일정만 바꾼다. 행사 폼 저장과 겹쳐도 다른 필드를 덮어쓰지 않는다. */
+export async function saveSchedule(id: string, schedule: EventSchedule): Promise<void> {
+  await updateDoc(doc(getDb(), 'events', id), { schedule });
 }

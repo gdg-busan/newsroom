@@ -3,22 +3,35 @@ import { PUBLIC_FIELD_KEYS } from '@/entities/event/@x/post';
 import { channelPublishSchema } from '@/shared/lib/meta';
 import type { EventColor } from '@/shared/ui/event-color';
 
+/** 행사 글 단계. 게시 순서대로 둔다. 카운트다운은 D-값마다 글이 하나씩이다. */
 export const EVENT_STAGES = [
+  'teaser',
   'recruitOpen',
   'speakerCall',
   'deadlineReminder',
+  'countdown',
   'dayBefore',
   'review',
 ] as const;
 export type EventStage = (typeof EVENT_STAGES)[number];
 
 export const STAGE_LABELS: Record<EventStage, string> = {
+  teaser: '광고',
   recruitOpen: '모집 오픈',
   speakerCall: '발표자 모집',
   deadlineReminder: '마감 리마인드',
+  countdown: '카운트다운',
   dayBefore: '전날 안내',
-  review: '후기',
+  review: '회고',
 };
+
+/** 단계 이름. 카운트다운은 D-값을 붙인다(예: 「카운트다운 D-7」). */
+export const stageLabel = (stage: EventStage, day?: number | null) =>
+  stage === 'countdown' && day ? `${STAGE_LABELS[stage]} D-${day}` : STAGE_LABELS[stage];
+
+/** 행사·단계(카운트다운은 D-값)마다 글은 하나다. id를 고정해 동시에 요청해도 중복이 생기지 않는다. */
+export const stagePostId = (eventId: string, stage: EventStage, day?: number) =>
+  stage === 'countdown' ? `${eventId}__countdown_d${day}` : `${eventId}__${stage}`;
 
 export const POST_KINDS = ['event', 'news', 'recruit', 'teamIntro', 'notice'] as const;
 export type PostKind = (typeof POST_KINDS)[number];
@@ -149,6 +162,8 @@ export const postSchema = z.object({
   /** 행사를 지울 때 남아 있는 글에 적어 두는 행사 이름. 예전 글과 행사가 있는 글에는 없다. */
   eventTitle: z.string().optional(),
   stage: z.enum(EVENT_STAGES).nullable(),
+  /** 카운트다운 글의 D-값. 다른 글에는 없다. */
+  countdownDay: z.number().int().optional(),
   status: postStatusSchema,
   scheduledAt: z.string().nullable(),
   createdAt: z.string(),

@@ -19,6 +19,8 @@ import { Input } from '@/shared/ui/input';
 import { Textarea } from '@/shared/ui/textarea';
 
 const LONG_FIELDS: PublicFieldKey[] = ['goals', 'audience', 'program', 'speakers'];
+/** 자동 일정의 기준이 되는 신청 기간. 날짜 입력칸으로 YYYY-MM-DD를 받는다. */
+const DATE_FIELDS: PublicFieldKey[] = ['signupOpens', 'signupCloses'];
 
 const formSchema = z.object({
   title: z.string().trim().min(1, '행사 제목을 입력해 주세요'),
@@ -155,6 +157,7 @@ export function EventForm({
                 <div className="grid gap-1.5">
                   <Field
                     id={id}
+                    {...(DATE_FIELDS.includes(key) && { type: 'date' })}
                     aria-invalid={!!error}
                     aria-describedby={error ? errorId : undefined}
                     {...register(`public.${key}.value`)}

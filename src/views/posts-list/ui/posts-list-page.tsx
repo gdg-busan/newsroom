@@ -16,7 +16,7 @@ import {
   type PostTab,
   postTab,
   provisionalTitle,
-  STAGE_LABELS,
+  stageLabel,
   subscribeAllPosts,
 } from '@/entities/post';
 import { seoulDate, seoulTime } from '@/shared/lib/date';
@@ -66,7 +66,7 @@ export function PostsListPage({ tab, kind, eventId }: PostsListQuery) {
     (p.eventId ? deletedEventLabel(p) : null);
   const label = (p: Post) =>
     p.kind === 'event'
-      ? `${eventTitle(p) ?? '행사'} ${p.stage ? STAGE_LABELS[p.stage] : ''}`.trim()
+      ? `${eventTitle(p) ?? '행사'} ${p.stage ? stageLabel(p.stage, p.countdownDay) : ''}`.trim()
       : provisionalTitle(p);
   const newPost = <Link href="/posts/new">새 글</Link>;
 

@@ -7,8 +7,9 @@ import { useState } from 'react';
 import { type Event, getEventOps, type PublicFieldKey, subscribeEvent } from '@/entities/event';
 import { type Meeting, subscribeMeetings } from '@/entities/meeting';
 import { deleteEvent, EventForm, saveEvent } from '@/features/edit-event';
-import { StagePosts } from '@/features/generate-post';
+import { StagePosts, useRequestGeneration } from '@/features/generate-post';
 import { TicketaPanel } from '@/features/link-ticketa';
+import { ScheduleTable } from '@/features/plan-event-posts';
 import { useFirestoreQuery } from '@/shared/lib/query';
 import { ConfirmAction } from '@/shared/ui/confirm-action';
 import { EmptyState } from '@/shared/ui/empty-state';
@@ -26,6 +27,7 @@ export function EventDetail({ id }: { id: string }) {
     subscribeMeetings({ eventId: id }, onData, onError),
   );
   const router = useRouter();
+  const request = useRequestGeneration();
   const [deleteError, setDeleteError] = useState('');
   const [announcement, setAnnouncement] = useState('');
   const [saveError, setSaveError] = useState('');
@@ -59,7 +61,7 @@ export function EventDetail({ id }: { id: string }) {
 
   return (
     <div className="grid gap-x-8 gap-y-10 lg:grid-cols-12">
-      <div className="grid content-start gap-10 lg:col-span-8">
+      <div className="grid min-w-0 content-start gap-10 lg:col-span-8">
         <div className="grid gap-2.5 border-t-4 pt-4" style={{ borderTopColor: tone.core }}>
           <div className="flex flex-wrap items-center gap-2">
             <span
@@ -93,6 +95,15 @@ export function EventDetail({ id }: { id: string }) {
             }
           }}
         />
+        <section aria-labelledby="sec-schedule" className="grid min-w-0 gap-2">
+          <h2 id="sec-schedule">자동 일정</h2>
+          <ScheduleTable
+            event={current}
+            onCreate={({ stage, day, postId }) =>
+              request.mutateAsync({ eventId: current.id, stage, day, postId })
+            }
+          />
+        </section>
         {ops.isError ? (
           <ErrorText role="alert">운영 정보를 불러오지 못했습니다.</ErrorText>
         ) : (

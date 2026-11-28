@@ -40,6 +40,7 @@ test.describe('운영진 화면', () => {
         await expect(p.getByLabel('행사 제목')).toHaveValue('Builder Day 부산 (예시)');
         // 서버 경로가 에뮬레이터 ID 토큰을 받아들이고, 키가 없으니 티켓타코 연동은 꺼진다.
         await expect(p.getByText('티켓타코 API 키를 설정하면')).toBeVisible();
+        await expect(p.getByRole('rowheader', { name: '광고' })).toBeVisible();
       },
     },
     {

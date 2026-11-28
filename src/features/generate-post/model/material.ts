@@ -1,10 +1,12 @@
 import { confirmedPublicInfo, type Event, type PublicFieldKey } from '@/entities/event';
-import { type EventStage, STAGE_LABELS } from '@/entities/post';
+import { type EventStage, stageLabel } from '@/entities/post';
 
 /** 행사 글의 재료. 공개 확정 정보와 목적·회고·만족도만 쓰고 `EventOps`는 받지 않는다. */
 export function buildEventMaterial(
   event: Event,
   stage: EventStage,
+  /** 카운트다운의 D-값. */
+  day?: number,
 ): {
   material: string;
   info: Partial<Record<PublicFieldKey, string>>;
@@ -12,7 +14,7 @@ export function buildEventMaterial(
 } {
   const info = confirmedPublicInfo(event);
   const lines = [
-    `단계: ${STAGE_LABELS[stage]}`,
+    `단계: ${stageLabel(stage, day)}`,
     event.purpose && `행사 목적: ${event.purpose}`,
     stage === 'review' && event.retro && `회고: ${event.retro}`,
     stage === 'review' && event.surveySummary && `만족도 요약: ${event.surveySummary}`,

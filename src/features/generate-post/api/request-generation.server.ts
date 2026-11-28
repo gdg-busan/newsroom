@@ -6,6 +6,7 @@ import {
   postSchema,
   STANDALONE_KINDS,
   type StandaloneKind,
+  stagePostId,
 } from '@/entities/post';
 import { githubApiUrl } from '@/shared/config/env.server';
 import { nowSeoulIso } from '@/shared/lib/date';
@@ -21,9 +22,15 @@ export class GenerationDispatchError extends Error {}
 type Input = {
   eventId: string;
   stage: EventStage;
+  /** 카운트다운의 D-값. 카운트다운이면 반드시 넘긴다. */
+  day?: number;
   postId?: string;
   operatorMemo?: string;
   instruction?: string;
+  /** 새 글의 예약 시각(ISO). 자동 일정이 예정일의 게시 시각으로 채운다. 이미 있는 글은 옮기지 않는다. */
+  scheduledAt?: string;
+  /** 글이 이미 있으면(반려 포함) 다시 만들지 않고 `GenerationConflictError`. 자동 요청이 쓴다. */
+  onlyIfMissing?: boolean;
 };
 export type StandaloneInput = {
   kind: StandaloneKind;
@@ -38,11 +45,12 @@ type Deps = { db: Firestore; token: string; signal?: AbortSignal };
  * 돌려주는 `previous`는 시작하지 못했을 때 되돌릴 상태다(새 글·멈춘 작업이면 `null`).
  */
 export async function markGenerating(
-  { eventId, stage, postId, operatorMemo, instruction }: Input,
+  { eventId, stage, day, postId, operatorMemo, instruction, scheduledAt, onlyIfMissing }: Input,
   db: Firestore,
 ) {
+  if ((stage === 'countdown') !== (day !== undefined)) throw new GenerationTargetError();
   // 행사·단계마다 글은 하나다. ID를 고정해 두 운영진이 동시에 눌러도 중복이 생기지 않는다.
-  const id = `${eventId}__${stage}`;
+  const id = stagePostId(eventId, stage, day);
   if (postId !== undefined && postId !== id) throw new GenerationTargetError();
   const ref = db.doc(`posts/${id}`);
   const startedAt = nowSeoulIso();
@@ -56,8 +64,9 @@ export async function markGenerating(
         kind: 'event',
         eventId,
         stage,
+        ...(day !== undefined && { countdownDay: day }),
         status: 'generating',
-        scheduledAt: null,
+        scheduledAt: scheduledAt ?? null,
         createdAt: startedAt,
         usedFields: [],
         content: null,
@@ -73,6 +82,7 @@ export async function markGenerating(
       tx.set(ref, fields);
       return null;
     }
+    if (onlyIfMissing) throw new GenerationConflictError();
     const data = snap.data() ?? {};
     if (data.kind !== 'event' || data.eventId !== eventId || data.stage !== stage) {
       throw new GenerationTargetError();

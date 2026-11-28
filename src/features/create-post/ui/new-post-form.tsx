@@ -161,7 +161,7 @@ export function NewPostForm({
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {EVENT_STAGES.map((st) => (
+                  {EVENT_STAGES.filter((st) => st !== 'countdown').map((st) => (
                     <SelectItem key={st} value={st}>
                       {STAGE_LABELS[st]}
                     </SelectItem>

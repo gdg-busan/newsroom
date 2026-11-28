@@ -7,6 +7,8 @@ export const PUBLIC_FIELD_KEYS = [
   'startTime',
   'venue',
   'signupUrl',
+  'signupOpens',
+  'signupCloses',
   'topic',
   'goals',
   'audience',
@@ -23,6 +25,8 @@ export const PUBLIC_FIELD_LABELS: Record<PublicFieldKey, string> = {
   startTime: '시작 시각',
   venue: '장소',
   signupUrl: '신청 링크',
+  signupOpens: '신청 시작일',
+  signupCloses: '신청 마감일',
   topic: '주제',
   goals: '목표',
   audience: '참가 대상',
@@ -33,6 +37,8 @@ export const PUBLIC_FIELD_LABELS: Record<PublicFieldKey, string> = {
 
 export const publicFieldSchema = z.object({ value: z.string(), confirmed: z.boolean() });
 export type PublicField = z.infer<typeof publicFieldSchema>;
+/** 나중에 더한 항목(신청 시작일·마감일)이 없는 예전 문서는 빈 값·미확정으로 읽는다. */
+const storedPublicField = publicFieldSchema.default({ value: '', confirmed: false });
 
 /** 티켓타코 연결. 인원 집계와 동기화 시각만 둔다(참가자 정보는 저장하지 않는다). */
 export const ticketaLinkSchema = z.object({
@@ -50,9 +56,9 @@ export const eventSchema = z.object({
   /** 행사 색. 색을 정하기 전에 만든 문서는 Blue로 읽는다. */
   color: z.enum(EVENT_COLORS).default('blue'),
   public: z.object(
-    Object.fromEntries(PUBLIC_FIELD_KEYS.map((k) => [k, publicFieldSchema])) as Record<
+    Object.fromEntries(PUBLIC_FIELD_KEYS.map((k) => [k, storedPublicField])) as Record<
       PublicFieldKey,
-      typeof publicFieldSchema
+      typeof storedPublicField
     >,
   ),
   ticketa: ticketaLinkSchema.default(EMPTY_TICKETA),
@@ -60,6 +66,8 @@ export const eventSchema = z.object({
   retro: z.string(),
   surveySummary: z.string(),
   createdAt: z.string(),
+  /** 자동 일정(`./schedule`). 단계마다 따로 읽어 깨진 단계만 꺼진 기본값으로 본다. 없으면 모든 단계가 꺼진 기존 행사다. */
+  schedule: z.record(z.string(), z.unknown()).optional(),
 });
 export type Event = z.infer<typeof eventSchema>;
 

@@ -8,8 +8,8 @@ import {
   type Post,
   postColor,
   provisionalTitle,
-  STAGE_LABELS,
   STATUS_LABELS,
+  stageLabel,
   standaloneLabel,
   subscribePosts,
 } from '@/entities/post';
@@ -27,7 +27,7 @@ const DAYS = ['월', '화', '수', '목', '금', '토', '일'];
 
 function postTitle(post: Post, eventName: string) {
   if (post.kind === 'event')
-    return `${eventName} ${post.stage ? STAGE_LABELS[post.stage] : ''}`.trim();
+    return `${eventName} ${post.stage ? stageLabel(post.stage, post.countdownDay) : ''}`.trim();
   return provisionalTitle(post);
 }
 

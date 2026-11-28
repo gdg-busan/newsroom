@@ -126,3 +126,56 @@ test('행사 글이나 없는 글은 일반 글로 다시 만들지 않는다', 
       regenerateStandalonePost(id, { db: db as never, token: 't' }),
     ).rejects.toBeInstanceOf(GenerationTargetError);
 });
+
+test('카운트다운은 D-값마다 따로 글을 만들고 예약 시각을 채운다', async () => {
+  const { id: _id, ...event } = makeEvent();
+  const { db, store } = fakeFirestore({ 'events/e1': event });
+  await markGenerating(
+    { eventId: 'e1', stage: 'countdown', day: 7, scheduledAt: '2027-01-23T10:00:00+09:00' },
+    db as never,
+  );
+  expect(store.get('posts/e1__countdown_d7')).toMatchObject({
+    stage: 'countdown',
+    countdownDay: 7,
+    status: 'generating',
+    scheduledAt: '2027-01-23T10:00:00+09:00',
+  });
+});
+
+test('없을 때만 만들기는 이미 있는 글(초안)을 다시 만들지 않는다', async () => {
+  const { id: _id, ...event } = makeEvent();
+  const { id: _pid, ...post } = makePost({ id: 'e1__teaser', stage: 'teaser' });
+  const { db, store } = fakeFirestore({ 'events/e1': event, 'posts/e1__teaser': post });
+  await expect(
+    markGenerating({ eventId: 'e1', stage: 'teaser', onlyIfMissing: true }, db as never),
+  ).rejects.toBeInstanceOf(GenerationConflictError);
+  expect(store.get('posts/e1__teaser')).toMatchObject({ status: 'draft' });
+});
+
+test('매일 작업과 「지금 만들기」가 같은 단계를 동시에 요청해도 글은 하나만 시작한다', async () => {
+  const { id: _id, ...event } = makeEvent();
+  const { db, store } = fakeFirestore({ 'events/e1': event });
+  const results = await Promise.allSettled([
+    markGenerating({ eventId: 'e1', stage: 'countdown', day: 3, onlyIfMissing: true }, db as never),
+    markGenerating({ eventId: 'e1', stage: 'countdown', day: 3 }, db as never),
+  ]);
+  expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+  expect(results.find((r) => r.status === 'rejected')).toMatchObject({
+    reason: expect.any(GenerationConflictError),
+  });
+  expect([...store.keys()].filter((k) => k.startsWith('posts/'))).toEqual([
+    'posts/e1__countdown_d3',
+  ]);
+});
+
+test('카운트다운에 D-값이 없거나 다른 단계에 D-값이 있으면 만들지 않는다', async () => {
+  const { id: _id, ...event } = makeEvent();
+  const { db, store } = fakeFirestore({ 'events/e1': event });
+  await expect(
+    markGenerating({ eventId: 'e1', stage: 'countdown' }, db as never),
+  ).rejects.toBeInstanceOf(GenerationTargetError);
+  await expect(
+    markGenerating({ eventId: 'e1', stage: 'teaser', day: 3 }, db as never),
+  ).rejects.toBeInstanceOf(GenerationTargetError);
+  expect([...store.keys()]).toEqual(['events/e1']);
+});

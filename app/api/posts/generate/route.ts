@@ -25,6 +25,8 @@ const bodySchema = ({
     z.strictObject({
       eventId: z.string().min(1),
       stage: z.enum(EVENT_STAGES),
+      /** 카운트다운의 D-값. 카운트다운이 아니면 받지 않는다(`markGenerating`이 확인한다). */
+      day: z.number().int().min(1).max(60).optional(),
       postId: POST_ID.optional(),
       operatorMemo: z.string().max(memoMaxChars).optional(),
       instruction,

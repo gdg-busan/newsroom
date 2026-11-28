@@ -1,5 +1,5 @@
 import { TZDate } from '@date-fns/tz';
-import { endOfWeek, format, startOfWeek } from 'date-fns';
+import { addDays, differenceInCalendarDays, endOfWeek, format, startOfWeek } from 'date-fns';
 import { ko } from 'date-fns/locale';
 
 export const SEOUL = 'Asia/Seoul';
@@ -40,4 +40,27 @@ export function seoulDateTimeToIso(date: string, time: string): string {
 
 export function nowSeoulIso(): string {
   return new TZDate(new Date(), SEOUL).toISOString();
+}
+
+/** 서울 기준 오늘(YYYY-MM-DD). */
+export const seoulToday = (): string => seoulDate(nowSeoulIso());
+
+/** YYYY-MM-DD에 `days`일을 더한다(음수는 앞). */
+export function addSeoulDays(date: string, days: number): string {
+  return format(addDays(new TZDate(`${date}T00:00:00+09:00`, SEOUL), days), DAY);
+}
+
+/** `to - from` 일수(둘 다 YYYY-MM-DD). */
+export function seoulDaysBetween(from: string, to: string): number {
+  return differenceInCalendarDays(
+    new TZDate(`${to}T00:00:00+09:00`, SEOUL),
+    new TZDate(`${from}T00:00:00+09:00`, SEOUL),
+  );
+}
+
+/** 실제로 있는 날짜인 YYYY-MM-DD인지. */
+export function isDateString(value: string | undefined): value is string {
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const d = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === value;
 }

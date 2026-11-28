@@ -1,0 +1,27 @@
+name: Plan event posts
+
+on:
+  schedule:
+    - cron: "0 23 * * *" # 매일 08:00 서울
+  workflow_dispatch:
+
+# 생성은 `generate.yml` dispatch로 넘긴다. 내장 토큰의 workflow_dispatch는 다른 워크플로를 시작할 수 있다.
+permissions:
+  contents: read
+  actions: write
+
+concurrency: plan-event-posts
+
+jobs:
+  plan:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: jdx/mise-action@v2
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm tsx scripts/plan-event-posts.ts
+        env:
+          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
+          GITHUB_DISPATCH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

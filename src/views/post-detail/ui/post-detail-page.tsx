@@ -11,7 +11,7 @@ import {
   PostStatusTag,
   postColor,
   provisionalTitle,
-  STAGE_LABELS,
+  stageLabel,
   standaloneLabel,
   subscribePost,
 } from '@/entities/post';
@@ -88,7 +88,7 @@ function PostDetail({ post, cardUrls }: { post: Post; cardUrls: string[] }) {
     event.data?.title ?? (post.eventId && event.data === null ? deletedEventLabel(post) : '행사');
   const source = isEvent ? eventTitle : standaloneLabel(post.kind);
   const title = isEvent
-    ? `${eventTitle} ${post.stage ? STAGE_LABELS[post.stage] : ''}`.trim()
+    ? `${eventTitle} ${post.stage ? stageLabel(post.stage, post.countdownDay) : ''}`.trim()
     : provisionalTitle(post);
   const tone = EVENT_TONES[postColor(post.kind, event.data?.color, NEWS_COLOR)];
   const act = (action: PostAction) => applyPostAction(post, action);

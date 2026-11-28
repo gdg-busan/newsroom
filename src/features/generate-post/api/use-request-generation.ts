@@ -4,7 +4,14 @@ import { useMutation } from '@tanstack/react-query';
 import type { EventStage } from '@/entities/post';
 import { getIdTokenOrThrow } from '@/shared/lib/id-token';
 
-type Input = { eventId: string; stage: EventStage; postId?: string; operatorMemo?: string };
+type Input = {
+  eventId: string;
+  stage: EventStage;
+  /** 카운트다운의 D-값. */
+  day?: number;
+  postId?: string;
+  operatorMemo?: string;
+};
 
 async function requestGenerate(body: object): Promise<{ postId: string }> {
   const token = await getIdTokenOrThrow();

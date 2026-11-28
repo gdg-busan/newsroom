@@ -12,7 +12,7 @@ import {
   PostStatusTag,
   postTab,
   provisionalTitle,
-  STAGE_LABELS,
+  stageLabel,
   standaloneLabel,
   subscribePosts,
   subscribePostsByStatus,
@@ -81,7 +81,7 @@ export function TodayBoard({ now = new Date() }: { now?: Date }) {
   };
   const postLabel = (p: Post) =>
     p.kind === 'event'
-      ? `${eventName(p)} ${p.stage ? STAGE_LABELS[p.stage] : ''}`.trim()
+      ? `${eventName(p)} ${p.stage ? stageLabel(p.stage, p.countdownDay) : ''}`.trim()
       : provisionalTitle(p);
   const postItem = (p: Post) => (
     <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 py-2">

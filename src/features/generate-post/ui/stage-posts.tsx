@@ -19,6 +19,9 @@ import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
 import { useRequestGeneration } from '../api/use-request-generation';
 
+/** 카운트다운은 D-값마다 글이 있어 자동 일정 표에서만 만든다. */
+const STAGES = EVENT_STAGES.filter((s) => s !== 'countdown');
+
 /** 행사 단계마다 글 상태와 「초안 만들기」 버튼을 보여 준다. */
 export function StagePosts({ event }: { event: Event }) {
   const posts = useFirestoreQuery<Post[]>(['posts', { eventId: event.id }], (onData, onError) =>
@@ -32,7 +35,7 @@ export function StagePosts({ event }: { event: Event }) {
 
   return (
     <ul>
-      {EVENT_STAGES.map((stage) => {
+      {STAGES.map((stage) => {
         const label = STAGE_LABELS[stage];
         const post = posts.data.find((p) => p.stage === stage);
         const stale = !!post && isStaleGeneration(post);

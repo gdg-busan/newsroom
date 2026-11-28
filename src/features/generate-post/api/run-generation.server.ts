@@ -1,6 +1,6 @@
 import type { Firestore } from 'firebase-admin/firestore';
 import { eventSchema } from '@/entities/event';
-import { isMemoKind, POST_KIND_LABELS, type Post, postSchema, STAGE_LABELS } from '@/entities/post';
+import { isMemoKind, POST_KIND_LABELS, type Post, postSchema, stageLabel } from '@/entities/post';
 import {
   BudgetExceededError,
   type ClaudeCaller,
@@ -121,10 +121,10 @@ export async function runGeneration(postId: string, { db, caller, runNews }: Dep
     ]);
     if (!eventSnap.exists) throw new Error('행사를 찾을 수 없습니다');
     const event = eventSchema.parse({ ...eventSnap.data(), id: eventSnap.id });
-    const { material, info, usedFields } = buildEventMaterial(event, post.stage);
+    const { material, info, usedFields } = buildEventMaterial(event, post.stage, post.countdownDay);
     const { content, issues } = await generatePost(caller, {
       kind: 'event',
-      stageOrTopic: STAGE_LABELS[post.stage],
+      stageOrTopic: stageLabel(post.stage, post.countdownDay),
       material,
       info,
       sources: post.sources,
