@@ -19,7 +19,7 @@ test('Skeleton은 status로 읽히고 막대는 0.3초 뒤에 나타난다', () 
   expect(container.querySelectorAll('[aria-hidden] > div')).toHaveLength(4);
 });
 
-test('EmptyState는 제목·설명·행동을 status로 보인다', () => {
+test('EmptyState는 제목·설명·행동을 보인다', () => {
   render(
     <EmptyState
       title="글이 없습니다"
@@ -27,7 +27,7 @@ test('EmptyState는 제목·설명·행동을 status로 보인다', () => {
       action={<a href="/x">새 글</a>}
     />,
   );
-  expect(screen.getByRole('status')).toHaveTextContent('글이 없습니다');
+  expect(screen.getByText('글이 없습니다')).toBeInTheDocument();
   expect(screen.getByRole('link', { name: '새 글' })).toBeInTheDocument();
 });
 

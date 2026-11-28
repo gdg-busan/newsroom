@@ -1,6 +1,6 @@
 'use client';
 
-import { TriangleAlert } from 'lucide-react';
+import { CalendarDays, TriangleAlert, Users } from 'lucide-react';
 import Link from 'next/link';
 import { type ReactNode, useId } from 'react';
 import { type Event, subscribeEvents } from '@/entities/event';
@@ -25,6 +25,7 @@ import { useFirestoreQuery } from '@/shared/lib/query';
 import { EmptyState } from '@/shared/ui/empty-state';
 import { ErrorState } from '@/shared/ui/error-state';
 import { Skeleton } from '@/shared/ui/skeleton';
+import { Tag } from '@/shared/ui/tag';
 import { failedRecently, isUsageNearCap, todayRanges, USAGE_WARN_RATIO } from '../model/today';
 
 const reload = () => window.location.reload();
@@ -152,18 +153,22 @@ export function TodayBoard({ now = new Date() }: { now?: Date }) {
             <ul className="divide-y divide-line">
               {upcomingEvents.map((e) => (
                 <li key={e.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-                  <Link href={`/events/${e.id}`}>{e.title} (행사)</Link>
-                  <time dateTime={e.public.date.value} className="text-[13px] text-muted">
-                    {e.public.date.value.slice(5).replace('-', '.')}
-                  </time>
+                  <Link href={`/events/${e.id}`}>{e.title}</Link>
+                  <span className="flex items-center gap-2 text-[13px] text-muted">
+                    <time dateTime={e.public.date.value}>
+                      {e.public.date.value.slice(5).replace('-', '.')}
+                    </time>
+                    <Tag icon={CalendarDays} label="행사" />
+                  </span>
                 </li>
               ))}
               {upcomingMeetings.map((m) => (
                 <li key={m.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-                  <Link href={`/meetings/${m.id}`}>{m.title} (회의)</Link>
-                  <time dateTime={m.heldAt} className="text-[13px] text-muted">
-                    {stamp(m.heldAt)}
-                  </time>
+                  <Link href={`/meetings/${m.id}`}>{m.title}</Link>
+                  <span className="flex items-center gap-2 text-[13px] text-muted">
+                    <time dateTime={m.heldAt}>{stamp(m.heldAt)}</time>
+                    <Tag icon={Users} label="회의" />
+                  </span>
                 </li>
               ))}
             </ul>

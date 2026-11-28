@@ -20,7 +20,7 @@ async function capture(page: Page, name: string) {
 test.describe('화면 상태 규칙', () => {
   test.beforeEach(async ({ page }) => {
     await loginAs(page, SEED.operator);
-    await expect(page).toHaveURL(/\/events$/);
+    await expect(page).toHaveURL(/\/$/);
   });
 
   test('「오늘」(/)은 404가 아니고 네 카드를 그린다', async ({ page }) => {

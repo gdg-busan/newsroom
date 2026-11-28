@@ -24,7 +24,7 @@ test('로그인 화면', async ({ page }) => {
 test.describe('운영진 화면', () => {
   test.beforeEach(async ({ page }) => {
     await loginAs(page, SEED.operator);
-    await expect(page).toHaveURL(/\/events$/);
+    await expect(page).toHaveURL(/\/$/);
   });
 
   const pages: { name: string; path: string; ready: (page: Page) => Promise<void> }[] = [

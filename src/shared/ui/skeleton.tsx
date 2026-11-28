@@ -26,7 +26,7 @@ export function Skeleton({
   }, []);
 
   return (
-    <div role="status" className={className}>
+    <div role="status" className={className} style={{ minHeight: `${lines * 1.75 - 0.75}rem` }}>
       <span className="sr-only">{label}</span>
       {shown && (
         <div aria-hidden="true" className="grid gap-3">

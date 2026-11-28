@@ -15,7 +15,6 @@ export function EmptyState({
 }) {
   return (
     <div
-      role="status"
       className={cn(
         'grid justify-items-start gap-2 border border-dashed border-line p-4',
         className,

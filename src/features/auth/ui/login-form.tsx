@@ -15,7 +15,7 @@ export function LoginForm({ denied }: { denied: boolean }) {
     setFailed(false);
     try {
       await signInWithPopup(getClientAuth(), new GoogleAuthProvider());
-      router.replace('/events');
+      router.replace('/');
     } catch {
       setFailed(true);
     }

@@ -9,7 +9,8 @@ test('행사 날짜를 바꾸면 승인 글이 재확인 필요가 되고, 다�
   page,
 }) => {
   await loginAs(page, SEED.operator);
-  await expect(page).toHaveURL(/\/events$/);
+  await expect(page).toHaveURL(/\/$/);
+  await page.goto('/events');
 
   await tabTo(page, page.getByRole('link', { name: 'Builder Day 부산 (예시)' }));
   await page.keyboard.press('Enter');

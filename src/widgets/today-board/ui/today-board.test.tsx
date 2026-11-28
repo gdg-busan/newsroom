@@ -70,8 +70,13 @@ const card = (name: string) => screen.getByRole('region', { name });
 test('데이터가 없으면 네 카드가 모두 빈 상태 문구를 보인다', async () => {
   feed.usage = [];
   render(<TodayBoard now={now} />, { wrapper: wrap });
-  for (const name of ['승인 대기 글', '이번 주 예약·게시', '다가오는 행사와 회의', '경고']) {
-    expect(await within(card(name)).findByRole('status')).toBeInTheDocument();
+  for (const [name, empty] of [
+    ['승인 대기 글', '승인을 기다리는 글이 없습니다.'],
+    ['이번 주 예약·게시', '이번 주에 예약했거나 게시한 글이 없습니다.'],
+    ['다가오는 행사와 회의', '앞으로 잡힌 행사와 회의가 없습니다.'],
+    ['경고', '확인할 경고가 없습니다.'],
+  ]) {
+    expect(await within(card(name)).findByText(empty)).toBeInTheDocument();
   }
 });
 
@@ -109,6 +114,8 @@ test('조건에 맞는 글·행사·회의·경고를 보인다', async () => {
   expect(await within(upcoming).findByRole('link', { name: /가까운 행사/ })).toBeInTheDocument();
   expect(within(upcoming).queryByText(/먼 행사/)).toBeNull();
   expect(within(upcoming).getByRole('link', { name: /주간 회의/ })).toBeInTheDocument();
+  expect(within(upcoming).getByText('행사')).toBeInTheDocument();
+  expect(within(upcoming).getByText('회의')).toBeInTheDocument();
   const warnings = card('경고');
   expect(await within(warnings).findByText(/한도의 80%/)).toBeInTheDocument();
   expect(within(warnings).getByText(/생성에 실패한 글 1건/)).toBeInTheDocument();
