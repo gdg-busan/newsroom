@@ -99,6 +99,9 @@ Task 1~20 검토와 배포에서 나온 규칙이다. 새 교훈은 「규칙 �
 - `NEXT_PUBLIC_USE_EMULATORS`는 `1`일 때만 에뮬레이터에 붙는다. Vercel에는 넣지 않는다(Task 13).
 - 배포 뒤에는 화면뿐 아니라 서버 경로(API 라우트)도 호출해 확인한다. 브라우저가 Firestore를 바로 읽는 화면만 보면 서버 오류를 놓친다(PR #3: `jwks-rsa` 4가 Vercel에서 로드되지 않아 `pnpm-workspace.yaml` overrides로 3.2.2 고정, Vercel Node 22.x).
 - 화면을 바꾼 작업은 로딩·빈 상태·오류·권한 없음 상태까지 실제 브라우저로 열어 캡처하고 확인한다. 화면 틀 밖에 문구가 찍히거나 빈 페이지가 남으면 테스트가 통과해도 완료가 아니다(2026-11-28 사용자 지적: `/` 빈 화면, 왼쪽 위 「확인하는 중입니다」).
+- 지연 후에 나타나는 표시(스켈레톤 0.3초)는 CSS `animation`으로 만들지 않는다. 전역 `prefers-reduced-motion` 규칙이 `animation`을 끄므로 영영 숨은 채 남는다. 타이머로 그린다(Task 23).
+- `useFirestoreQuery`의 구독 모의는 첫 응답을 비동기로 보낸다. 동기로 `onError`를 부르면 `queryFn`이 기다리기 전이라 오류가 버려진다(Task 23).
+- 알 수 없는 주소를 화면 틀 안의 404로 그리려면 `app/(operator)/[...slug]/page.tsx`에서 `notFound()`를 부른다. 그룹의 `not-found.tsx`만으로는 루트 404가 나온다. 틀이 먼저 흘러 나가므로 상태 코드는 200이다(Task 23).
 - 같은 저장소에서 다른 세션의 개발 서버(:8000)가 돌 수 있다. 끄거나 `.next`를 지우지 않는다. E2E는 `.next/e2e`에 빌드한다(Task 13).
 
 ## 검증
