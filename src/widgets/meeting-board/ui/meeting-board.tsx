@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import {
   addBlock,
   type Block,
@@ -39,10 +40,18 @@ export function MeetingBoard({ id }: { id: string }) {
     subscribeBlocks(id, onData, onError),
   );
 
-  if (meeting.isError || blocks.isError) return <p role="alert">회의를 불러오지 못했습니다.</p>;
+  const [addError, setAddError] = useState('');
+
+  const status = (message: string, alert = false) => (
+    <div className="grid gap-4">
+      <h1>회의</h1>
+      <p role={alert ? 'alert' : undefined}>{message}</p>
+    </div>
+  );
+  if (meeting.isError || blocks.isError) return status('회의를 불러오지 못했습니다.', true);
   if (meeting.isPending || blocks.isPending || operator.status !== 'ok')
-    return <p>불러오는 중입니다.</p>;
-  if (meeting.data === null) return <p>회의를 찾을 수 없습니다.</p>;
+    return status('불러오는 중입니다.');
+  if (meeting.data === null) return status('회의를 찾을 수 없습니다.');
   const current = meeting.data;
   const { email } = operator;
 
@@ -52,6 +61,7 @@ export function MeetingBoard({ id }: { id: string }) {
       <p>
         <time dateTime={current.heldAt}>{seoulDate(current.heldAt)}</time>
       </p>
+      {addError && <p role="alert">{addError}</p>}
       {SECTION_KEYS.map((key) => (
         <section key={key} aria-labelledby={`sec-${key}`}>
           <h2 id={`sec-${key}`}>{SECTION_LABELS[key]}</h2>
@@ -64,7 +74,12 @@ export function MeetingBoard({ id }: { id: string }) {
           <Button
             type="button"
             aria-label={`${SECTION_LABELS[key]} 항목 추가`}
-            onClick={() => addBlock(id, key, email)}
+            onClick={() => {
+              setAddError('');
+              addBlock(id, key, email).catch(() =>
+                setAddError('항목을 추가하지 못했습니다. 다시 시도해 주세요.'),
+              );
+            }}
           >
             항목 추가
           </Button>

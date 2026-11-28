@@ -6,7 +6,6 @@ import {
   orderBy,
   query,
   runTransaction,
-  updateDoc,
   where,
 } from 'firebase/firestore';
 import { getDb } from '@/shared/lib/firebase';
@@ -108,16 +107,19 @@ export function claimBlock(meetingId: string, blockId: string, email: string): P
   });
 }
 
+/** 본인이 잠금을 쥐고 있을 때만 저장한다. 잠금을 잃었으면 쓰지 않고 `false`. */
 export function saveBlockText(
   meetingId: string,
   blockId: string,
   text: string,
   email: string,
-): Promise<void> {
-  return updateDoc(blockRef(meetingId, blockId), {
-    text,
-    authorEmail: email,
-    updatedAt: Date.now(),
+): Promise<boolean> {
+  const ref = blockRef(meetingId, blockId);
+  return runTransaction(getDb(), async (tx) => {
+    const data = (await tx.get(ref)).data();
+    if (data?.editingBy !== email || (data.editingUntil ?? 0) < Date.now()) return false;
+    tx.update(ref, { text, authorEmail: email, updatedAt: Date.now() });
+    return true;
   });
 }
 

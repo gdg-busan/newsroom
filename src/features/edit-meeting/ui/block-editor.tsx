@@ -7,7 +7,7 @@ import { useBlockEditing } from '../model/block-editing';
 type Props = { meetingId: string; block: Block; email: string };
 
 export function BlockEditor({ meetingId, block, email }: Props) {
-  const { text, error, locked, onFocus, onChange, onBlur } = useBlockEditing(
+  const { text, error, locked, readOnly, onFocus, onChange, onBlur } = useBlockEditing(
     meetingId,
     block,
     email,
@@ -17,7 +17,7 @@ export function BlockEditor({ meetingId, block, email }: Props) {
       <Textarea
         aria-label={`${SECTION_LABELS[block.section]} 항목`}
         value={text}
-        readOnly={locked}
+        readOnly={readOnly}
         onFocus={onFocus}
         onChange={(e) => onChange(e.target.value)}
         onBlur={onBlur}

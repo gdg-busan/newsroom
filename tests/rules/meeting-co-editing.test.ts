@@ -2,9 +2,9 @@
 import { readFileSync } from 'node:fs';
 import { initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
 import type { Firestore } from 'firebase/firestore';
-import { doc, setDoc } from 'firebase/firestore';
+import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { afterAll, beforeAll, expect, test, vi } from 'vitest';
-import type { Block } from '@/entities/meeting';
+import { type Block, LOCK_MS } from '@/entities/meeting';
 
 let current: Firestore;
 vi.mock('@/shared/lib/firebase', () => ({ getDb: () => current }));
@@ -64,4 +64,28 @@ test('한쪽의 입력이 다른 쪽에 보이고, 편집 중인 블록은 다�
   current = dbB;
   expect(await claimBlock('m1', blockId, 'b@gdg.dev')).toBe(true);
   unsubscribe();
+});
+
+test('잠금을 쥐지 못한 쪽의 저장은 거절되고, 만료 뒤 다른 사람이 잠그면 이전 편집자의 저장도 거절된다', async () => {
+  const { addBlock, claimBlock, saveBlockText } = await import('@/entities/meeting');
+  current = dbA;
+  const blockId = await addBlock('m2', 'memo', 'a@gdg.dev');
+  expect(await claimBlock('m2', blockId, 'a@gdg.dev')).toBe(true);
+  await saveBlockText('m2', blockId, 'A의 글', 'a@gdg.dev');
+
+  current = dbB;
+  expect(await saveBlockText('m2', blockId, 'B의 글', 'b@gdg.dev')).toBe(false);
+
+  const now = Date.now();
+  vi.spyOn(Date, 'now').mockReturnValue(now + LOCK_MS + 1);
+  try {
+    expect(await claimBlock('m2', blockId, 'b@gdg.dev')).toBe(true);
+    expect(await saveBlockText('m2', blockId, 'B의 글', 'b@gdg.dev')).toBe(true);
+    current = dbA;
+    expect(await saveBlockText('m2', blockId, 'A의 늦은 글', 'a@gdg.dev')).toBe(false);
+  } finally {
+    vi.restoreAllMocks();
+  }
+  const snap = await getDoc(doc(dbA, 'meetings/m2/blocks', blockId));
+  expect(snap.data()?.text).toBe('B의 글');
 });

@@ -11,7 +11,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "prepare": "lefthook install",
-    "test:rules": "firebase emulators:exec --only firestore --project gdg-rules-test \"vitest run tests/rules\""
+    "test:rules": "firebase emulators:exec --only firestore --project gdg-rules-test \"vitest run --no-file-parallelism tests/rules\""
   },
   "dependencies": {
     "@date-fns/tz": "^1.5.0",
