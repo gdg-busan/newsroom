@@ -90,6 +90,12 @@ test('되돌리기는 이전 내용이 있을 때만 보이고 누르면 되돌�
   );
 });
 
+test('AI 수정이 진행 중이면 되돌리기를 누를 수 없다', () => {
+  mocks.state = { isPending: true, isError: false, isSuccess: false };
+  render(<RevisePanel post={makePost({ previousContent: sampleContent() })} />);
+  expect(screen.getByRole('button', { name: '되돌리기' })).toBeDisabled();
+});
+
 test('되돌리기가 실패하면 알린다', async () => {
   const user = userEvent.setup();
   mocks.undo.mockRejectedValue(
