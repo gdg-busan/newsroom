@@ -55,7 +55,7 @@ const materialOf = (c: NewsCandidate) =>
 
 const ymd = (d: Date) => d.toISOString().slice(0, 10);
 
-/** 주간 작업이 건너뛰는 기간. 이 기간 안에 만든 소식 글(반려 포함)이 있으면 새로 만들지 않는다. */
+/** 주간 작업이 건너뛰는 기간. 이 기간 안에 만든 소식 글(반려 포함, 실패 제외)이 있으면 새로 만들지 않는다. */
 export const NEWS_RECENT_DAYS = 6;
 
 /**
@@ -72,7 +72,11 @@ export async function runWeeklyNews(
     const posts = await deps.loadPosts();
     if (shouldSkipNewsWeek(posts, range)) return 'skipped-event-week';
     const since = seoulDate(subDays(now, NEWS_RECENT_DAYS).toISOString());
-    if (posts.some((p) => p.kind === 'news' && seoulDate(p.createdAt) >= since))
+    if (
+      posts.some(
+        (p) => p.kind === 'news' && p.status !== 'failed' && seoulDate(p.createdAt) >= since,
+      )
+    )
       return 'skipped-already-created';
   }
 

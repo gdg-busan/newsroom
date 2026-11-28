@@ -63,6 +63,20 @@ test.each([
     expect(news.collectNews).not.toHaveBeenCalled();
   },
 );
+test('최근 6일 안의 실패한 소식 글은 세지 않는다', async () => {
+  const { deps } = fakeDeps({
+    posts: [
+      makePost({
+        kind: 'news',
+        eventId: null,
+        stage: null,
+        status: 'failed',
+        createdAt: '2026-11-25T18:00:00+09:00',
+      }),
+    ],
+  });
+  expect(await runWeeklyNews(deps, MON)).toBe('skipped-no-topic');
+});
 test('7일 전(지난 월요일)에 만든 소식 글은 세지 않는다', async () => {
   const { deps } = fakeDeps({
     posts: [
