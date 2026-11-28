@@ -7,6 +7,7 @@ const serverSchema = z.object({
   CARD_SIGNING_SECRET: z.string().min(1).optional(),
   GITHUB_DISPATCH_TOKEN: z.string().min(1).optional(),
   APP_BASE_URL: z.url().optional(),
+  TICKETA_API_KEY: z.string().min(1).optional(),
 });
 
 /** 서버·스크립트에서만 호출한다. */
@@ -24,3 +25,6 @@ const required = (name: 'CARD_SIGNING_SECRET' | 'GITHUB_DISPATCH_TOKEN' | 'APP_B
 export const cardSigningSecret = required('CARD_SIGNING_SECRET');
 export const githubDispatchToken = required('GITHUB_DISPATCH_TOKEN');
 export const appBaseUrl = required('APP_BASE_URL');
+
+/** 티켓타코 API 키. 없으면 `null`이고 연동 기능은 꺼진다. */
+export const ticketaApiKey = (): string | null => serverEnv().TICKETA_API_KEY ?? null;

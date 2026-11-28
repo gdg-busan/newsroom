@@ -34,6 +34,15 @@ export const PUBLIC_FIELD_LABELS: Record<PublicFieldKey, string> = {
 export const publicFieldSchema = z.object({ value: z.string(), confirmed: z.boolean() });
 export type PublicField = z.infer<typeof publicFieldSchema>;
 
+/** 티켓타코 연결. 인원 집계와 동기화 시각만 둔다(참가자 정보는 저장하지 않는다). */
+export const ticketaLinkSchema = z.object({
+  eventId: z.string().nullable(),
+  registeredCount: z.number().int().nonnegative().nullable(),
+  syncedAt: z.string().nullable(),
+});
+export type TicketaLink = z.infer<typeof ticketaLinkSchema>;
+export const EMPTY_TICKETA: TicketaLink = { eventId: null, registeredCount: null, syncedAt: null };
+
 export const eventSchema = z.object({
   id: z.string(),
   title: z.string(),
@@ -46,6 +55,7 @@ export const eventSchema = z.object({
       typeof publicFieldSchema
     >,
   ),
+  ticketa: ticketaLinkSchema.default(EMPTY_TICKETA),
   purpose: z.string(),
   retro: z.string(),
   surveySummary: z.string(),

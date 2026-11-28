@@ -1,0 +1,65 @@
+import { expect, test, vi } from 'vitest';
+import { createTicketaClient, TicketaError } from './client.server';
+
+type Call = { url: string; headers: Record<string, string> };
+function fakeFetch(responses: (object | { status: number; headers?: Record<string, string> })[]) {
+  const calls: Call[] = [];
+  const fn = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+    calls.push({ url: String(url), headers: (init?.headers ?? {}) as Record<string, string> });
+    const r = responses[calls.length - 1] as { status?: number; headers?: Record<string, string> };
+    if (typeof r.status === 'number')
+      return new Response('{}', { status: r.status, headers: r.headers });
+    return Response.json(r);
+  });
+  return Object.assign(fn as unknown as typeof fetch, { calls });
+}
+
+test('취소되지 않은 티켓만 페이지를 넘겨 가며 센다', async () => {
+  const fetch = fakeFetch([
+    { data: [{ status: 'paid' }, { status: 'canceled' }], has_more: true, next_cursor: 'c1' },
+    { data: [{ status: 'used' }], has_more: false },
+  ]);
+  expect(await createTicketaClient({ apiKey: 'k', fetch }).countActiveTickets('e1')).toBe(2);
+  expect(fetch.calls[0].url).toContain('https://api.ticketa.co/v1/events/e1/tickets');
+  expect(fetch.calls[1].url).toContain('cursor=c1');
+  expect(fetch.calls[0].headers.Authorization).toBe('Bearer k');
+});
+
+test('행사 목록을 끝까지 넘기며 id·제목·시작 시각만 돌려준다', async () => {
+  const fetch = fakeFetch([
+    {
+      data: [{ id: 'a', title: 'A', start_at: '2026-01-01T00:00:00Z', status: 'public' }],
+      has_more: true,
+      next_cursor: 'n',
+    },
+    { data: [{ id: 'b', title: 'B', start_at: '2026-02-01T00:00:00Z' }], has_more: false },
+  ]);
+  expect(await createTicketaClient({ apiKey: 'k', fetch }).listEvents()).toEqual([
+    { id: 'a', title: 'A', startAt: '2026-01-01T00:00:00Z' },
+    { id: 'b', title: 'B', startAt: '2026-02-01T00:00:00Z' },
+  ]);
+});
+
+test('429면 Retry-After만큼 기다렸다 한 번 다시 시도한다', async () => {
+  const sleep = vi.fn(async () => {});
+  const fetch = fakeFetch([
+    { status: 429, headers: { 'Retry-After': '3' } },
+    { data: [{ status: 'paid' }], has_more: false },
+  ]);
+  expect(await createTicketaClient({ apiKey: 'k', fetch, sleep }).countActiveTickets('e')).toBe(1);
+  expect(sleep).toHaveBeenCalledWith(3000);
+});
+
+test('다시 시도해도 실패하거나 그 밖의 오류면 TicketaError(status)', async () => {
+  const sleep = async () => {};
+  const f1 = fakeFetch([{ status: 429 }, { status: 429 }]);
+  await expect(
+    createTicketaClient({ apiKey: 'k', fetch: f1, sleep }).countActiveTickets('e'),
+  ).rejects.toMatchObject({ status: 429 });
+  const f2 = fakeFetch([{ status: 410 }]);
+  const err = await createTicketaClient({ apiKey: 'k', fetch: f2 })
+    .countActiveTickets('e')
+    .catch((e) => e);
+  expect(err).toBeInstanceOf(TicketaError);
+  expect(err.status).toBe(410);
+});

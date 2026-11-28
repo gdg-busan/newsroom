@@ -64,6 +64,7 @@ export async function createEvent(title: string): Promise<string> {
     public: Object.fromEntries(
       PUBLIC_FIELD_KEYS.map((k) => [k, { value: '', confirmed: false }]),
     ) as Event['public'],
+    ticketa: { eventId: null, registeredCount: null, syncedAt: null },
     purpose: '',
     retro: '',
     surveySummary: '',

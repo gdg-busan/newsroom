@@ -15,6 +15,11 @@ export function seoulDateLine(now: Date): string {
   return format(new TZDate(now, SEOUL), 'yyyy.MM.dd (EEE)', { locale: ko });
 }
 
+/** 서울 기준 `HH:mm`. */
+export function seoulTime(iso: string): string {
+  return format(new TZDate(iso, SEOUL), 'HH:mm');
+}
+
 export function seoulMonthKey(iso: string): string {
   return format(new TZDate(iso, SEOUL), 'yyyy-MM');
 }

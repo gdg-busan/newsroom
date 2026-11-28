@@ -14,13 +14,13 @@ type Input = { eventId: string; stage: EventStage; postId?: string; operatorMemo
 type Deps = { db: Firestore; token: string };
 
 /**
- * 글을 `generating`으로 만들거나 바꾸고 GitHub Actions 작업을 시작한다. 기존 `content`는 지우지 않는다.
- * 시작하지 못하면 이전 상태로 되돌리고 `error`를 남긴다.
+ * 글을 `generating`으로 만들거나 바꾼다. 기존 `content`는 지우지 않는다.
+ * 돌려주는 `previous`는 시작하지 못했을 때 되돌릴 상태다(새 글·멈춘 작업이면 `null`).
  */
-export async function requestGeneration(
+export async function markGenerating(
   { eventId, stage, postId, operatorMemo }: Input,
-  { db, token }: Deps,
-): Promise<{ postId: string }> {
+  db: Firestore,
+) {
   // 행사·단계마다 글은 하나다. ID를 고정해 두 운영진이 동시에 눌러도 중복이 생기지 않는다.
   const id = `${eventId}__${stage}`;
   if (postId !== undefined && postId !== id) throw new GenerationTargetError();
@@ -68,7 +68,18 @@ export async function requestGeneration(
     // 멈춘 작업이던 글은 되돌릴 이전 상태가 없으므로 실패로 둔다.
     return stale ? null : (data.status as PostStatus);
   });
+  return { id, ref, previous };
+}
 
+/**
+ * 글을 `generating`으로 만들고 GitHub Actions 작업을 시작한다.
+ * 시작하지 못하면 이전 상태로 되돌리고 `error`를 남긴다.
+ */
+export async function requestGeneration(
+  input: Input,
+  { db, token }: Deps,
+): Promise<{ postId: string }> {
+  const { id, ref, previous } = await markGenerating(input, db);
   try {
     const res = await fetch(DISPATCH_URL, {
       method: 'POST',

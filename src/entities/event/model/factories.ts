@@ -14,6 +14,7 @@ export function makeEvent(
     status: 'planning',
     color: 'blue',
     public: pub,
+    ticketa: { eventId: null, registeredCount: null, syncedAt: null },
     purpose: '',
     retro: '',
     surveySummary: '',
