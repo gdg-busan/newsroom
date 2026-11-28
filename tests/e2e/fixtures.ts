@@ -18,16 +18,18 @@ export async function loginAs(page: Page, email: string) {
   const popupPromise = page.waitForEvent('popup');
   await page.getByRole('button', { name: 'Google 계정으로 로그인' }).click();
   const popup = await popupPromise;
-  await popup.waitForLoadState();
-  const existing = popup.getByText(email, { exact: true });
-  if (await existing.isVisible().catch(() => false)) {
+  const closed = popup.waitForEvent('close');
+  // 에뮬레이터는 계정 목록을 HTML에 담아 보내고, 끝의 스크립트가 클릭 처리기를 붙인다. `waitForURL`이 load까지 기다리므로 그 뒤에는 목록과 처리기가 다 있다.
+  await popup.waitForURL(/\/emulator\/auth\/handler/);
+  const existing = popup.getByRole('listitem').filter({ hasText: email });
+  if ((await existing.count()) > 0) {
     await existing.click();
   } else {
     await popup.getByRole('button', { name: /add new account/i }).click();
     await popup.getByLabel('Email').fill(email);
     await popup.getByRole('button', { name: /sign in with google\.com/i }).click();
   }
-  await popup.waitForEvent('close');
+  await closed;
 }
 
 /** `Tab`만 눌러 `target`에 포커스가 갈 때까지 이동한다. 닿지 못하면 실패한다. */

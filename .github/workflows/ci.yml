@@ -26,6 +26,7 @@ jobs:
   # 빌드한 앱을 Auth·Firestore 에뮬레이터와 가상 데이터로 띄워 주요 흐름과 axe 검사를 돌린다. 비밀값을 쓰지 않는다.
   e2e:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: jdx/mise-action@v2

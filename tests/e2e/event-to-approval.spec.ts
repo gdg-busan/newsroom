@@ -1,6 +1,9 @@
 import { expect, test } from '@playwright/test';
 import { loginAs, SEED, tabTo } from './fixtures';
 
+// 시드 데이터를 바꾸는 흐름이라 다시 시도하면 바뀐 데이터에서 돌게 된다. 다시 시도하지 않는다.
+test.describe.configure({ retries: 0 });
+
 // 로그인 뒤에는 키보드(Tab·Enter·Space)로만 조작한다.
 test('행사 날짜를 바꾸면 승인 글이 재확인 필요가 되고, 다시 승인해 게시 완료로 기록한다', async ({
   page,
