@@ -1,3 +1,8 @@
 onlyBuiltDependencies:
   - esbuild
   - lefthook
+
+overrides:
+  # firebase-admin이 쓰는 jwks-rsa 4는 ESM 전용 jose 6을 require로 불러온다.
+  # Vercel 함수에서 ERR_REQUIRE_ESM으로 서버 API가 모두 실패해, CommonJS인 jwks-rsa 3으로 고정한다.
+  jwks-rsa: 3.2.2
