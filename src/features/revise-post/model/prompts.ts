@@ -1,5 +1,10 @@
 import { formatPublicInfo, type PublicFieldKey } from '@/entities/event';
-import type { PostContent, RevisionScope } from '@/entities/post';
+import {
+  POST_KIND_LABELS,
+  type PostContent,
+  type PostKind,
+  type RevisionScope,
+} from '@/entities/post';
 import type { StyleSample } from '@/entities/style-sample';
 import {
   FACT_RULES,
@@ -10,7 +15,7 @@ import {
 } from '@/shared/lib/prompting';
 
 export type RevisePromptInput = {
-  kind: 'event' | 'news';
+  kind: PostKind;
   current: PostContent;
   scope: RevisionScope;
   instruction: string;
@@ -61,7 +66,7 @@ ${FORMAT_RULES}`;
 
 function contextBlock(input: RevisePromptInput): string {
   return [
-    `글 종류: ${input.kind === 'event' ? '행사 글' : '기술 소식 글'}`,
+    `글 종류: ${POST_KIND_LABELS[input.kind]}`,
     fence('event_info', formatPublicInfo(input.info) || '(없음)'),
     fence('material', input.material || '(없음)'),
     fence('sources', input.sources.join('\n') || '(없음)'),

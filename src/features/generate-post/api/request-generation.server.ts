@@ -1,16 +1,35 @@
-import type { Firestore } from 'firebase-admin/firestore';
-import { type EventStage, isStaleGeneration, type PostStatus, postSchema } from '@/entities/post';
+import type { DocumentReference, Firestore } from 'firebase-admin/firestore';
+import {
+  type EventStage,
+  isStaleGeneration,
+  type PostStatus,
+  postSchema,
+  type StandaloneKind,
+} from '@/entities/post';
+import { githubApiUrl } from '@/shared/config/env.server';
 import { nowSeoulIso } from '@/shared/lib/date';
 
-const DISPATCH_URL =
-  'https://api.github.com/repos/gdg-busan/newsroom/actions/workflows/generate.yml/dispatches';
+const dispatchUrl = () =>
+  `${githubApiUrl()}/repos/gdg-busan/newsroom/actions/workflows/generate.yml/dispatches`;
 
 export class GenerationConflictError extends Error {}
 /** 행사가 없거나 `postId`가 그 행사·단계의 글이 아니다. */
 export class GenerationTargetError extends Error {}
 export class GenerationDispatchError extends Error {}
 
-type Input = { eventId: string; stage: EventStage; postId?: string; operatorMemo?: string };
+type Input = {
+  eventId: string;
+  stage: EventStage;
+  postId?: string;
+  operatorMemo?: string;
+  instruction?: string;
+};
+export type StandaloneInput = {
+  kind: StandaloneKind;
+  memo?: string;
+  instruction?: string;
+  desiredAt?: string;
+};
 type Deps = { db: Firestore; token: string; signal?: AbortSignal };
 
 /**
@@ -18,7 +37,7 @@ type Deps = { db: Firestore; token: string; signal?: AbortSignal };
  * 돌려주는 `previous`는 시작하지 못했을 때 되돌릴 상태다(새 글·멈춘 작업이면 `null`).
  */
 export async function markGenerating(
-  { eventId, stage, postId, operatorMemo }: Input,
+  { eventId, stage, postId, operatorMemo, instruction }: Input,
   db: Firestore,
 ) {
   // 행사·단계마다 글은 하나다. ID를 고정해 두 운영진이 동시에 눌러도 중복이 생기지 않는다.
@@ -45,6 +64,7 @@ export async function markGenerating(
         issues: [],
         publishedUrls: {},
         operatorMemo: operatorMemo ?? '',
+        ...(instruction !== undefined && { instruction }),
         error: null,
         generationStartedAt: startedAt,
         updatedAt: startedAt,
@@ -67,6 +87,7 @@ export async function markGenerating(
       generationStartedAt: startedAt,
       updatedAt: startedAt,
       ...(operatorMemo !== undefined && { operatorMemo }),
+      ...(instruction !== undefined && { instruction }),
     });
     // 멈춘 작업이던 글은 되돌릴 이전 상태가 없으므로 실패로 둔다.
     return stale ? null : (data.status as PostStatus);
@@ -75,16 +96,46 @@ export async function markGenerating(
 }
 
 /**
- * 글을 `generating`으로 만들고 GitHub Actions 작업을 시작한다.
- * 시작하지 못하면 이전 상태로 되돌리고 `error`를 남긴다.
+ * 행사 없는 일반 글을 새 id의 `generating` 문서로 만든다. 기술 소식도 이 문서에 소식 작업 결과를 채운다.
  */
-export async function requestGeneration(
-  input: Input,
-  { db, token, signal }: Deps,
+export async function markStandaloneGenerating(
+  { kind, memo, instruction, desiredAt }: StandaloneInput,
+  db: Firestore,
+) {
+  const ref = db.collection('posts').doc();
+  const startedAt = nowSeoulIso();
+  const { id: _id, ...fields } = postSchema.parse({
+    id: ref.id,
+    kind,
+    eventId: null,
+    stage: null,
+    status: 'generating',
+    scheduledAt: null,
+    createdAt: startedAt,
+    usedFields: [],
+    content: null,
+    sources: [],
+    issues: [],
+    publishedUrls: {},
+    operatorMemo: '',
+    ...(memo !== undefined && { memo }),
+    ...(instruction !== undefined && { instruction }),
+    ...(desiredAt !== undefined && { desiredAt }),
+    error: null,
+    generationStartedAt: startedAt,
+    updatedAt: startedAt,
+  });
+  await ref.set(fields);
+  return { id: ref.id, ref, previous: null };
+}
+
+/** `generate.yml`을 시작한다. 시작하지 못하면 이전 상태(없으면 `failed`)로 되돌리고 `error`를 남긴다. */
+async function dispatch(
+  { id, ref, previous }: { id: string; ref: DocumentReference; previous: PostStatus | null },
+  { token, signal }: Omit<Deps, 'db'>,
 ): Promise<{ postId: string }> {
-  const { id, ref, previous } = await markGenerating(input, db);
   try {
-    const res = await fetch(DISPATCH_URL, {
+    const res = await fetch(dispatchUrl(), {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${token}`,
@@ -108,4 +159,14 @@ export async function requestGeneration(
     throw new GenerationDispatchError();
   }
   return { postId: id };
+}
+
+/** 행사 글을 `generating`으로 만들고 GitHub Actions 작업을 시작한다. */
+export async function requestGeneration(input: Input, { db, ...deps }: Deps) {
+  return dispatch(await markGenerating(input, db), deps);
+}
+
+/** 일반 글(`requestStandalonePost`)을 새로 만들고 GitHub Actions 작업을 시작한다. */
+export async function requestStandalonePost(input: StandaloneInput, { db, ...deps }: Deps) {
+  return dispatch(await markStandaloneGenerating(input, db), deps);
 }

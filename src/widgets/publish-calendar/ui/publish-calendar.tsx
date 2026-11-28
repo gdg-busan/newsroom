@@ -6,8 +6,10 @@ import { type Event, subscribeEvents } from '@/entities/event';
 import {
   deletedEventLabel,
   type Post,
+  postColor,
   STAGE_LABELS,
   STATUS_LABELS,
+  standaloneLabel,
   subscribePosts,
 } from '@/entities/post';
 import { useFirestoreQuery } from '@/shared/lib/query';
@@ -25,7 +27,7 @@ const DAYS = ['월', '화', '수', '목', '금', '토', '일'];
 function postTitle(post: Post, eventName: string) {
   if (post.kind === 'event')
     return `${eventName} ${post.stage ? STAGE_LABELS[post.stage] : ''}`.trim();
-  return post.content?.instagram.slides[0]?.title || '빌더 노트';
+  return post.content?.instagram.slides[0]?.title || standaloneLabel(post.kind);
 }
 
 export function PublishCalendar() {
@@ -50,9 +52,10 @@ export function PublishCalendar() {
           const e = p.eventId ? eventById.get(p.eventId) : undefined;
           if (p.kind === 'event' && !e && p.eventId)
             return [p.eventId, { name: eventName(p, e), color: NEWS_COLOR }] as const;
+          if (e) return [e.id, { name: e.title, color: e.color }] as const;
           return [
-            e?.id ?? 'news',
-            e ? { name: e.title, color: e.color } : { name: '빌더 노트', color: NEWS_COLOR },
+            p.kind,
+            { name: standaloneLabel(p.kind), color: postColor(p.kind, undefined, NEWS_COLOR) },
           ] as const;
         }),
     ).entries(),
@@ -128,7 +131,7 @@ export function PublishCalendar() {
                     </time>
                     {cell.posts.map((p) => {
                       const event = p.eventId ? eventById.get(p.eventId) : undefined;
-                      const tone = EVENT_TONES[event?.color ?? NEWS_COLOR];
+                      const tone = EVENT_TONES[postColor(p.kind, event?.color, NEWS_COLOR)];
                       const title = postTitle(p, eventName(p, event));
                       return (
                         <Link

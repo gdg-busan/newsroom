@@ -29,3 +29,10 @@ test('「오늘」 링크는 `/`에만 현재 화면으로 표시된다', () => 
   expect(screen.getByRole('link', { name: '오늘' })).toHaveAttribute('href', '/');
   expect(screen.getByRole('link', { name: '오늘' })).not.toHaveAttribute('aria-current');
 });
+
+test('「글」 메뉴는 「오늘」 바로 뒤에 있다', () => {
+  render(<AppHeader />);
+  const names = screen.getAllByRole('link').map((l) => l.textContent);
+  expect(names.slice(0, 2)).toEqual(['오늘', '글']);
+  expect(screen.getByRole('link', { name: '글' })).toHaveAttribute('href', '/posts');
+});

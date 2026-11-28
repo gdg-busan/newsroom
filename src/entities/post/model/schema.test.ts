@@ -76,3 +76,20 @@ test('발행 상태가 없는 예전 글은 두 채널 모두 null로 읽는다'
     lockedBy: null,
   });
 });
+
+test('일반 글 종류와 메모·희망 시각을 읽고, 이 필드가 없는 예전 글도 읽는다', () => {
+  for (const kind of ['recruit', 'teamIntro', 'notice'] as const) {
+    const parsed = postSchema.parse(
+      makePost({
+        kind,
+        eventId: null,
+        stage: null,
+        memo: '메모',
+        desiredAt: '2026-12-01T10:00:00+09:00',
+      }),
+    );
+    expect(parsed).toMatchObject({ kind, memo: '메모', desiredAt: '2026-12-01T10:00:00+09:00' });
+  }
+  const { memo: _m, desiredAt: _d, instruction: _i, ...old } = makePost({ kind: 'news' });
+  expect(postSchema.safeParse(old).success).toBe(true);
+});

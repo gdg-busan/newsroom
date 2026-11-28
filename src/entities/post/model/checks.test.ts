@@ -266,3 +266,32 @@ test('캡션 2200자와 스레드 500자를 넘으면 길이 문제로 알린다
   expect(issues).toContain('캡션이 2200자를 넘습니다');
   expect(issues).toContain('스레드 본문이 500자를 넘습니다');
 });
+
+const memoCtx = (memo: string) => ({
+  info: {},
+  sources: [],
+  operatorMemo: '',
+  material: memo,
+  memo,
+  bannedPhrases: [],
+});
+const withText = (text: string) => {
+  const c = sampleContent();
+  c.threads.text = text;
+  return c;
+};
+
+test('메모에 없는 전화번호·이메일을 찾고, 메모에 있는 것은 허용한다', () => {
+  const memo = '문의: 010-1234-5678, team@gdg.dev';
+  expect(runChecks(withText('문의는 010 1234 5678이나 team@gdg.dev로'), memoCtx(memo))).toEqual([]);
+  expect(runChecks(withText('연락처 010-9999-0000, me@x.dev'), memoCtx(memo))).toEqual([
+    '전화번호 「010-9999-0000」가 메모에 없습니다',
+    '이메일 「me@x.dev」가 메모에 없습니다',
+  ]);
+});
+
+test('메모 글은 확정 날짜가 없어도 메모에 없는 날짜를 찾는다', () => {
+  expect(runChecks(withText('12월 3일에 모집합니다'), memoCtx('모집 마감 12월 5일'))).toEqual([
+    '날짜 「12월 3일」가 메모에 없습니다',
+  ]);
+});

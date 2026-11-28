@@ -21,7 +21,7 @@ export async function generatePost(
   input: GenerateInput,
 ): Promise<{ content: PostContent; issues: string[] }> {
   const system = systemPrompt(input);
-  const kind = input.kind === 'event' ? 'eventPost' : 'news';
+  const kind = input.kind === 'news' ? 'news' : 'eventPost';
   const ask = <T>(prompt: string, schema: z.ZodType<T>) =>
     caller.structured({ kind, system, prompt, schema, effort: 'high' });
   const check = (c: PostContent) =>
@@ -30,6 +30,7 @@ export async function generatePost(
       sources: input.sources,
       operatorMemo: input.operatorMemo,
       material: input.material,
+      memo: input.memo,
       bannedPhrases: input.bannedPhrases,
     });
 

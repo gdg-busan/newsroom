@@ -1,10 +1,10 @@
-import { addDays } from 'date-fns';
+import { addDays, subDays } from 'date-fns';
 import { makePost, type Post, type PostContent } from '@/entities/post';
 import type { StyleSample } from '@/entities/style-sample';
 import { canRun } from '@/shared/lib/claude';
 import type { ClaudeCaller } from '@/shared/lib/claude/client.server';
-import { seoulDateTimeToIso, seoulWeekRange } from '@/shared/lib/date';
-import { inWeek, shouldSkipNewsWeek } from '../model/skip-week';
+import { seoulDate, seoulDateTimeToIso, seoulWeekRange } from '@/shared/lib/date';
+import { shouldSkipNewsWeek } from '../model/skip-week';
 import { collectNews, type NewsCandidate } from './collect-news.server';
 
 /** `generate-post`의 `GenerateInput` 중 소식 글이 쓰는 부분. feature끼리 import할 수 없어 구조로 맞춘다. */
@@ -15,6 +15,7 @@ export type GenerateNewsInput = {
   info: Record<string, never>;
   sources: string[];
   operatorMemo: string;
+  instruction?: string;
   styleSamples: StyleSample[];
   bannedPhrases: string[];
 };
@@ -54,13 +55,26 @@ const materialOf = (c: NewsCandidate) =>
 
 const ymd = (d: Date) => d.toISOString().slice(0, 10);
 
-/** 행사 글이 없는 주에 공식 소식 하나를 골라 소식 글 초안을 만든다. 같은 주에 두 번 만들지 않는다(반려된 글은 세지 않아 다시 고를 수 있다). */
-export async function runWeeklyNews(deps: WeeklyNewsDeps, now: Date): Promise<WeeklyNewsResult> {
+/** 주간 작업이 건너뛰는 기간. 이 기간 안에 만든 소식 글(반려 포함)이 있으면 새로 만들지 않는다. */
+export const NEWS_RECENT_DAYS = 6;
+
+/**
+ * 공식 소식 하나를 골라 소식 글 초안을 만든다. 주간 작업은 행사 글이 잡힌 주와 최근 6일 안(서울 날짜)에
+ * 소식 글을 만든 경우 건너뛴다. 「새 글」 요청(`onDemand`)은 이 규칙 없이 한 번 돌고 예약 시각은 비워 둔다.
+ */
+export async function runWeeklyNews(
+  deps: WeeklyNewsDeps,
+  now: Date,
+  { onDemand = false, instruction }: { onDemand?: boolean; instruction?: string } = {},
+): Promise<WeeklyNewsResult> {
   const range = seoulWeekRange(now);
-  const posts = await deps.loadPosts();
-  if (shouldSkipNewsWeek(posts, range)) return 'skipped-event-week';
-  if (posts.some((p) => p.kind === 'news' && p.status !== 'rejected' && inWeek(p, range)))
-    return 'skipped-already-created';
+  if (!onDemand) {
+    const posts = await deps.loadPosts();
+    if (shouldSkipNewsWeek(posts, range)) return 'skipped-event-week';
+    const since = seoulDate(subDays(now, NEWS_RECENT_DAYS).toISOString());
+    if (posts.some((p) => p.kind === 'news' && seoulDate(p.createdAt) >= since))
+      return 'skipped-already-created';
+  }
 
   const { spentUsd, capUsd } = await deps.getSpentAndCap();
   if (!canRun('news', spentUsd, capUsd)) return 'skipped-budget';
@@ -82,6 +96,7 @@ export async function runWeeklyNews(deps: WeeklyNewsDeps, now: Date): Promise<We
     info: {},
     sources,
     operatorMemo: '',
+    instruction,
     styleSamples: ctx.styleSamples,
     bannedPhrases: ctx.bannedPhrases,
   });
@@ -94,7 +109,9 @@ export async function runWeeklyNews(deps: WeeklyNewsDeps, now: Date): Promise<We
     content,
     issues,
     checkContext: { info: {}, sources, material },
-    scheduledAt: new Date(seoulDateTimeToIso(ymd(addDays(monday, 3)), '12:00')).toISOString(),
+    scheduledAt: onDemand
+      ? null
+      : new Date(seoulDateTimeToIso(ymd(addDays(monday, 3)), '12:00')).toISOString(),
     createdAt: now.toISOString(),
     updatedAt: now.toISOString(),
   });

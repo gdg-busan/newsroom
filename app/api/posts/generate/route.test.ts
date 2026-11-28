@@ -20,6 +20,7 @@ vi.mock('@/shared/lib/firebase/admin.server', () => ({
 vi.mock('@/shared/config/env.server', () => ({
   serverEnv: () => ({}),
   githubDispatchToken: () => 'gh-token',
+  githubApiUrl: () => 'https://api.github.com',
 }));
 
 import { OperatorError } from '@/features/auth/api/verify-operator.server';
@@ -134,4 +135,33 @@ test('dispatch 실패하면 이전 상태로 되돌리고 502', async () => {
     error: '초안 작업을 시작하지 못했습니다',
     content: existing.content,
   });
+});
+
+test('행사 없이 공지를 요청하면 generating 글을 만들고 dispatch를 한 번 부른다', async () => {
+  mocks.fs = fakeFirestore({});
+  const res = await req({ kind: 'notice', memo: '12월 모임 장소 변경', instruction: '짧게' });
+  expect(res.status).toBe(202);
+  const { postId } = await res.json();
+  expect(store().get(`posts/${postId}`)).toMatchObject({
+    kind: 'notice',
+    eventId: null,
+    status: 'generating',
+    memo: '12월 모임 장소 변경',
+  });
+  expect(mocks.fetch).toHaveBeenCalledOnce();
+});
+
+test('메모 글은 메모가 없거나 설정의 메모 한도를 넘으면 400이고 dispatch하지 않는다', async () => {
+  mocks.fs = fakeFirestore({ 'config/settings': { limits: { memoMaxChars: 200 } } });
+  expect((await req({ kind: 'recruit' })).status).toBe(400);
+  expect((await req({ kind: 'recruit', memo: '가'.repeat(201) })).status).toBe(400);
+  expect((await req({ kind: 'recruit', memo: '가'.repeat(200) })).status).toBe(202);
+  expect(mocks.fetch).toHaveBeenCalledOnce();
+});
+
+test('행사 글 운영진 메모도 설정의 메모 한도를 따른다', async () => {
+  store().set('config/settings', { limits: { memoMaxChars: 200 } });
+  expect(
+    (await req({ eventId: 'e1', stage: 'review', operatorMemo: '가'.repeat(201) })).status,
+  ).toBe(400);
 });

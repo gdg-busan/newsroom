@@ -10,6 +10,7 @@ import {
   type Post,
   PostStatusTag,
   STAGE_LABELS,
+  standaloneLabel,
   subscribePosts,
   subscribePostsByStatus,
 } from '@/entities/post';
@@ -73,12 +74,12 @@ export function TodayBoard({ now = new Date() }: { now?: Date }) {
   const eventName = (p: Post) => {
     const e = events.data?.find((x) => x.id === p.eventId);
     if (e) return e.title;
-    return p.eventId ? deletedEventLabel(p) : '빌더 노트';
+    return p.eventId ? deletedEventLabel(p) : standaloneLabel(p.kind);
   };
   const postLabel = (p: Post) =>
     p.kind === 'event'
       ? `${eventName(p)} ${p.stage ? STAGE_LABELS[p.stage] : ''}`.trim()
-      : p.content?.instagram.slides[0]?.title || '빌더 노트';
+      : p.content?.instagram.slides[0]?.title || standaloneLabel(p.kind);
   const postItem = (p: Post) => (
     <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
       <Link href={`/posts/${p.id}`}>{postLabel(p)}</Link>

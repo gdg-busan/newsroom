@@ -27,9 +27,9 @@ export function ApprovalActions({
   issuesId = POST_ISSUES_ID,
   autoPublishReady = false,
 }: Props) {
-  const [when, setWhen] = useState(
-    post.scheduledAt ? `${seoulDate(post.scheduledAt)}T${seoulTime(post.scheduledAt)}` : '',
-  );
+  // 예약이 없으면 「새 글」에서 넣은 희망 시각을 채운다.
+  const initial = post.scheduledAt ?? post.desiredAt;
+  const [when, setWhen] = useState(initial ? `${seoulDate(initial)}T${seoulTime(initial)}` : '');
   const [error, setError] = useState('');
   const [mode, setMode] = useState<'manual' | 'auto'>('manual');
   const publishMode = autoPublishReady ? mode : 'manual';

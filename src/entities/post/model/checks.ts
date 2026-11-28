@@ -77,26 +77,36 @@ const normalizeUrl = (url: string) => {
   return [host.toLowerCase(), ...path].join('/');
 };
 
-/** `info.date`가 있으면 확정 정보·재료(`material`)에 없는 날짜를, 그리고 신청 링크·출처에 없는 링크를 찾는다. */
+/**
+ * `info.date`가 있거나 메모 글(`memo`)이면 확정 정보·재료(`material`)·메모에 없는 날짜를,
+ * 그리고 신청 링크·출처·메모에 없는 링크를 찾는다.
+ */
 export function findFactMismatches(
   text: string,
   info: EventInfo,
   allowedUrls: string[],
   material = '',
+  memo?: string,
 ): string[] {
   const issues: string[] = [];
 
-  if (info.date) {
-    const allowedDates = findDates([...Object.values(info), material].join('\n'));
+  if (info.date || memo !== undefined) {
+    const allowedDates = findDates([...Object.values(info), material, memo ?? ''].join('\n'));
     for (const found of findDates(text)) {
       if (!allowedDates.some((a) => sameDate(a, found))) {
-        issues.push(`날짜 「${found.text}」가 확정 날짜 ${info.date}나 재료에 없습니다`);
+        issues.push(
+          memo !== undefined
+            ? `날짜 「${found.text}」가 메모에 없습니다`
+            : `날짜 「${found.text}」가 확정 날짜 ${info.date}나 재료에 없습니다`,
+        );
       }
     }
   }
 
   const allowed = new Set(
-    [info.signupUrl, ...allowedUrls].filter((u): u is string => !!u).map(normalizeUrl),
+    [info.signupUrl, ...allowedUrls, ...extractUrls(memo ?? '')]
+      .filter((u): u is string => !!u)
+      .map(normalizeUrl),
   );
   for (const url of new Set(extractUrls(text))) {
     if (!allowed.has(normalizeUrl(url))) {
@@ -104,6 +114,26 @@ export function findFactMismatches(
     }
   }
   return issues;
+}
+
+const EMAIL_RE = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g;
+// 국내 전화번호(010-1234-5678, 051 123 4567, 02.123.4567, +82 10-…). 숫자만 남겨 비교한다.
+const PHONE_RE = /(?<!\d)(?:\+82[-.\s]?|0)\d{1,2}[-.\s]?\d{3,4}[-.\s]?\d{4}(?!\d)/g;
+const phoneDigits = (p: string) => p.replace(/\D/g, '').replace(/^82/, '0');
+
+/** 재료(`source`)에 없는 전화번호·이메일을 찾는다. 사람 소개 글이 연락처를 지어내지 않게 한다. */
+export function findUnknownContacts(text: string, source: string, sourceName: string): string[] {
+  const bare = text.replace(URL_RE, ' ');
+  const knownEmails = new Set([...source.matchAll(EMAIL_RE)].map((m) => m[0].toLowerCase()));
+  const knownPhones = new Set([...source.matchAll(PHONE_RE)].map((m) => phoneDigits(m[0])));
+  return [
+    ...[...new Set([...bare.matchAll(PHONE_RE)].map((m) => m[0]))]
+      .filter((p) => !knownPhones.has(phoneDigits(p)))
+      .map((p) => `전화번호 「${p}」가 ${sourceName}에 없습니다`),
+    ...[...new Set([...bare.matchAll(EMAIL_RE)].map((m) => m[0]))]
+      .filter((e) => !knownEmails.has(e.toLowerCase()))
+      .map((e) => `이메일 「${e}」가 ${sourceName}에 없습니다`),
+  ];
 }
 
 export function findUnbackedFirstPerson(text: string, operatorMemo: string): string[] {
@@ -161,6 +191,8 @@ export function runChecks(
     sources: string[];
     operatorMemo: string;
     material: string;
+    /** 메모 글이면 그 메모. 공개 정보 자리에서 날짜·링크·연락처의 근거가 된다. */
+    memo?: string;
     bannedPhrases: string[];
   },
 ): string[] {
@@ -170,7 +202,12 @@ export function runChecks(
     ctx.sources.length > 0 && !ctx.sources.some((s) => urls.includes(normalizeUrl(s)));
   return [
     ...findBannedPhrases(text, ctx.bannedPhrases).map((p) => `금지 표현 「${p}」를 썼습니다`),
-    ...findFactMismatches(text, ctx.info, ctx.sources, ctx.material),
+    ...findFactMismatches(text, ctx.info, ctx.sources, ctx.material, ctx.memo),
+    ...findUnknownContacts(
+      text,
+      [...Object.values(ctx.info), ctx.material, ctx.memo ?? '', ...ctx.sources].join('\n'),
+      ctx.memo !== undefined ? '메모' : '재료',
+    ),
     ...findUnbackedFirstPerson(text, ctx.operatorMemo),
     ...findEmptyFields(c),
     ...findMissingAlt(c),

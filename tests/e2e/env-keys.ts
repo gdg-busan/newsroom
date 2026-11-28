@@ -8,3 +8,6 @@ export function blankEnvKeys(contents: string[]): Record<string, string> {
   );
   return Object.fromEntries(keys.map((key) => [key, '']));
 }
+
+/** 글 생성 dispatch를 받는 가짜 GitHub API(`dispatch-stub.mjs`)의 포트. */
+export const DISPATCH_STUB_PORT = 3101;

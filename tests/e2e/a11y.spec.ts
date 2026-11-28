@@ -53,6 +53,16 @@ test.describe('운영진 화면', () => {
       ready: (p) => expect(p.getByRole('link', { name: /모집 오픈/ })).toBeVisible(),
     },
     {
+      name: '글 목록',
+      path: '/posts',
+      ready: (p) => expect(p.getByRole('tab', { name: /^승인 대기 \d+$/ })).toBeVisible(),
+    },
+    {
+      name: '새 글',
+      path: '/posts/new',
+      ready: (p) => expect(p.getByLabel('사실 메모')).toBeVisible(),
+    },
+    {
       name: '글 상세',
       path: `/posts/${SEED.draftPostId}`,
       ready: (p) => expect(p.getByRole('heading', { level: 1, name: /전날 안내/ })).toBeVisible(),

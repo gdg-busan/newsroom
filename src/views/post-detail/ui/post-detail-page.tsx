@@ -9,7 +9,9 @@ import {
   type Post,
   type PostAction,
   PostStatusTag,
+  postColor,
   STAGE_LABELS,
+  standaloneLabel,
   subscribePost,
 } from '@/entities/post';
 import { effectiveLimits, getSettings } from '@/entities/settings';
@@ -78,13 +80,14 @@ function PostDetail({ post, cardUrls }: { post: Post; cardUrls: string[] }) {
   const meta = useMetaConnection();
   const [memo, setMemo] = useState(post.operatorMemo);
 
-  const isNews = post.kind === 'news';
+  const isEvent = post.kind === 'event';
   const eventTitle =
     event.data?.title ?? (post.eventId && event.data === null ? deletedEventLabel(post) : '행사');
-  const title = isNews
-    ? post.content?.instagram.slides[0]?.title || '빌더 노트'
-    : `${eventTitle} ${post.stage ? STAGE_LABELS[post.stage] : ''}`.trim();
-  const tone = EVENT_TONES[event.data?.color ?? NEWS_COLOR];
+  const source = isEvent ? eventTitle : standaloneLabel(post.kind);
+  const title = isEvent
+    ? `${eventTitle} ${post.stage ? STAGE_LABELS[post.stage] : ''}`.trim()
+    : post.content?.instagram.slides[0]?.title || standaloneLabel(post.kind);
+  const tone = EVENT_TONES[postColor(post.kind, event.data?.color, NEWS_COLOR)];
   const act = (action: PostAction) => applyPostAction(post, action);
   const editable = post.status !== 'posted' && post.status !== 'generating';
   const autoInProgress = post.publishMode === 'auto' && post.status !== 'posted';
@@ -96,12 +99,12 @@ function PostDetail({ post, cardUrls }: { post: Post; cardUrls: string[] }) {
           <Link href="/calendar" className="text-muted">
             발행 달력
           </Link>{' '}
-          / {isNews ? '빌더 노트' : eventTitle}
+          / {source}
         </nav>
         <div className="flex flex-wrap items-center gap-3">
           <PostStatusTag status={post.status} />
           <span className="font-mono text-[13px] text-muted">
-            {isNews ? '빌더 노트' : eventTitle} · 만든 시각 {stamp(post.createdAt)}
+            {source} · 만든 시각 {stamp(post.createdAt)}
             {post.scheduledAt && ` · 예약 ${stamp(post.scheduledAt)}`}
           </span>
         </div>

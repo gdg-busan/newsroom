@@ -72,6 +72,22 @@ export function subscribePostsByStatus(
   );
 }
 
+/** 모든 글을 구독한다. 형식이 깨진 문서는 그 한 건만 건너뛰고 id만 남긴다. */
+export function subscribeAllPosts(onData: (data: Post[]) => void, onError: (e: Error) => void) {
+  return onSnapshot(
+    collection(getDb(), 'posts'),
+    (snap) =>
+      onData(
+        snap.docs.flatMap((d) => {
+          const parsed = postSchema.safeParse({ ...d.data(), id: d.id });
+          if (!parsed.success) console.warn(`글 ${d.id}의 형식이 올바르지 않아 건너뜁니다`);
+          return parsed.success ? [parsed.data] : [];
+        }),
+      ),
+    onError,
+  );
+}
+
 /** 문서가 없으면 `null`. */
 export function subscribePost(
   id: string,
