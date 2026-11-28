@@ -68,6 +68,7 @@ export async function runGeneration(postId: string, { db, caller }: Deps): Promi
       content,
       issues,
       usedFields,
+      checkContext: { info, sources: post.sources, material },
       status: 'draft',
       error: null,
       generationStartedAt: null,

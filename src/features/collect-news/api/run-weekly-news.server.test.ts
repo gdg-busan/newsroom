@@ -98,6 +98,11 @@ test('만든 소식 글은 그 주 목요일 정오(서울)에 잡힌다', async
     sources: ['https://blog.google/a'],
     scheduledAt: '2026-12-03T03:00:00.000Z',
     issues: ['문제'],
+    checkContext: {
+      info: {},
+      sources: ['https://blog.google/a'],
+      material: generatePost.mock.calls[0][1].material,
+    },
   });
   expect(generatePost.mock.calls[0][1]).toMatchObject({
     kind: 'news',

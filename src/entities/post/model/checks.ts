@@ -1,10 +1,12 @@
 import type { PublicFieldKey } from '@/entities/event/@x/post';
 import {
   bodyParagraphCount,
+  CAPTION_MAX,
   type PostContent,
   SLIDE_BODY_MAX,
   SLIDE_BODY_MAX_PARAGRAPHS,
   SLIDE_TITLE_MAX,
+  THREADS_MAX,
 } from './schema';
 
 type EventInfo = Partial<Record<PublicFieldKey, string>>;
@@ -132,7 +134,15 @@ export function findMissingAlt(c: PostContent): string[] {
 
 /** 카드에 다 들어가지 않을 수 있는 글을 찾는다. 넘으면 승인 전에 고쳐야 한다. */
 export function findLengthIssues(c: PostContent): string[] {
-  return c.instagram.slides.flatMap((s, i) => [
+  return [
+    ...(c.instagram.caption.length > CAPTION_MAX ? [`캡션이 ${CAPTION_MAX}자를 넘습니다`] : []),
+    ...(c.threads.text.length > THREADS_MAX ? [`스레드 본문이 ${THREADS_MAX}자를 넘습니다`] : []),
+    ...slideLengthIssues(c),
+  ];
+}
+
+const slideLengthIssues = (c: PostContent) =>
+  c.instagram.slides.flatMap((s, i) => [
     ...(s.title.length > SLIDE_TITLE_MAX
       ? [`카드 ${i + 1}의 제목이 ${SLIDE_TITLE_MAX}자를 넘습니다`]
       : []),
@@ -143,7 +153,6 @@ export function findLengthIssues(c: PostContent): string[] {
       ? [`카드 ${i + 1}의 본문이 ${SLIDE_BODY_MAX_PARAGRAPHS}문단을 넘습니다`]
       : []),
   ]);
-}
 
 export function runChecks(
   c: PostContent,

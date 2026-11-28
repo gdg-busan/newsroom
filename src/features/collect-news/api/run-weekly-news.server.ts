@@ -74,10 +74,11 @@ export async function runWeeklyNews(deps: WeeklyNewsDeps, now: Date): Promise<We
   if (!picked) return 'skipped-no-topic';
 
   const sources = [picked.url];
+  const material = materialOf(picked);
   const { content, issues } = await deps.generatePost(deps.caller, {
     kind: 'news',
     stageOrTopic: picked.title,
-    material: materialOf(picked),
+    material,
     info: {},
     sources,
     operatorMemo: '',
@@ -92,6 +93,7 @@ export async function runWeeklyNews(deps: WeeklyNewsDeps, now: Date): Promise<We
     sources,
     content,
     issues,
+    checkContext: { info: {}, sources, material },
     scheduledAt: new Date(seoulDateTimeToIso(ymd(addDays(monday, 3)), '12:00')).toISOString(),
     createdAt: now.toISOString(),
   });

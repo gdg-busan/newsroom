@@ -257,3 +257,12 @@ test('비어 있는 제목·본문·대체 텍스트는 runChecks가 문제로 �
   expect(issues.some((i) => i.includes('카드 1') && i.includes('본문'))).toBe(true);
   expect(issues.some((i) => i.includes('카드 1') && i.includes('대체 텍스트'))).toBe(true);
 });
+
+test('캡션 2200자와 스레드 500자를 넘으면 길이 문제로 알린다', () => {
+  const c = sampleContent();
+  c.instagram.caption = 'a'.repeat(2201);
+  c.threads.text = 'b'.repeat(501);
+  const issues = findLengthIssues(c);
+  expect(issues).toContain('캡션이 2200자를 넘습니다');
+  expect(issues).toContain('스레드 본문이 500자를 넘습니다');
+});

@@ -44,6 +44,9 @@ export const STATUS_LABELS: Record<PostStatus, string> = {
 export const SLIDE_TITLE_MAX = 40;
 export const SLIDE_BODY_MAX = 180;
 export const SLIDE_BODY_MAX_PARAGRAPHS = 2;
+/** Instagram 캡션 2,200자, Threads 글 500자. */
+export const CAPTION_MAX = 2200;
+export const THREADS_MAX = 500;
 
 /** 본문 문단 수. 문단은 빈 줄로 나눈다. */
 export const bodyParagraphCount = (body: string) => body.split(/\n\s*\n/).filter(Boolean).length;
@@ -96,6 +99,17 @@ export const postSchema = z.object({
   error: z.string().nullable(),
   /** `generating`으로 바꾼 시각(ISO). 작업이 멈췄는지 판단하는 기준이다. */
   generationStartedAt: z.string().nullable().default(null),
+  /** 승인할 때 고른 발행 방식. 승인 전에는 `null`. */
+  publishMode: z.enum(['manual', 'auto']).nullable().default(null),
+  /** 글을 만들 때 쓴 재료. 운영진이 고친 뒤 `runChecks`를 다시 돌리는 데 쓴다. */
+  checkContext: z
+    .object({
+      info: z.partialRecord(z.enum(PUBLIC_FIELD_KEYS), z.string()),
+      sources: z.array(z.string()),
+      material: z.string(),
+    })
+    .nullable()
+    .default(null),
 });
 export type Post = z.infer<typeof postSchema>;
 

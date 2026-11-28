@@ -43,6 +43,9 @@ test('성공하면 draft와 content를 저장한다', async () => {
     generationStartedAt: null,
   });
   const input = gen.generatePost.mock.calls[0][1];
+  expect(store.get('posts/p1')).toMatchObject({
+    checkContext: { info: input.info, sources: input.sources, material: input.material },
+  });
   expect(input).toMatchObject({
     kind: 'event',
     stageOrTopic: '모집 오픈',

@@ -31,6 +31,8 @@ export function makePost(overrides: Partial<Post> = {}): Post {
     operatorMemo: '',
     error: null,
     generationStartedAt: null,
+    publishMode: null,
+    checkContext: null,
     ...overrides,
   };
 }
