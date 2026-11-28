@@ -102,12 +102,15 @@ Task 1~20 검토와 배포에서 나온 규칙이다. 새 교훈은 「규칙 �
 - 화면을 바꾼 작업은 로딩·빈 상태·오류·권한 없음 상태까지 실제 브라우저로 열어 캡처하고 확인한다. 화면 틀 밖에 문구가 찍히거나 빈 페이지가 남으면 테스트가 통과해도 완료가 아니다(2026-11-28 사용자 지적: `/` 빈 화면, 왼쪽 위 「확인하는 중입니다」).
 - 지연 후에 나타나는 표시(스켈레톤 0.3초)는 CSS `animation`으로 만들지 않는다. 전역 `prefers-reduced-motion` 규칙이 `animation`을 끄므로 영영 숨은 채 남는다. 타이머로 그린다(Task 23).
 - `useFirestoreQuery`의 구독 모의는 첫 응답을 비동기로 보낸다. 동기로 `onError`를 부르면 `queryFn`이 기다리기 전이라 오류가 버려진다(Task 23).
-- 알 수 없는 주소를 화면 틀 안의 404로 그리려면 `app/(operator)/[...slug]/page.tsx`에서 `notFound()`를 부른다. 그룹의 `not-found.tsx`만으로는 루트 404가 나온다. 상태 코드는 200으로 나오며 원인은 미확인이다(Task 23).
+- 알 수 없는 주소는 `app/(missing)/[...slug]/page.tsx`에서 `notFound()`를 불러 화면 틀 안의 404(상태 코드 404)로 그린다. 본문을 `AuthGate` 안에 두면 로그인 확인 중인 서버 렌더링이 본문을 그리지 않아 `notFound()`가 소비되지 않고 200이 나간다. 그래서 `(missing)`은 머리글만 `AuthGate fallback="header"`로 지키고 본문은 밖에 둔다(Task 23·28).
 - 서버가 외부 API를 부르는 흐름의 E2E는 앱 코드에 테스트 분기를 두지 않고, 기준 주소 환경 변수(`GITHUB_API_URL`)를 Playwright `webServer`로 띄운 가짜 서버로 돌린다. 비밀값을 함께 보내는 주소는 에뮬레이터 실행(`NEXT_PUBLIC_USE_EMULATORS=1`)에서만 바꿀 수 있게 한다. 에뮬레이터 데이터를 비우는 E2E는 `firebase-admin`으로 지운 문서를 `afterAll`에서 되돌린다. E2E는 전체 Chromium(`channel: 'chromium'`)으로 돈다. 기본 headless shell은 언어 설정을 무시해 날짜 입력칸을 미국식으로 그린다(Task 25).
 - 가로로 넘치는 표는 `overflow-x-auto` 영역에 `relative`를 함께 준다. 안의 `sr-only`(absolute)가 스크롤 영역 밖 기준으로 놓여 화면 전체를 넓힌다. 화면 캡처 E2E에서 `document.documentElement.scrollWidth`가 화면 폭 이하인지 확인한다(Task 26).
 - 막힌 단추를 `aria-disabled`로 두는 곳은 따로 스타일을 주지 않는다. 공용 `Button`이 `aria-disabled:` 스타일을 가지고 있어 `disabled`와 똑같이 보인다(Task 27).
 - 범례와 칠하는 쪽이 같은 색을 써야 하면 상수 하나를 함께 읽고, 범례 스워치와 칠한 요소의 색이 같은지 테스트로 비교한다(Task 27, 달력 범례 불일치).
 - 스타일 금지 규칙은 임의 값(`rounded-[50%]`)으로 피하지 않는다. 필요하면 예외를 `src/shared/ui`의 이름 있는 컴포넌트(`Dot`)로 만들고 `no-generic-styles.test.ts`에 이유와 함께 적는다(Task 27 검토).
+- 섹션이 많은 긴 화면(설정, 행사 상세)은 `SectionIndex`(`src/shared/ui`)로 왼쪽 목차를 두고, 섹션마다 자기 값만 검사해 저장한다. 저장은 구독으로 받은 최신 문서 위에 그 섹션 값만 얹는다(Task 28).
+- 화면 점검 E2E(`tests/e2e/screens.spec.ts`)는 화면을 고칠 때마다 다시 돌리고 `test-results/screens/*.png`를 직접 열어 본다. 전체 캡처 전에 「불러오는 중」 표시가 사라지고 이미지가 다 받아질 때까지 기다린다. 기다리지 않으면 카드 미리보기가 빈 칸으로 찍힌다(Task 28).
+- 빈 `role="alert"` 영역을 `grid gap-*`의 칸으로 두면 빈 줄 간격이 생긴다. 제목과 같은 칸으로 묶는다(Task 28).
 - 같은 저장소에서 다른 세션의 개발 서버(:8000)가 돌 수 있다. 끄거나 `.next`를 지우지 않는다. E2E는 `.next/e2e`에 빌드한다(Task 13).
 
 ## 검증
