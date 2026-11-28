@@ -1,7 +1,15 @@
+import type { Event } from '@/entities/event';
+import type { Meeting } from '@/entities/meeting';
 import type { Post } from '@/entities/post';
-import { seoulDate } from '@/shared/lib/date';
+import { isDateString, seoulDate } from '@/shared/lib/date';
 
-export type Cell = { date: string; inMonth: boolean; posts: Post[] };
+export type Cell = {
+  date: string;
+  inMonth: boolean;
+  posts: Post[];
+  events: Event[];
+  meetings: Meeting[];
+};
 
 const DAY_MS = 86_400_000;
 const ymd = (ms: number) => new Date(ms).toISOString().slice(0, 10);
@@ -9,8 +17,24 @@ const utc = (date: string) => Date.parse(`${date}T00:00:00Z`);
 /** 월요일이 0. */
 const weekday = (ms: number) => (new Date(ms).getUTCDay() + 6) % 7;
 
-/** 월요일에 시작하는 주 단위 행. 글은 `scheduledAt`(없으면 `createdAt`)의 서울 날짜 칸에 놓는다. */
-export function monthGrid(month: string, posts: Post[]): Cell[][] {
+function groupBy<T>(items: T[], dateOf: (item: T) => string | undefined) {
+  const map = new Map<string, T[]>();
+  for (const item of items) {
+    const date = dateOf(item);
+    if (date) map.set(date, [...(map.get(date) ?? []), item]);
+  }
+  return map;
+}
+
+/**
+ * 월요일에 시작하는 주 단위 행. 글은 `scheduledAt`(없으면 `createdAt`), 회의는 `heldAt`의 서울 날짜 칸에,
+ * 행사는 확정한 날짜 칸에 놓는다.
+ */
+export function monthGrid(
+  month: string,
+  posts: Post[],
+  extra: { events?: Event[]; meetings?: Meeting[] } = {},
+): Cell[][] {
   const first = utc(`${month}-01`);
   const next = new Date(first);
   next.setUTCMonth(next.getUTCMonth() + 1);
@@ -24,12 +48,25 @@ export function monthGrid(month: string, posts: Post[]): Cell[][] {
     const date = seoulDate(p.scheduledAt ?? p.createdAt);
     byDate.set(date, [...(byDate.get(date) ?? []), p]);
   }
+  const eventsByDate = groupBy(extra.events ?? [], (e) =>
+    isDateString(e.public.date.value) ? e.public.date.value : undefined,
+  );
+  const meetingsByDate = groupBy(
+    [...(extra.meetings ?? [])].sort((a, b) => a.heldAt.localeCompare(b.heldAt)),
+    (m) => seoulDate(m.heldAt),
+  );
   const rows: Cell[][] = [];
   for (let ms = start; ms <= end; ms += 7 * DAY_MS) {
     rows.push(
       Array.from({ length: 7 }, (_, i) => {
         const date = ymd(ms + i * DAY_MS);
-        return { date, inMonth: date.startsWith(month), posts: byDate.get(date) ?? [] };
+        return {
+          date,
+          inMonth: date.startsWith(month),
+          posts: byDate.get(date) ?? [],
+          events: eventsByDate.get(date) ?? [],
+          meetings: meetingsByDate.get(date) ?? [],
+        };
       }),
     );
   }

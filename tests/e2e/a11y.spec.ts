@@ -49,7 +49,7 @@ test.describe('운영진 화면', () => {
       ready: (p) => expect(p.getByText('장소 대관을 확인한다.')).toBeVisible(),
     },
     {
-      name: '발행 달력',
+      name: '달력',
       path: '/calendar',
       ready: (p) => expect(p.getByRole('link', { name: /모집 오픈/ })).toBeVisible(),
     },

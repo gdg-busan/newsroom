@@ -61,6 +61,24 @@ export function subscribeMeetingsBetween(
   );
 }
 
+/** 모든 회의를 `heldAt` 최근순으로 구독한다. */
+export function subscribeAllMeetings(
+  onData: (data: Meeting[]) => void,
+  onError: (e: Error) => void,
+) {
+  return onSnapshot(
+    query(collection(getDb(), 'meetings'), orderBy('heldAt', 'desc')),
+    (snap) => {
+      try {
+        onData(snap.docs.map((d) => meetingSchema.parse({ ...d.data(), id: d.id })));
+      } catch (e) {
+        onError(e as Error);
+      }
+    },
+    onError,
+  );
+}
+
 type OnData<T> = (data: T) => void;
 type OnError = (e: Error) => void;
 

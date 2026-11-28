@@ -43,7 +43,7 @@ test('범위 목록에 글 전체, 카드 1~N, 캡션, 스레드 본문이 있�
 test('지시가 비어 있으면 요청할 수 없고 글자 수를 보여 준다', async () => {
   const user = userEvent.setup();
   render(<RevisePanel post={makePost()} />);
-  const button = screen.getByRole('button', { name: '수정 요청' });
+  const button = screen.getByRole('button', { name: 'AI로 다시 쓰기' });
   expect(button).toBeDisabled();
   await user.type(screen.getByLabelText('무엇을 바꿀까요'), '더 짧게');
   expect(screen.getByText('4 / 500')).toBeInTheDocument();
@@ -56,7 +56,7 @@ test('고른 범위와 지시를 보낸다', async () => {
   await user.click(screen.getByRole('combobox', { name: '수정 범위' }));
   await user.click(screen.getByRole('option', { name: '카드 2' }));
   await user.type(screen.getByLabelText('무엇을 바꿀까요'), '제목을 줄여 주세요');
-  await user.click(screen.getByRole('button', { name: '수정 요청' }));
+  await user.click(screen.getByRole('button', { name: 'AI로 다시 쓰기' }));
   expect(mocks.mutate).toHaveBeenCalledWith(
     { scope: { kind: 'slide', index: 1 }, instruction: '제목을 줄여 주세요' },
     expect.anything(),
@@ -67,7 +67,7 @@ test('고치는 중에는 알리고 다시 누를 수 없다', () => {
   mocks.state = { isPending: true };
   render(<RevisePanel post={makePost()} />);
   expect(screen.getByRole('status')).toHaveTextContent('고치는 중입니다');
-  expect(screen.getByRole('button', { name: '수정 요청' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'AI로 다시 쓰기' })).toBeDisabled();
 });
 
 test('실패하면 메시지를 알린다', () => {
@@ -131,5 +131,10 @@ test('최근 수정 요청을 최신순으로 보여 준다', () => {
 
 test('게시 완료된 글은 요청할 수 없다', () => {
   render(<RevisePanel post={makePost({ status: 'posted' })} />);
-  expect(screen.getByRole('button', { name: '수정 요청' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'AI로 다시 쓰기' })).toBeDisabled();
+});
+
+test('패널 제목도 「AI로 다시 쓰기」이다', () => {
+  render(<RevisePanel post={makePost()} />);
+  expect(screen.getByRole('heading', { level: 2, name: 'AI로 다시 쓰기' })).toBeInTheDocument();
 });

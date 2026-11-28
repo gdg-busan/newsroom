@@ -1,0 +1,101 @@
+'use client';
+
+import { CalendarDays } from 'lucide-react';
+import Link from 'next/link';
+import { type Event, subscribeEvents } from '@/entities/event';
+import { type Meeting, subscribeAllMeetings } from '@/entities/meeting';
+import { subscribeAllTasks, type Task } from '@/entities/task';
+import { seoulDate, seoulTime } from '@/shared/lib/date';
+import { useFirestoreQuery } from '@/shared/lib/query';
+import { buttonVariants } from '@/shared/ui/button';
+import { EmptyState } from '@/shared/ui/empty-state';
+import { ErrorState } from '@/shared/ui/error-state';
+import { Skeleton } from '@/shared/ui/skeleton';
+import { Tag } from '@/shared/ui/tag';
+
+const stamp = (iso: string) => `${seoulDate(iso).slice(5).replace('-', '.')} ${seoulTime(iso)}`;
+const TH = 'border-b border-border px-3 py-2 text-left text-[13px] font-semibold text-muted';
+const TD = 'border-b border-line px-3 py-2.5 align-top';
+
+export function MeetingsListPage() {
+  const meetings = useFirestoreQuery<Meeting[]>(['meetings', 'all'], subscribeAllMeetings);
+  const events = useFirestoreQuery<Event[]>(['events'], subscribeEvents);
+  const tasks = useFirestoreQuery<Task[]>(['tasks', 'all'], subscribeAllTasks);
+  const loads = [meetings, events, tasks];
+
+  const eventTitle = new Map((events.data ?? []).map((e) => [e.id, e.title]));
+  const taskCount = new Map<string, number>();
+  for (const t of tasks.data ?? [])
+    taskCount.set(t.meetingId, (taskCount.get(t.meetingId) ?? 0) + 1);
+  const create = (
+    <Link href="/meetings/new" className={buttonVariants()} data-plain>
+      새 회의
+    </Link>
+  );
+
+  return (
+    <div className="grid gap-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1>회의</h1>
+        {create}
+      </div>
+      {loads.some((l) => l.isError) ? (
+        <ErrorState
+          title="회의 목록을 불러오지 못했습니다."
+          onRetry={() => window.location.reload()}
+        />
+      ) : loads.some((l) => l.isPending) ? (
+        <Skeleton lines={4} />
+      ) : meetings.data?.length === 0 ? (
+        <EmptyState
+          title="아직 회의가 없습니다."
+          description="회의를 만들면 안건과 메모, 할 일을 함께 적을 수 있습니다."
+          action={create}
+        />
+      ) : (
+        <div className="relative overflow-x-auto">
+          <table className="w-full min-w-[34rem] border-collapse">
+            <caption className="sr-only">회의 목록</caption>
+            <thead>
+              <tr>
+                <th scope="col" className={TH}>
+                  날짜·시간
+                </th>
+                <th scope="col" className={TH}>
+                  제목
+                </th>
+                <th scope="col" className={TH}>
+                  연결 행사
+                </th>
+                <th scope="col" className={`${TH} text-right`}>
+                  할 일 수
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {meetings.data?.map((m) => {
+                const title = m.eventId ? eventTitle.get(m.eventId) : undefined;
+                return (
+                  <tr key={m.id}>
+                    <td className={`${TD} font-mono text-[13px] whitespace-nowrap tabular-nums`}>
+                      <time dateTime={m.heldAt}>{stamp(m.heldAt)}</time>
+                    </td>
+                    <td className={TD}>
+                      <Link href={`/meetings/${m.id}`} className="font-semibold">
+                        {m.title}
+                      </Link>
+                    </td>
+                    <td className={TD}>{title && <Tag icon={CalendarDays} label={title} />}</td>
+                    <td className={`${TD} text-right font-mono tabular-nums`}>
+                      {taskCount.get(m.id) ?? 0}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}

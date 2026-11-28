@@ -110,9 +110,6 @@ export function ApprovalActions({
             type="button"
             aria-disabled={blocked}
             aria-describedby={blocked ? issuesId : undefined}
-            className={
-              blocked ? 'cursor-not-allowed border-line bg-line text-muted hover:bg-line' : ''
-            }
             onClick={approve}
           >
             승인

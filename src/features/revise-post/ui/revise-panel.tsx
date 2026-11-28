@@ -72,7 +72,7 @@ export function RevisePanel({
   return (
     <section aria-labelledby={`${id}-title`} className="grid gap-4 border-t border-line pt-3">
       <h2 id={`${id}-title`} className="text-lg font-semibold">
-        AI 수정 요청
+        AI로 다시 쓰기
       </h2>
       <div className="grid gap-1.5">
         <Label htmlFor={`${id}-scope`}>수정 범위</Label>
@@ -125,7 +125,7 @@ export function RevisePanel({
             )
           }
         >
-          수정 요청
+          AI로 다시 쓰기
         </Button>
         {post.previousContent && (
           <Button

@@ -105,6 +105,15 @@ batch.set(db.doc(`meetings/${SEED.meetingId}/blocks/b1`), {
   editingBy: null,
   editingUntil: null,
 });
+batch.set(db.doc('tasks/e2e-task-1'), {
+  title: '장소 대관 확인',
+  assigneeEmail: SEED.operator,
+  due: null,
+  status: 'open',
+  eventId: SEED.eventId,
+  meetingId: SEED.meetingId,
+  carriedFrom: [],
+});
 // 날짜를 쓴 승인 글. 흐름 테스트가 날짜를 바꾸면 재확인 필요가 된다. 달력에 보이도록 오늘로 예약한다.
 batch.set(
   db.doc(`posts/${SEED.approvedPostId}`),

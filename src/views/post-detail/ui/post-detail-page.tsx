@@ -61,7 +61,7 @@ export function PostDetailPage({ id, cardUrls }: { id: string; cardUrls: string[
         <EmptyState
           title="글을 찾을 수 없습니다."
           description="지워졌거나 주소가 바뀐 글일 수 있습니다."
-          action={<Link href="/calendar">발행 달력으로 가기</Link>}
+          action={<Link href="/calendar">달력으로 가기</Link>}
         />
       </div>
     );
@@ -100,7 +100,7 @@ function PostDetail({ post, cardUrls }: { post: Post; cardUrls: string[] }) {
       <div className="grid gap-2.5 border-t-4 pt-4" style={{ borderTopColor: tone.core }}>
         <nav aria-label="현재 위치" className="text-[13px] text-muted">
           <Link href="/calendar" className="text-muted">
-            발행 달력
+            달력
           </Link>{' '}
           / {source}
         </nav>

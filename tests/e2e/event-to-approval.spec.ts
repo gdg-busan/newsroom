@@ -29,7 +29,7 @@ test('행사 날짜를 바꾸면 승인 글이 재확인 필요가 되고, 다�
     '게시글 1건이 재확인 필요로 바뀌었습니다',
   );
 
-  await tabTo(page, page.getByRole('link', { name: '발행 달력' }));
+  await tabTo(page, page.getByRole('link', { name: '달력' }));
   await page.keyboard.press('Enter');
   const entry = page.getByRole('link', { name: 'Builder Day 부산 (예시) 모집 오픈 재확인 필요' });
   await tabTo(page, entry);

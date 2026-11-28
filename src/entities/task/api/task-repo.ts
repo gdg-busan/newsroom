@@ -30,6 +30,21 @@ export function subscribeTasks(
   );
 }
 
+/** 모든 할 일을 구독한다. 회의별 개수처럼 전체가 필요할 때 쓴다. */
+export function subscribeAllTasks(onData: (data: Task[]) => void, onError: (e: Error) => void) {
+  return onSnapshot(
+    collection(getDb(), 'tasks'),
+    (snap) => {
+      try {
+        onData(snap.docs.map((d) => taskSchema.parse({ ...d.data(), id: d.id })));
+      } catch (e) {
+        onError(e as Error);
+      }
+    },
+    onError,
+  );
+}
+
 export async function createTasks(tasks: Omit<Task, 'id'>[]): Promise<void> {
   const batch = writeBatch(getDb());
   for (const t of tasks) batch.set(doc(collection(getDb(), 'tasks')), t);
