@@ -573,13 +573,15 @@ test('2026년 12월 표는 11월 30일(월)에서 시작한다', () => {
 ### Task 12: 설정 화면
 
 **Files:**
-- Create: `src/entities/settings/model/allowlist.ts`, `src/entities/settings/api/settings-repo.ts`, `src/entities/style-sample/api/style-sample-repo.ts`, `src/features/manage-settings/ui/`(`allowlist-form.tsx`, `style-samples-form.tsx`, `phrases-form.tsx`, `domains-form.tsx`, `cap-form.tsx`), `src/widgets/settings-panel/`, `src/views/settings/`, `app/(operator)/settings/page.tsx`
-- Test: `src/entities/settings/model/allowlist.test.ts`, `src/features/manage-settings/ui/allowlist-form.test.tsx`
+- Create: `src/entities/settings/model/allowlist.ts`, `src/entities/style-sample/api/style-sample-repo.ts`, `src/features/manage-settings/ui/`(`allowlist-form.tsx`, `style-samples-form.tsx`, `list-form.tsx`(금지 표현·소식 출처 공용), `phrases-form.tsx`, `domains-form.tsx`, `cap-form.tsx`), `src/features/manage-settings/api/use-settings.ts`
+- Modify: `src/entities/settings/api/settings-repo.ts`(Task 17 이후 확장), `src/views/settings/ui/settings-page.tsx`(Task 17의 「Meta 연결」을 마지막 섹션으로 유지). `widgets/settings-panel`은 만들지 않고 view가 조립한다. `app/(operator)/settings/page.tsx`는 Task 17에서 만들어 변경 없음.
+- Test: `tests/rules/firestore.rules.test.ts`(설정 쓰기 경로), `src/features/manage-settings/ui/cap-form.test.tsx`, `src/entities/settings/model/allowlist.test.ts`, `src/features/manage-settings/ui/allowlist-form.test.tsx`
 
 **Interfaces:**
 - Consumes: `Settings`, `StyleSample`(Task 2), `UsageLog`·`monthSpentUsd`(Task 5)
 - Produces:
   - `normalizeAllowlist(input: string): string[]` — 쉼표·줄바꿈으로 나누고 소문자로 바꾸고 공백·중복을 없앤다.
+  - `subscribeSettings`·`saveSettingsSection(patch)`(섹션 필드만 병합)·`addToAllowlist`·`removeFromAllowlist`(arrayUnion·arrayRemove라 동시 편집에 안전)·`subscribeStyleSamples`·`addStyleSample`·`deleteStyleSample`
   - `canRemoveFromAllowlist(allowlist: string[], email: string, selfEmail: string): boolean` — 자기 자신이거나 남는 사람이 0명이면 거짓
 
 - [ ] **Step 1: 실패하는 테스트를 쓴다.** `normalizeAllowlist(' A@x.com, a@x.com\nb@x.com ')` → `['a@x.com','b@x.com']`. 자기 자신 제거는 거짓, 마지막 한 명 제거는 거짓. `AllowlistForm`에서 자기 이메일의 「삭제」 버튼은 `aria-disabled`이고 이유(「본인 계정은 삭제할 수 없습니다」)가 연결된다.
