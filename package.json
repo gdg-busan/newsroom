@@ -14,6 +14,7 @@
     "test:rules": "firebase emulators:exec --only firestore --project gdg-rules-test \"vitest run --no-file-parallelism tests/rules\""
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.14.0",
     "@date-fns/tz": "^1.5.0",
     "@hookform/resolvers": "^7.0.9",
     "@tanstack/react-query": "^5.108.4",

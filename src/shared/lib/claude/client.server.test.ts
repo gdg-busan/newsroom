@@ -1,0 +1,147 @@
+import type Anthropic from '@anthropic-ai/sdk';
+import { describe, expect, test, vi } from 'vitest';
+import { z } from 'zod';
+import {
+  BudgetExceededError,
+  ClaudeFormatError,
+  ClaudeRefusalError,
+  createClaudeCaller,
+} from './client.server';
+
+type Reply = {
+  stop_reason?: string;
+  content?: unknown[];
+  usage?: Record<string, unknown>;
+};
+
+function fakeAnthropic(...replies: Reply[]) {
+  const requests: Record<string, unknown>[] = [];
+  const create = vi.fn(async (body: Record<string, unknown>) => {
+    requests.push(structuredClone(body));
+    return { content: [], usage: { input_tokens: 0, output_tokens: 0 }, ...replies.shift() };
+  });
+  const client = { beta: { messages: { create } } } as unknown as Anthropic;
+  return { client, create, requests };
+}
+
+const text = (t: string) => ({ type: 'text', text: t });
+const room = async () => ({ spentUsd: 0, capUsd: 100 });
+const opts = {
+  kind: 'news',
+  system: 's',
+  prompt: 'p',
+  schema: z.object({ a: z.number() }),
+  effort: 'high',
+} as const;
+
+describe('createClaudeCaller', () => {
+  test('거부 응답이면 ClaudeRefusalError를 던지고 사용량은 기록한다', async () => {
+    const fake = fakeAnthropic({
+      stop_reason: 'refusal',
+      usage: { input_tokens: 10, output_tokens: 0 },
+    });
+    const record = vi.fn();
+    const caller = createClaudeCaller({
+      anthropic: fake.client,
+      recordUsage: record,
+      getSpentAndCap: room,
+    });
+    await expect(caller.structured(opts)).rejects.toBeInstanceOf(ClaudeRefusalError);
+    expect(record).toHaveBeenCalledOnce();
+  });
+
+  test('한도를 넘으면 API를 부르지 않는다', async () => {
+    const fake = fakeAnthropic();
+    const caller = createClaudeCaller({
+      anthropic: fake.client,
+      recordUsage: vi.fn(),
+      getSpentAndCap: async () => ({ spentUsd: 85, capUsd: 100 }),
+    });
+    await expect(caller.structured(opts)).rejects.toBeInstanceOf(BudgetExceededError);
+    expect(fake.create).not.toHaveBeenCalled();
+  });
+
+  test('구조화 응답을 파싱해 돌려주고 요청 형식을 지킨다', async () => {
+    const fake = fakeAnthropic({
+      stop_reason: 'end_turn',
+      content: [{ type: 'thinking', thinking: 'x' }, text('{"a":1}')],
+      usage: { input_tokens: 1_000_000, output_tokens: 0 },
+    });
+    const record = vi.fn();
+    const caller = createClaudeCaller({
+      anthropic: fake.client,
+      recordUsage: record,
+      getSpentAndCap: room,
+    });
+    await expect(caller.structured(opts)).resolves.toEqual({ a: 1 });
+    const body = fake.requests[0];
+    expect(body).toMatchObject({
+      model: 'claude-opus-5-5',
+      max_tokens: 16000,
+      system: 's',
+      fallbacks: 'default',
+      betas: ['server-side-fallback-2026-07-01'],
+      output_config: { effort: 'high', format: { type: 'json_schema' } },
+    });
+    expect(body).not.toHaveProperty('thinking');
+    expect(body).not.toHaveProperty('temperature');
+    expect(record).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: 'news', inputTokens: 1_000_000, costUsd: 4 }),
+    );
+  });
+
+  test('스키마에 맞지 않으면 ClaudeFormatError이고 사용량은 기록한다', async () => {
+    const fake = fakeAnthropic({ stop_reason: 'end_turn', content: [text('{"a":"x"}')] });
+    const record = vi.fn();
+    const caller = createClaudeCaller({
+      anthropic: fake.client,
+      recordUsage: record,
+      getSpentAndCap: room,
+    });
+    await expect(caller.structured(opts)).rejects.toBeInstanceOf(ClaudeFormatError);
+    expect(record).toHaveBeenCalledOnce();
+  });
+
+  test('pause_turn이면 이어서 요청하고 사용량을 한 건으로 합친다', async () => {
+    const paused = [{ type: 'server_tool_use', id: 't', name: 'web_search', input: {} }];
+    const fake = fakeAnthropic(
+      {
+        stop_reason: 'pause_turn',
+        content: paused,
+        usage: {
+          input_tokens: 100,
+          output_tokens: 10,
+          server_tool_use: { web_search_requests: 2 },
+        },
+      },
+      {
+        stop_reason: 'end_turn',
+        content: [text('검색 중...'), text('{"a":2}')],
+        usage: {
+          input_tokens: 200,
+          output_tokens: 20,
+          server_tool_use: { web_search_requests: 1 },
+        },
+      },
+    );
+    const record = vi.fn();
+    const caller = createClaudeCaller({
+      anthropic: fake.client,
+      recordUsage: record,
+      getSpentAndCap: room,
+    });
+    const tools = [
+      { type: 'web_search_20260209', name: 'web_search' },
+    ] as Anthropic.Messages.ToolUnion[];
+    await expect(caller.structured({ ...opts, tools })).resolves.toEqual({ a: 2 });
+    expect(fake.create).toHaveBeenCalledTimes(2);
+    expect(fake.requests[1].messages).toEqual([
+      { role: 'user', content: 'p' },
+      { role: 'assistant', content: paused },
+    ]);
+    expect(record).toHaveBeenCalledOnce();
+    expect(record).toHaveBeenCalledWith(
+      expect.objectContaining({ inputTokens: 300, outputTokens: 30, webSearches: 3 }),
+    );
+  });
+});
