@@ -12,8 +12,10 @@ import {
 } from '@/entities/post';
 import { useFirestoreQuery } from '@/shared/lib/query';
 import { Button } from '@/shared/ui/button';
-import { ErrorText } from '@/shared/ui/error-text';
+import { EmptyState } from '@/shared/ui/empty-state';
+import { ErrorState } from '@/shared/ui/error-state';
 import { EVENT_TONES, NEWS_COLOR } from '@/shared/ui/event-color';
+import { Skeleton } from '@/shared/ui/skeleton';
 import { STATUS_STYLE, TOKENS } from '@/shared/ui/tokens';
 import { calendarMonthAtom } from '../model/calendar-atoms';
 import { monthGrid, monthQueryRange, shiftMonth } from '../model/month-grid';
@@ -71,8 +73,15 @@ export function PublishCalendar() {
         </div>
       </div>
       {(posts.isError || events.isError) && (
-        <ErrorText role="alert">발행 일정을 불러오지 못했습니다.</ErrorText>
+        <ErrorState
+          title="발행 일정을 불러오지 못했습니다."
+          onRetry={() => window.location.reload()}
+        />
       )}
+      {(posts.isPending || events.isPending) && !posts.isError && !events.isError && (
+        <Skeleton lines={2} />
+      )}
+      {posts.data?.length === 0 && <EmptyState title="이 달에 예약하거나 만든 글이 없습니다." />}
       {legend.length > 0 && (
         <ul aria-label="행사 색" className="flex flex-wrap gap-4 text-[13px] text-muted">
           {legend.map((l) => (

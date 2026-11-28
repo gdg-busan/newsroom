@@ -23,3 +23,9 @@ test('현재 경로의 링크에만 aria-current="page"가 붙는다', () => {
   expect(screen.getByRole('link', { name: '행사' })).toHaveAttribute('aria-current', 'page');
   expect(screen.getByRole('link', { name: '발행 달력' })).not.toHaveAttribute('aria-current');
 });
+
+test('「오늘」 링크는 `/`에만 현재 화면으로 표시된다', () => {
+  render(<AppHeader />);
+  expect(screen.getByRole('link', { name: '오늘' })).toHaveAttribute('href', '/');
+  expect(screen.getByRole('link', { name: '오늘' })).not.toHaveAttribute('aria-current');
+});

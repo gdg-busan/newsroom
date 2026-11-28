@@ -11,7 +11,7 @@ import {
 } from 'firebase/firestore';
 import { nowSeoulIso } from '@/shared/lib/date';
 import { getDb } from '@/shared/lib/firebase';
-import { type Post, postSchema } from '../model/schema';
+import { type Post, type PostStatus, postSchema } from '../model/schema';
 
 /**
  * 게시글을 구독한다. `eventId`가 같은 글, 또는 `range`(`YYYY-MM-DD`, `to`는 제외)에 예약된 글
@@ -42,6 +42,25 @@ export function subscribePosts(
         );
   return onSnapshot(
     q,
+    (snap) => {
+      try {
+        onData(snap.docs.map((d) => postSchema.parse({ ...d.data(), id: d.id })));
+      } catch (e) {
+        onError(e as Error);
+      }
+    },
+    onError,
+  );
+}
+
+/** 상태가 `statuses` 중 하나인 글을 구독한다. 문서가 스키마에 맞지 않으면 `onError`로 알린다. */
+export function subscribePostsByStatus(
+  statuses: PostStatus[],
+  onData: (data: Post[]) => void,
+  onError: (e: Error) => void,
+) {
+  return onSnapshot(
+    query(collection(getDb(), 'posts'), where('status', 'in', statuses)),
     (snap) => {
       try {
         onData(snap.docs.map((d) => postSchema.parse({ ...d.data(), id: d.id })));

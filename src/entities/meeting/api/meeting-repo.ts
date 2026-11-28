@@ -38,6 +38,29 @@ export function subscribeMeetings(
   );
 }
 
+/** `heldAt`이 `range`(`YYYY-MM-DD`, `to`는 제외)에 드는 회의를 구독한다. */
+export function subscribeMeetingsBetween(
+  range: { from: string; to: string },
+  onData: (data: Meeting[]) => void,
+  onError: (e: Error) => void,
+) {
+  return onSnapshot(
+    query(
+      collection(getDb(), 'meetings'),
+      where('heldAt', '>=', range.from),
+      where('heldAt', '<', range.to),
+    ),
+    (snap) => {
+      try {
+        onData(snap.docs.map((d) => meetingSchema.parse({ ...d.data(), id: d.id })));
+      } catch (e) {
+        onError(e as Error);
+      }
+    },
+    onError,
+  );
+}
+
 type OnData<T> = (data: T) => void;
 type OnError = (e: Error) => void;
 

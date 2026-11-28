@@ -1,4 +1,4 @@
-import { cleanup, render } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 import type { OperatorState } from '../model/use-operator';
 import { AuthGate } from './auth-gate';
@@ -30,4 +30,20 @@ test('처음부터 signedOut이면 /login으로 이동한다', () => {
   state = { status: 'signedOut' };
   render(<AuthGate>x</AuthGate>);
   expect(replace.mock.calls).toEqual([['/login']]);
+});
+
+test('확인 중에도 머리글·main·스켈레톤을 그리고 글자만 찍지 않는다', () => {
+  state = { status: 'loading' };
+  render(<AuthGate>x</AuthGate>);
+  expect(screen.getByRole('banner')).toBeInTheDocument();
+  expect(screen.getByRole('main')).toBeInTheDocument();
+  expect(screen.getByRole('status')).toBeInTheDocument();
+  expect(screen.queryByText('확인하는 중입니다', { selector: 'p' })).toBeNull();
+});
+
+test('운영진이면 children을 그대로 그린다', () => {
+  state = { status: 'ok', email: 'a@b.c', getIdToken: async () => '' };
+  render(<AuthGate>본문</AuthGate>);
+  expect(screen.getByText('본문')).toBeInTheDocument();
+  expect(screen.queryByRole('status')).toBeNull();
 });

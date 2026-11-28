@@ -28,9 +28,12 @@ import { RevisePanel } from '@/features/revise-post';
 import { seoulDate, seoulTime } from '@/shared/lib/date';
 import { canAutoPublish } from '@/shared/lib/meta';
 import { useFirestoreQuery } from '@/shared/lib/query';
+import { EmptyState } from '@/shared/ui/empty-state';
+import { ErrorState } from '@/shared/ui/error-state';
 import { ErrorText } from '@/shared/ui/error-text';
 import { EVENT_TONES, NEWS_COLOR } from '@/shared/ui/event-color';
 import { Label } from '@/shared/ui/label';
+import { Skeleton } from '@/shared/ui/skeleton';
 import { Textarea } from '@/shared/ui/textarea';
 import { PostPreview } from '@/widgets/post-preview';
 
@@ -40,9 +43,25 @@ export function PostDetailPage({ id, cardUrls }: { id: string; cardUrls: string[
   const post = useFirestoreQuery<Post | null>(['posts', id], (onData, onError) =>
     subscribePost(id, onData, onError),
   );
-  if (post.isError) return <ErrorText role="alert">글을 불러오지 못했습니다.</ErrorText>;
-  if (post.isPending) return <p>불러오는 중입니다.</p>;
-  if (post.data === null) return <p>글을 찾을 수 없습니다.</p>;
+  if (post.isError)
+    return (
+      <div className="grid gap-4">
+        <h1>글</h1>
+        <ErrorState title="글을 불러오지 못했습니다." onRetry={() => window.location.reload()} />
+      </div>
+    );
+  if (post.isPending) return <Skeleton lines={6} />;
+  if (post.data === null)
+    return (
+      <div className="grid max-w-xl gap-4">
+        <h1>글</h1>
+        <EmptyState
+          title="글을 찾을 수 없습니다."
+          description="지워졌거나 주소가 바뀐 글일 수 있습니다."
+          action={<Link href="/calendar">발행 달력으로 가기</Link>}
+        />
+      </div>
+    );
   // 다시 만들기가 끝나 내용이 바뀌면 편집 입력을 새로 시작한다.
   const key = `${post.data.id}:${post.data.generationStartedAt ?? ''}:${post.data.status === 'generating'}`;
   return <PostDetail key={key} post={post.data} cardUrls={cardUrls} />;

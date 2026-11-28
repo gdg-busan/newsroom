@@ -15,7 +15,9 @@ import {
   useSettingsActions,
   useStyleSamples,
 } from '@/features/manage-settings';
+import { ErrorState } from '@/shared/ui/error-state';
 import { ErrorText } from '@/shared/ui/error-text';
+import { Skeleton } from '@/shared/ui/skeleton';
 
 export function SettingsPage({ now = new Date() }: { now?: Date }) {
   const operator = useOperator();
@@ -43,7 +45,7 @@ export function SettingsPage({ now = new Date() }: { now?: Date }) {
     return (
       <div className="grid max-w-3xl gap-8">
         <h1>설정</h1>
-        <ErrorText role="alert">설정을 불러오지 못했습니다.</ErrorText>
+        <ErrorState title="설정을 불러오지 못했습니다." onRetry={() => window.location.reload()} />
       </div>
     );
   }
@@ -51,9 +53,7 @@ export function SettingsPage({ now = new Date() }: { now?: Date }) {
     return (
       <div className="grid max-w-3xl gap-8">
         <h1>설정</h1>
-        <p role="status" className="text-sm text-muted">
-          불러오는 중입니다.
-        </p>
+        <Skeleton lines={6} />
       </div>
     );
   }

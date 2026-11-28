@@ -11,8 +11,11 @@ import { StagePosts } from '@/features/generate-post';
 import { TicketaPanel } from '@/features/link-ticketa';
 import { useFirestoreQuery } from '@/shared/lib/query';
 import { ConfirmAction } from '@/shared/ui/confirm-action';
+import { EmptyState } from '@/shared/ui/empty-state';
+import { ErrorState } from '@/shared/ui/error-state';
 import { ErrorText } from '@/shared/ui/error-text';
 import { EVENT_COLOR_LABELS, EVENT_TONES } from '@/shared/ui/event-color';
+import { Skeleton } from '@/shared/ui/skeleton';
 
 export function EventDetail({ id }: { id: string }) {
   const event = useFirestoreQuery<Event | null>(['events', id], (onData, onError) =>
@@ -32,9 +35,25 @@ export function EventDetail({ id }: { id: string }) {
     values: Partial<Record<PublicFieldKey, string>>;
   } | null>(null);
 
-  if (event.isError) return <ErrorText role="alert">행사를 불러오지 못했습니다.</ErrorText>;
-  if (event.isPending || ops.isPending) return <p>불러오는 중입니다.</p>;
-  if (event.data === null) return <p>행사를 찾을 수 없습니다.</p>;
+  if (event.isError)
+    return (
+      <div className="grid gap-4">
+        <h1>행사</h1>
+        <ErrorState title="행사를 불러오지 못했습니다." onRetry={() => window.location.reload()} />
+      </div>
+    );
+  if (event.isPending || ops.isPending) return <Skeleton lines={6} />;
+  if (event.data === null)
+    return (
+      <div className="grid max-w-xl gap-4">
+        <h1>행사</h1>
+        <EmptyState
+          title="행사를 찾을 수 없습니다."
+          description="지워졌거나 주소가 바뀐 행사일 수 있습니다."
+          action={<Link href="/events">행사 목록으로 가기</Link>}
+        />
+      </div>
+    );
   const current = event.data;
   const tone = EVENT_TONES[current.color];
 

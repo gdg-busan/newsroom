@@ -6,7 +6,10 @@ import { useState } from 'react';
 import { createEvent, type Event, subscribeEvents } from '@/entities/event';
 import { useFirestoreQuery } from '@/shared/lib/query';
 import { Button } from '@/shared/ui/button';
+import { EmptyState } from '@/shared/ui/empty-state';
+import { ErrorState } from '@/shared/ui/error-state';
 import { ErrorText } from '@/shared/ui/error-text';
+import { Skeleton } from '@/shared/ui/skeleton';
 
 export function EventsListPage() {
   const router = useRouter();
@@ -33,11 +36,22 @@ export function EventsListPage() {
       </div>
       {error && <ErrorText role="alert">{error}</ErrorText>}
       {events.isError ? (
-        <ErrorText role="alert">행사 목록을 불러오지 못했습니다.</ErrorText>
+        <ErrorState
+          title="행사 목록을 불러오지 못했습니다."
+          onRetry={() => window.location.reload()}
+        />
       ) : events.isPending ? (
-        <p className="text-muted">불러오는 중입니다.</p>
+        <Skeleton lines={4} />
       ) : events.data.length === 0 ? (
-        <p className="text-muted">행사가 없습니다.</p>
+        <EmptyState
+          title="아직 행사가 없습니다."
+          description="행사를 만들면 모집 안내와 후기 글 일정을 이곳에서 관리합니다."
+          action={
+            <Button type="button" onClick={onCreate}>
+              첫 행사 만들기
+            </Button>
+          }
+        />
       ) : (
         <ul className="border-b border-line">
           {events.data.map((e) => (
