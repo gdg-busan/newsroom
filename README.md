@@ -2,8 +2,8 @@
 
 GDG 부산 운영진(6명)이 쓰는 내부 도구다. 회의록과 행사 기록을 관리하고, 회의에서 확정한 행사 정보와 회고를 재료로 Claude가 인스타그램·스레드 글을 만든다. 운영진은 글을 검토하고 승인만 한다.
 
-- 설계 명세: [`docs/superpowers/specs/2026-11-28-newsroom-design.md`](docs/superpowers/specs/2026-11-28-newsroom-design.md)
-- 구현 계획: [`docs/superpowers/plans/2026-11-28-newsroom-mvp.md`](docs/superpowers/plans/2026-11-28-newsroom-mvp.md)
+- 설계 명세: [MVP](docs/superpowers/specs/2026-11-28-newsroom-design.md), [화면 구성 개편과 글 발행 분리](docs/superpowers/specs/2026-11-28-editorial-redesign-design.md)
+- 구현 계획: [MVP](docs/superpowers/plans/2026-11-28-newsroom-mvp.md), [화면 구성 개편](docs/superpowers/plans/2026-11-28-editorial-redesign.md)
 - 개발 방식(기능 추가·수정 전에 읽는다): [`docs/agents/development.md`](docs/agents/development.md)
 
 공개 저장소이므로 코드·테스트·문서·이슈에는 가상 데이터만 쓴다.
