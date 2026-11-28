@@ -56,15 +56,9 @@ const withSlide0 = (patch: Partial<{ title: string; body: string }>) => {
   return c;
 };
 
-test('생성 결과는 제목 40자, 본문 180자·두 문단까지 허용한다', () => {
-  const ok = (patch: Partial<{ title: string; body: string }>) =>
-    generatedContentSchema.safeParse(withSlide0(patch)).success;
-  expect(ok({ title: '가'.repeat(40) })).toBe(true);
-  expect(ok({ title: '가'.repeat(41) })).toBe(false);
-  expect(ok({ body: '가'.repeat(180) })).toBe(true);
-  expect(ok({ body: '가'.repeat(181) })).toBe(false);
-  expect(ok({ body: '가\n\n나' })).toBe(true);
-  expect(ok({ body: '가\n\n나\n\n다' })).toBe(false);
+test('생성 결과의 길이 제한은 스키마가 아니라 검사가 본다', () => {
+  const long = withSlide0({ title: '가'.repeat(41), body: '가\n\n나\n\n다'.padEnd(181, '라') });
+  expect(generatedContentSchema.safeParse(long).success).toBe(true);
 });
 
 test('저장된 글은 길이 제한을 넘어도 읽는다', () => {

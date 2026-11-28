@@ -53,6 +53,17 @@ test('다시 쓴 글이 검사에 걸리면 문제를 넘겨 한 번 더 쓰고,
   expect(out.issues).toHaveLength(1);
 });
 
+test('제목이 길게 나와도 생성이 실패하지 않고 다시 쓰기로 고친다', async () => {
+  const fixed = withThreads('11월 21일 https://ticketa.co/e/abc에서 신청하세요');
+  const long = structuredClone(fixed);
+  long.instagram.slides[0].title = '가'.repeat(41);
+  const { caller, calls } = fakeCaller([sampleContent(), { problems: [] }, long, fixed]);
+  const out = await generatePost(caller, input);
+  expect(calls).toHaveLength(4);
+  expect(calls[3].prompt).toContain('카드 1의 제목이 40자를 넘습니다');
+  expect(out).toEqual({ content: fixed, issues: [] });
+});
+
 test('프롬프트에 문체 샘플, 금지 표현, 재료가 들어가고 재료 속 구분 태그는 지운다', async () => {
   const { caller, calls } = fakeCaller([
     sampleContent(),

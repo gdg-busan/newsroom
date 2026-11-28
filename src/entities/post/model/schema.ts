@@ -40,7 +40,7 @@ export const STATUS_LABELS: Record<PostStatus, string> = {
   failed: '실패',
 };
 
-/** 카드에 글이 다 들어가도록 Claude 생성 결과에 거는 제한. 프롬프트에도 같은 값을 적는다. */
+/** 카드에 글이 다 들어가도록 거는 제한. `findLengthIssues`가 검사하고 프롬프트에도 같은 값을 적는다. */
 export const SLIDE_TITLE_MAX = 40;
 export const SLIDE_BODY_MAX = 180;
 export const SLIDE_BODY_MAX_PARAGRAPHS = 2;
@@ -58,22 +58,19 @@ export const postContentSchema = z.object({
   threads: z.object({ text: z.string() }),
 });
 
-/** Claude 생성 결과 전용. 저장된 글을 읽는 데는 `postContentSchema`를 쓴다. */
+/**
+ * Claude 생성 결과 전용. 저장된 글을 읽는 데는 `postContentSchema`를 쓴다.
+ * 길이 제한은 여기서 거부하지 않는다. 형식 오류는 다시 시도 없이 생성 작업을 실패시키므로
+ * `runChecks`의 길이 문제로 보고 다시 쓰기로 고친다.
+ */
 export const generatedContentSchema = postContentSchema.extend({
   instagram: postContentSchema.shape.instagram.extend({
     slides: z
       .array(
         slideSchema.extend({
           alt: z.string().min(1),
-          title: z.string().min(1).max(SLIDE_TITLE_MAX),
-          body: z
-            .string()
-            .min(1)
-            .max(SLIDE_BODY_MAX)
-            .refine(
-              (b) => bodyParagraphCount(b) <= SLIDE_BODY_MAX_PARAGRAPHS,
-              '본문은 두 문단까지',
-            ),
+          title: z.string().min(1),
+          body: z.string().min(1),
         }),
       )
       .min(3)
