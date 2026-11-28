@@ -4,15 +4,29 @@
 
 ## 순서
 
-1. **요구 정리:** 사용자의 목적을 먼저 확인하고, 만들 방식은 선택지와 추천안을 함께 제시해 사용자가 고르게 한다. Claude Code에서는 `superpowers:brainstorming`을 쓴다.
+1. **요구 정리:** 사용자의 목적을 먼저 확인하고, 만들 방식은 선택지와 추천안을 함께 제시해 사용자가 고르게 한다.
 2. **설계 명세 갱신:** [설계 명세](../superpowers/specs/2026-11-28-newsroom-design.md)에 목표·범위·제약을 쓰고 사용자 결정은 날짜와 함께 남긴다(`2026-11-28 사용자 결정: …`). 구현자가 정한 값은 「설계자 판단」으로 표시한다. 사용자가 승인한 뒤에 구현을 시작한다.
-3. **구현 계획 Task:** 구현 계획에 Task를 더한다. Task마다 파일, 넘겨받고 넘겨줄 인터페이스(이름·타입), 실패하는 테스트, 검증 명령, 커밋 메시지를 쓴다. 실행 순서가 바뀌면 Task 머리에 적는다. Claude Code에서는 `superpowers:writing-plans`를 쓴다.
-4. **Task 구현:** Task 하나를 새 구현자가 맡는다(Claude Code: `superpowers:subagent-driven-development`). 테스트를 먼저 쓰고 실패를 확인한 뒤 구현해서 통과시킨다. 실패·통과 기록은 보고서에 남긴다.
+3. **구현 계획 Task:** 구현 계획에 Task를 더한다. Task마다 파일, 넘겨받고 넘겨줄 인터페이스(이름·타입), 실패하는 테스트, 검증 명령, 커밋 메시지를 쓴다. 실행 순서가 바뀌면 Task 머리에 적는다.
+4. **Task 구현:** Task 하나를 새 구현자가 맡는다. 테스트를 먼저 쓰고 실패를 확인한 뒤 구현해서 통과시킨다. 실패·통과 기록은 보고서에 남긴다.
 5. **Task 검토:** 구현자가 아닌 검토자가 Task 요구사항과 diff를 보고 명세 준수와 코드 품질을 판정한다. 검토자에게는 구현자의 결론이 아니라 요구사항·diff·검증 결과를 준다.
 6. **수정 라운드:** Critical·Important 지적은 같은 구현자가 고치고, 검토자가 그 수정 diff만 다시 본다. 다섯 번을 넘기면 근거를 남기고 판단한다. Minor는 기록해 두고 전체 검토에서 정리한다.
 7. **완료와 push:** Task가 검토를 통과하면 작업 브랜치를 push한다. 모든 Task가 끝나면 브랜치 전체를 한 번 더 검토한 뒤 PR을 만든다.
 
 명세와 계획이 다르면 명세를 따르고, 그 판단을 명세나 계획에 기록한다.
+
+### Claude Code와 Codex
+
+이 절차와 규칙은 도구와 관계없이 같다. `AGENTS.md`가 정본이고 Claude Code는 `CLAUDE.md`(`@AGENTS.md`)로 같은 내용을 읽는다. 도구 전용 설정에만 의존하는 규칙은 두지 않는다. 강제해야 하는 규칙은 lefthook·Biome·steiger·테스트·CI로 막는다.
+
+| 단계 | Claude Code | Codex |
+| --- | --- | --- |
+| 요구 정리 | `superpowers:brainstorming` | 같은 기준으로 직접 진행한다. 선택지와 추천안을 보여 주고 사용자가 고르게 한다. |
+| 계획 Task | `superpowers:writing-plans` | 계획의 기존 Task 형식(Files·Interfaces·Steps·커밋 메시지)을 그대로 따라 쓴다. |
+| 구현·검토 | `superpowers:subagent-driven-development`(Task마다 구현 하위 에이전트, 별도 검토 하위 에이전트) | 하위 에이전트를 쓸 수 있으면 같은 구조로 나눈다. 없으면 직접 구현한 뒤, 새 세션이나 다른 에이전트에 요구사항·diff·검증 결과만 넘겨 검토를 받는다. 구현한 맥락으로 스스로 검토를 대신하지 않는다. |
+
+- 구현 계획 머리의 `REQUIRED SUB-SKILL` 줄은 Claude Code용 안내다. Codex는 위 표의 방식으로 같은 결과(Task별 TDD, 독립 검토, 수정 라운드)를 낸다.
+- 진행 상황의 정본은 git 이력, 원격 브랜치, PR이다. 도구가 남기는 로컬 기록(`.superpowers/` 등, git 제외)은 다른 도구가 읽지 못하므로, Task를 끝낼 때마다 커밋하고 push해서 다른 도구가 이어받을 수 있게 한다. 검토에서 미룬 지적과 판단 근거는 PR 본문이나 이슈에 남긴다.
+- 에뮬레이터 테스트(`pnpm test:rules`, `pnpm test:e2e`)는 Java 21이 필요하다. 기본 JDK가 다르면 `JAVA_HOME=$(brew --prefix openjdk@21)/libexec/openjdk.jdk/Contents/Home`을 붙여 실행한다.
 
 ## 문서 함께 고치기
 
