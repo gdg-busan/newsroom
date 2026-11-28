@@ -1,7 +1,15 @@
 import { describe, expect, test } from 'vitest';
 import { DEFAULT_AUTO_SCHEDULE } from '@/entities/settings/@x/event';
 import { makeEvent } from './factories';
-import { computeSchedule, initialSchedule, setRowDueDate, setRowEnabled } from './schedule';
+import {
+  addCountdownDay,
+  computeSchedule,
+  initialSchedule,
+  removeCountdownDay,
+  resetRowDueDate,
+  setRowDueDate,
+  setRowEnabled,
+} from './schedule';
 import { eventSchema } from './schema';
 
 const auto = DEFAULT_AUTO_SCHEDULE;
@@ -127,4 +135,43 @@ test('신청 기간이 없는 예전 행사 문서도 읽는다', () => {
   const parsed = eventSchema.parse({ ...makeEvent(), public: pub });
   expect(parsed.public.signupOpens).toEqual({ value: '', confirmed: false });
   expect(parsed.schedule).toBeUndefined();
+});
+
+describe('일정 바꾸기', () => {
+  test('직접 바꾼 예정일을 계산값으로 되돌린다', () => {
+    const custom = {
+      ...event(),
+      schedule: setRowDueDate(event(), auto, { stage: 'teaser' }, '2027-01-02') ?? undefined,
+    };
+    const schedule = resetRowDueDate(custom, auto, 'teaser');
+    expect(
+      row(computeSchedule({ ...custom, schedule }, auto, '2026-12-01'), 'teaser'),
+    ).toMatchObject({
+      dueDate: '2027-01-09',
+      custom: false,
+    });
+  });
+
+  test('카운트다운 D-값을 더하고 뺀다. 1~60, 최대 5개, 겹치지 않게', () => {
+    const e = event();
+    const added = addCountdownDay(e, auto, 14);
+    expect(added?.countdown.days).toEqual([7, 3, 14]);
+    expect(addCountdownDay(e, auto, 7)).toBeNull();
+    expect(addCountdownDay(e, auto, 61)).toBeNull();
+    expect(addCountdownDay(e, auto, 0)).toBeNull();
+    const full = {
+      ...e,
+      schedule: { ...e.schedule, countdown: { enabled: true, days: [1, 2, 3, 4, 5], off: [] } },
+    };
+    expect(addCountdownDay(full, auto, 6)).toBeNull();
+    const removed = removeCountdownDay({ ...e, schedule: added ?? undefined }, auto, 7);
+    expect(removed.countdown).toMatchObject({ days: [3, 14] });
+  });
+
+  test('일정이 꺼진 기존 행사에 D-값을 더하면 그 D-값만 켠다', () => {
+    const { schedule: _, ...legacy } = event();
+    const schedule = addCountdownDay(legacy, auto, 10) ?? undefined;
+    const rows = computeSchedule({ ...legacy, schedule }, auto, '2026-12-01');
+    expect(rows.filter((r) => r.enabled).map((r) => r.day)).toEqual([10]);
+  });
 });

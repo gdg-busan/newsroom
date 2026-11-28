@@ -3,8 +3,10 @@ import { EVENT_STAGES, isMemoKind, STANDALONE_KINDS } from '@/entities/post';
 import { effectiveLimits } from '@/entities/settings';
 import { OperatorError, verifyOperator } from '@/features/auth/api/verify-operator.server';
 import {
+  GenerationBlockedError,
   GenerationConflictError,
   GenerationDispatchError,
+  GenerationExistsError,
   GenerationTargetError,
   regenerateStandalonePost,
   requestGeneration,
@@ -28,6 +30,10 @@ const bodySchema = ({
       /** 카운트다운의 D-값. 카운트다운이 아니면 받지 않는다(`markGenerating`이 확인한다). */
       day: z.number().int().min(1).max(60).optional(),
       postId: POST_ID.optional(),
+      /** 「지금 만들기」: 글이 있으면 다시 만들지 않고 409. */
+      onlyIfMissing: z.boolean().optional(),
+      /** 새 글의 예약 시각(자동 일정의 예정일 게시 시각). 이미 있는 글은 옮기지 않는다. */
+      scheduledAt: z.iso.datetime({ offset: true }).optional(),
       operatorMemo: z.string().max(memoMaxChars).optional(),
       instruction,
     }),
@@ -71,7 +77,10 @@ export async function POST(req: Request) {
           : await regenerateStandalonePost(b.postId, deps);
     return Response.json(out, { status: 202 });
   } catch (e) {
+    if (e instanceof GenerationExistsError) return fail(409, '이 단계 글이 이미 있습니다');
     if (e instanceof GenerationConflictError) return fail(409, '이미 초안을 만드는 중입니다');
+    if (e instanceof GenerationBlockedError)
+      return fail(409, '게시했거나 발행 중인 글은 다시 만들 수 없습니다');
     if (e instanceof GenerationTargetError) return fail(404, '행사나 글을 찾을 수 없습니다');
     if (e instanceof GenerationDispatchError) return fail(502, '초안 작업을 시작하지 못했습니다');
     console.error('초안 요청 실패', e instanceof Error ? e.name : 'unknown');

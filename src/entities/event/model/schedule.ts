@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { EVENT_STAGES, type EventStage, stagePostId } from '@/entities/post/@x/event';
-import type { AutoSchedule } from '@/entities/settings/@x/event';
+import { type AutoSchedule, COUNTDOWN_MAX_ITEMS } from '@/entities/settings/@x/event';
 import { addSeoulDays, isDateString, seoulDaysBetween } from '@/shared/lib/date';
 import { confirmedPublicInfo } from './public-info';
 import type { Event, PublicFieldKey } from './schema';
@@ -181,7 +181,7 @@ export function setRowEnabled(
   };
 }
 
-/** 카운트다운 D-값 범위. 설정 화면의 범위와 같다. */
+/** 카운트다운 D-값 범위. 설정 검증(`autoScheduleSchema`)과 같다. */
 export const COUNTDOWN_DAY_BOUNDS = [1, 60] as const;
 
 /**
@@ -205,4 +205,49 @@ export function setRowDueDate(
   if (next !== day && cd.days.includes(next)) return null;
   const swap = (d: number) => (d === day ? next : d);
   return { ...s, countdown: { ...cd, days: cd.days.map(swap), off: cd.off.map(swap) } };
+}
+
+/** 직접 바꾼 예정일을 지우고 계산값으로 돌린다. */
+export function resetRowDueDate(
+  event: Event,
+  auto: AutoSchedule,
+  stage: OffsetStage,
+): EventSchedule {
+  const s = readSchedule(event, auto);
+  return { ...s, [stage]: { ...s[stage], custom: false, dueDate: null } };
+}
+
+/**
+ * 카운트다운 D-값을 더한다. 더한 D-값은 켠다. 범위(1~60) 밖이거나 이미 있거나
+ * 개수가 설정 한도(`COUNTDOWN_MAX_ITEMS`)를 넘으면 `null`.
+ */
+export function addCountdownDay(
+  event: Event,
+  auto: AutoSchedule,
+  day: number,
+): EventSchedule | null {
+  const s = readSchedule(event, auto);
+  const { days } = s.countdown;
+  const [min, max] = COUNTDOWN_DAY_BOUNDS;
+  if (!Number.isInteger(day) || day < min || day > max) return null;
+  if (days.includes(day) || days.length >= COUNTDOWN_MAX_ITEMS) return null;
+  const added = {
+    ...event,
+    schedule: { ...s, countdown: { ...s.countdown, days: [...days, day] } },
+  };
+  return setRowEnabled(added, auto, { stage: 'countdown', day }, true);
+}
+
+/** 카운트다운 D-값을 뺀다. 이미 만든 그 D-값 글은 그대로 둔다. */
+export function removeCountdownDay(event: Event, auto: AutoSchedule, day: number): EventSchedule {
+  const s = readSchedule(event, auto);
+  const cd = s.countdown;
+  return {
+    ...s,
+    countdown: {
+      ...cd,
+      days: cd.days.filter((d) => d !== day),
+      off: cd.off.filter((d) => d !== day),
+    },
+  };
 }

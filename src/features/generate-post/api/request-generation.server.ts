@@ -1,6 +1,8 @@
 import type { DocumentReference, Firestore } from 'firebase-admin/firestore';
 import {
   type EventStage,
+  hasReachedChannels,
+  isPublishLocked,
   isStaleGeneration,
   type PostStatus,
   postSchema,
@@ -15,6 +17,10 @@ const dispatchUrl = () =>
   `${githubApiUrl()}/repos/gdg-busan/newsroom/actions/workflows/generate.yml/dispatches`;
 
 export class GenerationConflictError extends Error {}
+/** `onlyIfMissing`인데 그 단계 글이 이미 있다(반려·실패 포함). */
+export class GenerationExistsError extends GenerationConflictError {}
+/** 게시했거나 채널에 닿았거나 발행 작업이 잡고 있는 글이라 다시 만들 수 없다. */
+export class GenerationBlockedError extends Error {}
 /** 행사가 없거나 `postId`가 그 행사·단계의 글이 아니다. */
 export class GenerationTargetError extends Error {}
 export class GenerationDispatchError extends Error {}
@@ -82,10 +88,19 @@ export async function markGenerating(
       tx.set(ref, fields);
       return null;
     }
-    if (onlyIfMissing) throw new GenerationConflictError();
+    if (onlyIfMissing) throw new GenerationExistsError();
     const data = snap.data() ?? {};
     if (data.kind !== 'event' || data.eventId !== eventId || data.stage !== stage) {
       throw new GenerationTargetError();
+    }
+    const publish = {
+      instagram: data.publish?.instagram ?? null,
+      threads: data.publish?.threads ?? null,
+      lockedUntil: data.publish?.lockedUntil ?? null,
+    };
+    // 다시 만들면 내용이 바뀌어 이미 올라간 게시물과 어긋나거나 발행 중인 작업과 겹친다.
+    if (hasReachedChannels({ status: data.status, publish }) || isPublishLocked({ publish })) {
+      throw new GenerationBlockedError();
     }
     const stale = isStaleGeneration({
       status: data.status,
@@ -204,6 +219,23 @@ async function dispatch(
 /** 행사 글을 `generating`으로 만들고 GitHub Actions 작업을 시작한다. */
 export async function requestGeneration(input: Input, { db, ...deps }: Deps) {
   return dispatch(await markGenerating(input, db), deps);
+}
+
+/**
+ * 자동 요청(80% 규칙, 매일 일정)용. 글이 없을 때만 만들고, 이미 있거나 만드는 중이면 `exists`.
+ * 운영진이 먼저 만들었거나 다른 자동 요청이 이긴 경우라 다시 만들지 않는다.
+ */
+export async function requestIfMissing(
+  input: Omit<Input, 'onlyIfMissing' | 'postId'>,
+  deps: Deps,
+): Promise<'requested' | 'exists'> {
+  try {
+    await requestGeneration({ ...input, onlyIfMissing: true }, deps);
+    return 'requested';
+  } catch (e) {
+    if (e instanceof GenerationConflictError) return 'exists';
+    throw e;
+  }
 }
 
 /** 일반 글(`requestStandalonePost`)을 새로 만들고 GitHub Actions 작업을 시작한다. */

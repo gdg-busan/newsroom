@@ -231,3 +231,19 @@ export function isStaleGeneration(
   const started = post.generationStartedAt ? Date.parse(post.generationStartedAt) : Number.NaN;
   return Number.isNaN(started) || now - started > GENERATION_STALE_MS;
 }
+
+type PublishState = {
+  status: PostStatus;
+  publish: Pick<Post['publish'], 'instagram' | 'threads' | 'lockedUntil'>;
+};
+
+/** 자동 발행 작업이 이 글을 잡고 있다(`lockedUntil`이 미래). */
+export const isPublishLocked = (p: Pick<PublishState, 'publish'>, now = Date.now()) =>
+  !!p.publish.lockedUntil && Date.parse(p.publish.lockedUntil) > now;
+
+/**
+ * 게시했거나 외부(Instagram·Threads)에 닿았을 수 있는 글. 지우거나 처음부터 다시 만들지 않는다.
+ * 컨테이너·미디어 id는 지우지 않고 표시만 바꾼다는 규칙(Task 17)과 같은 이유다.
+ */
+export const hasReachedChannels = (p: PublishState) =>
+  p.status === 'posted' || !!p.publish.instagram || !!p.publish.threads;

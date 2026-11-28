@@ -90,9 +90,25 @@ test('자동 일정 표에서 지남·확정 필요를 보고, 단계를 켜고 
     .toBe(true);
 
   await page.getByRole('button', { name: '광고 지금 만들기' }).click();
+  await page.getByLabel('광고 운영진 메모(선택)').fill('첫 소식이라 짧게');
+  await capture(page, 'schedule-expander');
+  await page.getByRole('button', { name: '만들기 시작' }).click();
   await expect(
     page.getByRole('status').filter({ hasText: '광고 초안을 만들기 시작했습니다' }),
   ).toBeVisible();
-  await expect(row('광고').getByRole('link', { name: '광고 글 보기' })).toBeVisible();
+  await expect(page.getByRole('link', { name: '광고 글 보기' })).toBeVisible();
+  expect((await db().doc(`posts/${EVENT_ID}__teaser`).get()).data()).toMatchObject({
+    operatorMemo: '첫 소식이라 짧게',
+    scheduledAt: null,
+  });
+
+  // 글이 생긴 단계는 「다시 만들기」다. 만드는 중에는 막고 이유를 보인다.
+  const again = page.getByRole('button', { name: '광고 다시 만들기' });
+  await expect(again).toHaveAttribute('aria-disabled', 'true');
+  await expect(again).toHaveAccessibleDescription('글을 만드는 중입니다');
+
+  await page.getByLabel('더할 D-값').fill('5');
+  await page.getByRole('button', { name: 'D-값 더하기' }).click();
+  await expect(page.getByRole('rowheader', { name: '카운트다운 D-5' })).toBeVisible();
   await capture(page, 'schedule-after');
 });

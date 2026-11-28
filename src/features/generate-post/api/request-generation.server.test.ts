@@ -3,11 +3,14 @@ import { makeEvent } from '@/entities/event';
 import { makePost } from '@/entities/post';
 import { fakeFirestore } from './fake-firestore';
 import {
+  GenerationBlockedError,
   GenerationConflictError,
   GenerationDispatchError,
+  GenerationExistsError,
   GenerationTargetError,
   markGenerating,
   regenerateStandalonePost,
+  requestIfMissing,
   requestStandalonePost,
 } from './request-generation.server';
 
@@ -178,4 +181,43 @@ test('카운트다운에 D-값이 없거나 다른 단계에 D-값이 있으면 
     markGenerating({ eventId: 'e1', stage: 'teaser', day: 3 }, db as never),
   ).rejects.toBeInstanceOf(GenerationTargetError);
   expect([...store.keys()]).toEqual(['events/e1']);
+});
+
+test('자동 요청(80% 규칙·매일 일정)은 글이 있으면 dispatch 없이 exists를 돌려준다', async () => {
+  const { id: _id, ...event } = makeEvent();
+  const { id: _pid, ...post } = makePost({ id: 'e1__deadlineReminder', stage: 'deadlineReminder' });
+  const { db } = fakeFirestore({ 'events/e1': event, 'posts/e1__deadlineReminder': post });
+  const fetch = vi.fn(async () => new Response(null, { status: 204 }));
+  vi.stubGlobal('fetch', fetch);
+  await expect(
+    markGenerating({ eventId: 'e1', stage: 'deadlineReminder', onlyIfMissing: true }, db as never),
+  ).rejects.toBeInstanceOf(GenerationExistsError);
+  expect(
+    await requestIfMissing(
+      { eventId: 'e1', stage: 'deadlineReminder' },
+      { db: db as never, token: 't' },
+    ),
+  ).toBe('exists');
+  expect(fetch).not.toHaveBeenCalled();
+  vi.unstubAllGlobals();
+});
+
+test('게시했거나 채널에 닿은 글은 다시 만들지 않는다', async () => {
+  const { id: _id, ...event } = makeEvent();
+  const { id: _pid, ...post } = makePost({
+    id: 'e1__teaser',
+    stage: 'teaser',
+    status: 'failed',
+    publish: {
+      instagram: { state: 'failed', containerId: 'c1' } as never,
+      threads: null,
+      lockedUntil: null,
+      lockedBy: null,
+    },
+  });
+  const { db, store } = fakeFirestore({ 'events/e1': event, 'posts/e1__teaser': post });
+  await expect(
+    markGenerating({ eventId: 'e1', stage: 'teaser', postId: 'e1__teaser' }, db as never),
+  ).rejects.toBeInstanceOf(GenerationBlockedError);
+  expect(store.get('posts/e1__teaser')).toMatchObject({ status: 'failed' });
 });

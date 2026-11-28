@@ -11,6 +11,10 @@ type Input = {
   day?: number;
   postId?: string;
   operatorMemo?: string;
+  /** 글이 있으면 다시 만들지 않는다(409). */
+  onlyIfMissing?: boolean;
+  /** 새 글의 예약 시각(ISO). */
+  scheduledAt?: string;
 };
 
 async function requestGenerate(body: object): Promise<{ postId: string }> {

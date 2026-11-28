@@ -1,5 +1,5 @@
 import { timingSafeEqual } from 'node:crypto';
-import { requestGeneration } from '@/features/generate-post/api/request-generation.server';
+import { requestIfMissing } from '@/features/generate-post/api/request-generation.server';
 import {
   handleWebhook,
   webhookDeps,
@@ -56,7 +56,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ secret:
         apiKey,
         db,
         async (eventId) => {
-          await requestGeneration(
+          // 그사이 매일 일정이나 운영진이 먼저 만들었으면 다시 만들지 않는다.
+          await requestIfMissing(
             { eventId, stage: 'deadlineReminder' },
             {
               db,

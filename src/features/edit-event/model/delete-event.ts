@@ -7,18 +7,8 @@ import {
   type Transaction,
   where,
 } from 'firebase/firestore';
-import { type Post, postSchema } from '@/entities/post';
+import { hasReachedChannels, isPublishLocked, type Post, postSchema } from '@/entities/post';
 import { getDb } from '@/shared/lib/firebase';
-
-/** 자동 발행 작업이 이 글을 잡고 있다(`lockedUntil`이 미래). */
-const isLocked = (p: Post, now: number) =>
-  !!p.publish.lockedUntil && Date.parse(p.publish.lockedUntil) > now;
-
-/**
- * 게시했거나 외부(Instagram·Threads)에 닿았을 수 있는 글. 지우면 기록이 사라지므로 남긴다.
- * 컨테이너·미디어 id는 지우지 않고 표시만 바꾼다는 규칙(Task 17)과 같은 이유다.
- */
-const isKept = (p: Post) => p.status === 'posted' || !!p.publish.instagram || !!p.publish.threads;
 
 /**
  * 행사를 지운다. 게시 잠금이 걸린 글이 있으면 아무것도 지우지 않고 `'locked'`를 돌려준다.
@@ -49,12 +39,12 @@ export async function deleteEvent(eventId: string): Promise<'deleted' | 'locked'
       if (parsed?.success) posts.push(parsed.data);
     }
     const now = Date.now();
-    if (posts.some((p) => isLocked(p, now))) return 'locked' as const;
+    if (posts.some((p) => isPublishLocked(p, now))) return 'locked' as const;
 
     const title = event.exists() ? String(event.data().title ?? '') : '';
     for (const p of posts) {
       const ref = doc(db, 'posts', p.id);
-      if (isKept(p)) tx.update(ref, { eventTitle: title });
+      if (hasReachedChannels(p)) tx.update(ref, { eventTitle: title });
       else tx.delete(ref);
     }
     for (const d of [...meetingsSnap.docs, ...tasksSnap.docs]) tx.update(d.ref, { eventId: null });

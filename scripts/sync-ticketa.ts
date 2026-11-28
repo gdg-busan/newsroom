@@ -1,6 +1,9 @@
 // 사용: pnpm tsx scripts/sync-ticketa.ts   (GitHub Actions `sync-ticketa.yml`이 부른다)
 import { eventSchema } from '@/entities/event';
-import { markGenerating } from '@/features/generate-post/api/request-generation.server';
+import {
+  GenerationConflictError,
+  markGenerating,
+} from '@/features/generate-post/api/request-generation.server';
 import { runGeneration } from '@/features/generate-post/api/run-generation.server';
 import { hasReminderPost } from '@/features/sync-registrations/api/reminder-post.server';
 import { syncRegistrations } from '@/features/sync-registrations/api/sync-registrations.server';
@@ -37,8 +40,15 @@ try {
     hasReminderPost: (eventId) => hasReminderPost(db, eventId),
     requestReminder: async (eventId) => {
       // GitHub 작업을 따로 띄우지 않고 이 작업 안에서 바로 초안을 만든다.
-      const { id } = await markGenerating({ eventId, stage: 'deadlineReminder' }, db);
-      await runGeneration(id, { db, caller: defaultClaudeCaller() });
+      // 그사이 매일 일정이나 운영진이 먼저 만들었으면 다시 만들지 않는다.
+      const marked = await markGenerating(
+        { eventId, stage: 'deadlineReminder', onlyIfMissing: true },
+        db,
+      ).catch((e) => {
+        if (e instanceof GenerationConflictError) return null;
+        throw e;
+      });
+      if (marked) await runGeneration(marked.id, { db, caller: defaultClaudeCaller() });
     },
     now: nowSeoulIso,
   });

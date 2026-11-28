@@ -2,10 +2,7 @@
 // Claude를 부르지 않는다. 생성은 웹훅·「지금 만들기」와 같은 경로로 `generate.yml`에 넘긴다.
 import { eventSchema } from '@/entities/event';
 import { effectiveAutoSchedule } from '@/entities/settings';
-import {
-  GenerationConflictError,
-  requestGeneration,
-} from '@/features/generate-post/api/request-generation.server';
+import { requestIfMissing } from '@/features/generate-post/api/request-generation.server';
 import { planEventPosts } from '@/features/plan-event-posts/api/plan-event-posts.server';
 import { githubDispatchToken } from '@/shared/config/env.server';
 import { seoulToday } from '@/shared/lib/date';
@@ -33,15 +30,7 @@ try {
             (d) => d.id,
           ),
         ),
-      request: async (input) => {
-        try {
-          await requestGeneration({ ...input, onlyIfMissing: true }, { db, token });
-          return 'requested';
-        } catch (e) {
-          if (e instanceof GenerationConflictError) return 'exists';
-          throw e;
-        }
-      },
+      request: (input) => requestIfMissing(input, { db, token }),
     },
     seoulToday(),
   );

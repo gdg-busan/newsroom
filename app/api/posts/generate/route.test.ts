@@ -179,3 +179,37 @@ test('일반 글 id만 보내면 그 글을 처음부터 다시 만든다', asyn
   expect(store().get('posts/n1')).toMatchObject({ status: 'generating', memo: '메모' });
   expect((await req({ postId: ID })).status).toBe(404);
 });
+
+test('없을 때만 만들기로 요청했는데 글이 있으면 409이고 다시 만들지 않는다', async () => {
+  const res = await req({ eventId: 'e1', stage: 'recruitOpen', onlyIfMissing: true });
+  expect(res.status).toBe(409);
+  expect((await res.json()).error).toBe('이 단계 글이 이미 있습니다');
+  expect(store().get(`posts/${ID}`)).toMatchObject({ status: 'draft' });
+});
+
+test('새 글에는 넘긴 예약 시각을 채운다', async () => {
+  const res = await req({
+    eventId: 'e1',
+    stage: 'teaser',
+    onlyIfMissing: true,
+    scheduledAt: '2027-01-09T10:00:00+09:00',
+  });
+  expect(res.status).toBe(202);
+  expect(store().get('posts/e1__teaser')).toMatchObject({
+    scheduledAt: '2027-01-09T10:00:00+09:00',
+  });
+});
+
+test('게시한 글이나 발행 중인 글은 다시 만들지 않는다', async () => {
+  store().set(`posts/${ID}`, { ...existing, status: 'posted' });
+  const res = await req({ eventId: 'e1', stage: 'recruitOpen', postId: ID });
+  expect(res.status).toBe(409);
+  expect((await res.json()).error).toBe('게시했거나 발행 중인 글은 다시 만들 수 없습니다');
+  store().set(`posts/${ID}`, {
+    ...existing,
+    status: 'approved',
+    publish: { ...existing.publish, lockedUntil: new Date(Date.now() + 60_000).toISOString() },
+  });
+  expect((await req({ eventId: 'e1', stage: 'recruitOpen', postId: ID })).status).toBe(409);
+  expect(mocks.fetch).not.toHaveBeenCalled();
+});

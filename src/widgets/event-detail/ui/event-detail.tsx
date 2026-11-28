@@ -7,7 +7,7 @@ import { useState } from 'react';
 import { type Event, getEventOps, type PublicFieldKey, subscribeEvent } from '@/entities/event';
 import { type Meeting, subscribeMeetings } from '@/entities/meeting';
 import { deleteEvent, EventForm, saveEvent } from '@/features/edit-event';
-import { StagePosts, useRequestGeneration } from '@/features/generate-post';
+import { useRequestGeneration } from '@/features/generate-post';
 import { TicketaPanel } from '@/features/link-ticketa';
 import { ScheduleTable } from '@/features/plan-event-posts';
 import { useFirestoreQuery } from '@/shared/lib/query';
@@ -95,13 +95,11 @@ export function EventDetail({ id }: { id: string }) {
             }
           }}
         />
-        <section aria-labelledby="sec-schedule" className="grid min-w-0 gap-2">
-          <h2 id="sec-schedule">자동 일정</h2>
+        <section aria-labelledby="sec-posts" className="grid min-w-0 gap-2">
+          <h2 id="sec-posts">게시글</h2>
           <ScheduleTable
             event={current}
-            onCreate={({ stage, day, postId }) =>
-              request.mutateAsync({ eventId: current.id, stage, day, postId })
-            }
+            onCreate={(input) => request.mutateAsync({ eventId: current.id, ...input })}
           />
         </section>
         {ops.isError ? (
@@ -178,13 +176,6 @@ export function EventDetail({ id }: { id: string }) {
           ) : (
             <p className="text-sm text-muted">회의가 없습니다.</p>
           )}
-        </section>
-
-        <section aria-labelledby="sec-posts">
-          <h2 id="sec-posts" className="mb-2 text-base">
-            게시글
-          </h2>
-          <StagePosts event={current} />
         </section>
       </aside>
     </div>
