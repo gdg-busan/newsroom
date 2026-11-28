@@ -10,6 +10,7 @@ import {
   metaWarning,
 } from '@/shared/lib/meta';
 import { ErrorText } from '@/shared/ui/error-text';
+import { Skeleton } from '@/shared/ui/skeleton';
 import { useMetaConnection } from '../api/use-meta-connection';
 
 const stamp = (iso: string) => `${seoulDate(iso).replaceAll('-', '.')} ${seoulTime(iso)}`;
@@ -39,7 +40,7 @@ export function MetaConnectionPanel({ now = new Date() }: { now?: Date }) {
       {connection.isError ? (
         <ErrorText role="alert">Meta 연결 상태를 불러오지 못했습니다.</ErrorText>
       ) : connection.isPending ? (
-        <p className="text-sm text-muted">불러오는 중입니다.</p>
+        <Skeleton lines={2} label="Meta 연결 상태를 불러오는 중입니다" />
       ) : (
         META_PLATFORMS.map((p) => (
           <PlatformStatus key={p} platform={p} account={connection.data[p]} now={now} />

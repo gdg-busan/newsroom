@@ -83,7 +83,7 @@ export function LimitsForm({
         글자 수와 개수의 상한입니다. 비워 두면 기본값을 씁니다. 이미 저장한 내용은 줄여도 지워지지
         않고, 새로 넣을 때와 글을 만들 때부터 적용됩니다.
       </p>
-      <form onSubmit={submit} noValidate className="grid max-w-3xl gap-4">
+      <form onSubmit={submit} noValidate className="grid gap-4">
         <div>
           {FIELDS.map(({ key, label, unit }) => {
             const [min, max] = LIMIT_BOUNDS[key];

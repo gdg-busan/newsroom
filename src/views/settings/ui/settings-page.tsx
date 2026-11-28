@@ -20,6 +20,7 @@ import {
 } from '@/features/manage-settings';
 import { ErrorState } from '@/shared/ui/error-state';
 import { ErrorText } from '@/shared/ui/error-text';
+import { SectionIndex } from '@/shared/ui/section-index';
 import { Skeleton } from '@/shared/ui/skeleton';
 
 const SECTIONS = [
@@ -32,18 +33,6 @@ const SECTIONS = [
   ['sec-limits', '입력 제한'],
   ['sec-meta', 'Meta 연결'],
 ] as const;
-
-const IndexList = () => (
-  <ul className="grid gap-1 text-sm">
-    {SECTIONS.map(([id, label]) => (
-      <li key={id}>
-        <a href={`#${id}`} className="block py-1 underline-offset-2 hover:underline">
-          {label}
-        </a>
-      </li>
-    ))}
-  </ul>
-);
 
 export function SettingsPage({ now = new Date() }: { now?: Date }) {
   const operator = useOperator();
@@ -88,19 +77,12 @@ export function SettingsPage({ now = new Date() }: { now?: Date }) {
   const limits = effectiveLimits(s);
 
   return (
-    <div className="grid gap-x-10 gap-y-6 lg:grid-cols-[11rem_minmax(0,48rem)]">
-      <h1 className="lg:col-span-2">설정</h1>
-      <nav aria-label="설정 섹션" className="lg:sticky lg:top-6 lg:self-start">
-        <details className="lg:hidden">
-          <summary className="cursor-pointer py-1 text-sm font-semibold">섹션 바로가기</summary>
-          <IndexList />
-        </details>
-        <div className="hidden lg:block">
-          <IndexList />
-        </div>
-      </nav>
-      <div className="grid min-w-0 gap-10 [&_section]:scroll-mt-6">
+    <div className="grid gap-6">
+      <div>
+        <h1>설정</h1>
         <div role="alert">{error && <ErrorText>{error}</ErrorText>}</div>
+      </div>
+      <SectionIndex label="설정 섹션" sections={SECTIONS}>
         <AllowlistForm
           allowlist={s.allowlist}
           selfEmail={operator.email}
@@ -113,16 +95,19 @@ export function SettingsPage({ now = new Date() }: { now?: Date }) {
           onAdd={act.addSample}
           onDelete={guard(act.deleteSample)}
         />
-        <PhrasesForm
-          maxItems={limits.bannedPhrasesMax}
-          values={s.bannedPhrases}
-          onSave={(v) => save({ bannedPhrases: v })}
-        />
-        <DomainsForm
-          maxItems={limits.newsDomainsMax}
-          values={s.newsDomains}
-          onSave={(v) => save({ newsDomains: v })}
-        />
+        {/* 둘 다 한 줄 한 항목 목록이라 넓은 화면에서는 나란히 둔다. */}
+        <div className="grid gap-10 xl:grid-cols-2">
+          <PhrasesForm
+            maxItems={limits.bannedPhrasesMax}
+            values={s.bannedPhrases}
+            onSave={(v) => save({ bannedPhrases: v })}
+          />
+          <DomainsForm
+            maxItems={limits.newsDomainsMax}
+            values={s.newsDomains}
+            onSave={(v) => save({ newsDomains: v })}
+          />
+        </div>
         <CapForm
           capUsd={s.monthlyCapUsd}
           spentUsd={spentUsd}
@@ -132,7 +117,7 @@ export function SettingsPage({ now = new Date() }: { now?: Date }) {
         <AutoScheduleForm value={effectiveAutoSchedule(s)} onSave={act.saveAutoSchedule} />
         <LimitsForm stored={storedLimits(s)} onSave={act.saveLimits} />
         <MetaConnectionPanel now={now} />
-      </div>
+      </SectionIndex>
     </div>
   );
 }

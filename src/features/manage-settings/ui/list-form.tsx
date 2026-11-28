@@ -94,11 +94,11 @@ export function ListForm({ id, title, label, hint, values, onSave, ...limits }: 
   const inputId = `${uid}-text`;
   const errorId = `${uid}-error`;
   return (
-    <section aria-labelledby={id} className="grid gap-4">
+    <section aria-labelledby={id} className="grid content-start gap-4">
       <h2 id={id} className="text-base">
         {title}
       </h2>
-      <form onSubmit={handleSubmit(submit)} noValidate className="grid max-w-3xl gap-2">
+      <form onSubmit={handleSubmit(submit)} noValidate className="grid gap-2">
         <Label htmlFor={inputId}>{label}</Label>
         <Textarea
           id={inputId}

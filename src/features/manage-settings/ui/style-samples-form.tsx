@@ -80,63 +80,76 @@ export function StyleSamplesForm({ samples, maxChars, onAdd, onDelete }: Props) 
       {samples.length === 0 ? (
         <p className="text-sm text-muted">등록한 샘플이 없습니다.</p>
       ) : (
-        <ul className="grid gap-3">
+        <ul className="border-b border-line">
           {samples.map((s) => (
-            <li key={s.id} className="grid gap-1.5 border-t border-line pt-3">
-              <p className="text-[13px] font-semibold">{CHANNEL_LABELS[s.channel]}</p>
-              <p className="max-w-prose whitespace-pre-wrap text-sm">{s.text}</p>
-              <ConfirmAction
-                label="삭제"
-                triggerLabel={`${CHANNEL_LABELS[s.channel]} 샘플 삭제: ${s.text.slice(0, 20)}`}
-                className="w-fit"
-                onConfirm={() => remove(s.id)}
-              />
-              <div role="alert">
-                {failed === s.id && (
-                  <ErrorText>샘플을 삭제하지 못했습니다. 다시 시도해 주세요</ErrorText>
-                )}
+            <li
+              key={s.id}
+              className="grid gap-x-4 gap-y-1.5 border-t border-line py-2.5 sm:grid-cols-[6rem_minmax(0,1fr)_auto] sm:items-start"
+            >
+              <p className="text-[13px] font-semibold sm:pt-1">{CHANNEL_LABELS[s.channel]}</p>
+              {/* 긴 샘플은 두 줄까지만 보인다. 전체 글은 생성할 때만 쓴다. */}
+              <p className="line-clamp-2 whitespace-pre-wrap text-sm sm:pt-1">{s.text}</p>
+              <div className="grid justify-items-start gap-1 sm:justify-items-end">
+                <ConfirmAction
+                  label="삭제"
+                  triggerLabel={`${CHANNEL_LABELS[s.channel]} 샘플 삭제: ${s.text.slice(0, 20)}`}
+                  onConfirm={() => remove(s.id)}
+                />
+                <div role="alert">
+                  {failed === s.id && (
+                    <ErrorText>샘플을 삭제하지 못했습니다. 다시 시도해 주세요</ErrorText>
+                  )}
+                </div>
               </div>
             </li>
           ))}
         </ul>
       )}
-      <form onSubmit={handleSubmit(submit)} noValidate className="grid max-w-3xl gap-2">
-        <Label htmlFor={`${uid}-channel`}>채널</Label>
-        <Controller
-          control={control}
-          name="channel"
-          render={({ field }) => (
-            <Select value={field.value} onValueChange={field.onChange}>
-              <SelectTrigger id={`${uid}-channel`}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {Object.entries(CHANNEL_LABELS).map(([k, label]) => (
-                  <SelectItem key={k} value={k}>
-                    {label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          )}
-        />
-        <Label htmlFor={textId}>샘플 본문</Label>
-        <Textarea
-          id={textId}
-          rows={5}
-          aria-invalid={errors.text ? true : undefined}
-          aria-describedby={errors.text ? `${textId}-count ${errorId}` : `${textId}-count`}
-          {...register('text')}
-        />
-        <p id={`${textId}-count`} className="text-[13px] text-muted">
-          {length} / {maxChars}자
-        </p>
+      <form onSubmit={handleSubmit(submit)} noValidate className="grid gap-2">
+        <div className="grid gap-x-4 gap-y-2 sm:grid-cols-[10rem_minmax(0,1fr)]">
+          <div className="grid content-start gap-2">
+            <Label htmlFor={`${uid}-channel`}>채널</Label>
+            <Controller
+              control={control}
+              name="channel"
+              render={({ field }) => (
+                <Select value={field.value} onValueChange={field.onChange}>
+                  <SelectTrigger id={`${uid}-channel`}>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {Object.entries(CHANNEL_LABELS).map(([k, label]) => (
+                      <SelectItem key={k} value={k}>
+                        {label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+            />
+          </div>
+          <div className="grid gap-2">
+            <Label htmlFor={textId}>샘플 본문</Label>
+            <Textarea
+              id={textId}
+              rows={3}
+              aria-invalid={errors.text ? true : undefined}
+              aria-describedby={errors.text ? `${textId}-count ${errorId}` : `${textId}-count`}
+              {...register('text')}
+            />
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center justify-end gap-3">
+          <p id={`${textId}-count`} className="font-mono text-[13px] text-muted">
+            {length} / {maxChars}자
+          </p>
+          <Button type="submit" disabled={isSubmitting}>
+            샘플 추가
+          </Button>
+        </div>
         <div role="alert">
           {errors.text && <ErrorText id={errorId}>{errors.text.message}</ErrorText>}
         </div>
-        <Button type="submit" className="w-fit" disabled={isSubmitting}>
-          샘플 추가
-        </Button>
       </form>
     </section>
   );

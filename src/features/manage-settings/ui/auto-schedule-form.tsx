@@ -179,7 +179,7 @@ export function AutoScheduleForm({
         새 행사를 만들 때 단계별 예정일을 계산하는 기준입니다. 이미 만든 행사의 일정은 바뀌지
         않습니다. 글은 승인 없이 게시되지 않습니다.
       </p>
-      <form onSubmit={submit} noValidate className="grid max-w-3xl gap-4">
+      <form onSubmit={submit} noValidate className="grid gap-4">
         <div>
           {ITEMS.map(({ key, label, anchor, note: text }) => (
             <fieldset key={key} className={`${ROW} min-w-0`}>
