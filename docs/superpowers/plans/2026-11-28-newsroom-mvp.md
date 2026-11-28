@@ -845,6 +845,8 @@ test('수정 결과도 검사를 거친다', async () => {
 - `MetaAccount.expiresAt: string | null` — `null`은 만료 없음. 만료 경고·만료 판정·주간 갱신은 `null`이면 건너뛴다. 기존 문서(문자열)는 그대로 읽힌다.
 - 설정 화면: Instagram 행은 「만료 없음」을 보이고, 연결 폼에 「Instagram 계정 ID」 입력(숫자, 필수, 도움말: 「Meta 앱 대시보드의 Instagram 계정 아래 숫자」)을 더한다.
 
+**구현 메모(2026-11-28):** `GRAPH.instagram`에서 `root`·`meFields`·`refreshGrant`를 지웠다(쓰는 곳이 없다). `fetchMetaAccount`는 Instagram이면 4번째 인자 `accountId`를 `GET /{id}?fields=id,username`으로 조회하고, 라우트가 응답 `id`와 입력 id가 같은지 확인한다. 연결 라우트 본문은 Instagram `{ platform, token, accountId }`(숫자), Threads `{ platform, token }`이다. 갱신 작업은 Threads만 돌며 Instagram은 만료·갱신이 없어 건너뛴다(예전에 저장된 문자열 만료 값이 있어도 갱신하지 않고, 게시 전 판정은 그 값을 그대로 쓴다).
+
 - [ ] **Step 1: 실패하는 테스트.** Instagram 게시가 `graph.facebook.com/v27.0`을 부른다. 연결 라우트가 id·username을 확인해 `expiresAt: null`로 저장한다(id 불일치·형식 오류는 400). `expiresAt: null` 계정은 만료 경고가 없고 주간 갱신에서 건너뛰며 게시 전 만료 판정에서 막히지 않는다. Threads 동작은 그대로다.
 - [ ] **Step 2: FAIL → 구현 → PASS.**
 - [ ] **Step 3: 커밋** `fix(publish): Instagram을 통합 로그인 토큰과 graph.facebook.com으로 게시`
