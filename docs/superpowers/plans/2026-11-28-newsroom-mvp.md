@@ -531,6 +531,9 @@ test('만든 소식 글은 그 주 목요일 정오(서울)에 잡힌다', async
 **Interfaces:**
 - Consumes: `Post`, `PostContent`(Task 2), `runChecks`(Task 7), `PostPreview`(Task 10), `subscribePosts`·`updatePost`(Task 8), `seoulDate`(Task 1)
 - Produces:
+  - `Post.publishMode: 'manual'|'auto'|null`(기본 `null`)와 `Post.checkContext: { info, sources, material }|null`(기본 `null`)를 스키마에 더한다. 글 생성 worker와 주간 소식 작업이 `content`와 함께 `checkContext`를 저장하고, 글 상세의 편집은 이 값(없으면 `{ info: {}, sources: post.sources, material: '' }`)과 현재 운영진 메모·금지 표현으로 `runChecks`를 다시 돌린다.
+  - `subscribePosts({ range: { from, to } })`: `scheduledAt`(없으면 `createdAt`)이 `YYYY-MM-DD` 범위에 드는 글을 구독한다. 달력은 `monthQueryRange(month)`(표 범위를 하루씩 넉넉히)를 쓰고 `firestore.indexes.json`에 `scheduledAt`+`createdAt` 색인을 둔다.
+  - `findLengthIssues`는 캡션 2,200자·스레드 본문 500자 초과도 문제로 알린다.
   - `PostAction = { type: 'approve'; scheduledAt: string; publishMode: 'manual'|'auto' } | { type: 'unapprove' } | { type: 'reject' } | { type: 'markPosted'; urls: { instagram?: string; threads?: string } } | { type: 'edit'; content: PostContent; issues: string[] }`
   - `transition(post: Post, action: PostAction): Post` — 허용되지 않은 전이는 `TransitionError`. `approve`는 `draft`·`needsRecheck`에서 `issues`가 비어 있을 때만. `unapprove`는 `approved`→`draft`. `reject`는 `posted`·`generating`이 아닐 때. `markPosted`는 `approved`에서, URL이 하나 이상이고 모두 `isValidPostUrl`일 때. `edit`은 `posted`·`generating`이 아닐 때이고 상태를 `draft`로 바꾼다.
   - `isValidPostUrl(channel: 'instagram'|'threads', url: string): boolean` — 인스타는 `https://www.instagram.com/p/` 또는 `/reel/`, 스레드는 `https://www.threads.com/@` 또는 `https://www.threads.net/@`로 시작하고 `/post/`를 포함
@@ -561,7 +564,7 @@ test('2026년 12월 표는 11월 30일(월)에서 시작한다', () => {
 - [ ] **Step 2: FAIL 확인 → 구현 → PASS 확인**
 - [ ] **Step 3: 컴포넌트 테스트를 쓴다.** (a) `PublishCalendar`는 `table`과 `caption`(「2026년 12월 발행 일정」), 요일 `th`(`scope="col"`)를 갖고, 날짜 칸의 글 링크 이름에 상태 글자가 들어간다(예 「Builder Day 후기 — 승인」). 「이전 달」「다음 달」 버튼이 `calendarMonthAtom`을 바꾼다. (b) `ApprovalActions`는 `issues`가 있으면 「승인」 버튼이 `aria-disabled`이고 `aria-describedby`로 문제 목록에 연결된다.
 - [ ] **Step 4: FAIL 확인 → 구현 → PASS 확인**
-- [ ] **Step 5: 글 상세 화면을 만든다.** `h1`에 글 제목(행사명+단계 또는 소식 제목), `section`: 「미리보기」(`PostPreview`), 「편집」(슬라이드 제목·본문·대체 텍스트, 캡션, 스레드 본문. 저장 시 `runChecks`로 `issues`를 다시 계산해 `edit`), 「검사 결과」, 「출처」, 「승인」(예약 일시 입력과 「승인」「승인 취소」「반려」「다시 만들기」), 「게시 기록」(인스타·스레드 URL 입력과 「게시 완료로 기록」).
+- [ ] **Step 5: 글 상세 화면을 만든다.** `h1`에 글 제목(행사명+단계 또는 소식 제목), `section`: 「미리보기」(`PostPreview`), 「편집」(슬라이드 제목·본문·대체 텍스트, 캡션, 스레드 본문. 저장 시 `runChecks`로 `issues`를 다시 계산해 `edit`), 「검사 결과」, 「출처」, 「승인」(예약 일시 입력, 발행 방식 「직접 올리기」「자동 발행」(자동 발행은 Task 17 전까지 비활성), 「승인」「승인 취소」「반려」「다시 만들기」(행사 글만)), 「게시 기록」(인스타·스레드 URL 입력과 「게시 완료로 기록」).
 - [ ] **Step 6: 커밋** `feat(posts): 발행 캘린더와 승인 흐름 추가`
 
 ---
