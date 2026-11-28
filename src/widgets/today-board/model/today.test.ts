@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { addSeoulDays, failedRecently, isUsageNearCap, todayRanges } from './today';
+import { failedRecently, isUsageNearCap, todayRanges } from './today';
 
 const now = new Date('2026-11-28T10:00:00+09:00'); // 토요일
 
@@ -10,7 +10,6 @@ test('오늘 화면의 기간은 서울 날짜로 계산한다', () => {
     events: { from: '2026-11-28', to: '2026-12-29' },
     meetings: { from: '2026-11-28', to: '2026-12-06' },
   });
-  expect(addSeoulDays('2026-12-31', 1)).toBe('2027-01-01');
 });
 
 test('월 한도의 80%부터 경고한다', () => {

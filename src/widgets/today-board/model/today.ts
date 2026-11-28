@@ -1,11 +1,6 @@
-import { seoulDate, seoulWeekRange } from '@/shared/lib/date';
+import { addSeoulDays, seoulDate, seoulWeekRange } from '@/shared/lib/date';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-
-/** 서울 날짜(`YYYY-MM-DD`)에 `days`일을 더한다. 서울은 일광절약시간이 없다. */
-export function addSeoulDays(date: string, days: number): string {
-  return seoulDate(new Date(Date.parse(`${date}T00:00:00+09:00`) + days * DAY_MS).toISOString());
-}
 
 /** 오늘 화면이 읽는 기간. `to`는 모두 제외 경계다. */
 export function todayRanges(now: Date) {
