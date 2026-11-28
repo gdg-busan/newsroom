@@ -27,7 +27,8 @@ export function EventsListPage() {
       <div>
         <Button type="button" onClick={onCreate}>
           새 행사
-        </Button>
+        </Button>{' '}
+        <Link href="/meetings/new">새 회의</Link>
       </div>
       {error && <p role="alert">{error}</p>}
       {events.isError ? (

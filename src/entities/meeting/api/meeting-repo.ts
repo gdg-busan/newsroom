@@ -1,6 +1,23 @@
-import { collection, onSnapshot, query, where } from 'firebase/firestore';
+import {
+  addDoc,
+  collection,
+  doc,
+  onSnapshot,
+  orderBy,
+  query,
+  runTransaction,
+  updateDoc,
+  where,
+} from 'firebase/firestore';
 import { getDb } from '@/shared/lib/firebase';
-import { type Meeting, meetingSchema } from '../model/schema';
+import { canEditBlock, LOCK_MS } from '../model/lock';
+import {
+  type Block,
+  blockSchema,
+  type Meeting,
+  meetingSchema,
+  type SectionKey,
+} from '../model/schema';
 
 /** `eventId`가 같은 회의을 구독한다. 문서가 스키마에 맞지 않으면 `onError`로 알린다. */
 export function subscribeMeetings(
@@ -19,4 +36,97 @@ export function subscribeMeetings(
     },
     onError,
   );
+}
+
+type OnData<T> = (data: T) => void;
+type OnError = (e: Error) => void;
+
+/** 문서가 없으면 `null`. */
+export function subscribeMeeting(id: string, onData: OnData<Meeting | null>, onError: OnError) {
+  return onSnapshot(
+    doc(getDb(), 'meetings', id),
+    (snap) => {
+      try {
+        onData(snap.exists() ? meetingSchema.parse({ ...snap.data(), id: snap.id }) : null);
+      } catch (e) {
+        onError(e as Error);
+      }
+    },
+    onError,
+  );
+}
+
+export function subscribeBlocks(meetingId: string, onData: OnData<Block[]>, onError: OnError) {
+  return onSnapshot(
+    query(collection(getDb(), 'meetings', meetingId, 'blocks'), orderBy('order')),
+    (snap) => {
+      try {
+        onData(snap.docs.map((d) => blockSchema.parse({ ...d.data(), id: d.id })));
+      } catch (e) {
+        onError(e as Error);
+      }
+    },
+    onError,
+  );
+}
+
+export async function createMeeting(input: Omit<Meeting, 'id' | 'status'>): Promise<string> {
+  const ref = await addDoc(collection(getDb(), 'meetings'), { ...input, status: 'open' });
+  return ref.id;
+}
+
+export async function addBlock(
+  meetingId: string,
+  section: SectionKey,
+  email: string,
+): Promise<string> {
+  const block: Omit<Block, 'id'> = {
+    section,
+    order: Date.now(),
+    text: '',
+    authorEmail: email,
+    updatedAt: Date.now(),
+    editingBy: null,
+    editingUntil: null,
+  };
+  const ref = await addDoc(collection(getDb(), 'meetings', meetingId, 'blocks'), block);
+  return ref.id;
+}
+
+const blockRef = (meetingId: string, blockId: string) =>
+  doc(getDb(), 'meetings', meetingId, 'blocks', blockId);
+
+/** 트랜잭션 안에서 잠겨 있지 않은지 확인하고 잠근다. 다른 사람이 편집 중이면 `false`. */
+export function claimBlock(meetingId: string, blockId: string, email: string): Promise<boolean> {
+  const ref = blockRef(meetingId, blockId);
+  return runTransaction(getDb(), async (tx) => {
+    const block = blockSchema.parse({ ...(await tx.get(ref)).data(), id: blockId });
+    const now = Date.now();
+    if (!canEditBlock(block, email, now)) return false;
+    tx.update(ref, { editingBy: email, editingUntil: now + LOCK_MS });
+    return true;
+  });
+}
+
+export function saveBlockText(
+  meetingId: string,
+  blockId: string,
+  text: string,
+  email: string,
+): Promise<void> {
+  return updateDoc(blockRef(meetingId, blockId), {
+    text,
+    authorEmail: email,
+    updatedAt: Date.now(),
+  });
+}
+
+/** 본인이 잠근 블록만 푼다. */
+export function releaseBlock(meetingId: string, blockId: string, email: string): Promise<void> {
+  const ref = blockRef(meetingId, blockId);
+  return runTransaction(getDb(), async (tx) => {
+    if ((await tx.get(ref)).data()?.editingBy === email) {
+      tx.update(ref, { editingBy: null, editingUntil: null });
+    }
+  });
 }
