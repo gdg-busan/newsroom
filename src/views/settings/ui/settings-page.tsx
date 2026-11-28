@@ -6,7 +6,7 @@ import {
   AllowlistForm,
   CapForm,
   DomainsForm,
-  MetaConnectionStatus,
+  MetaConnectionPanel,
   PhrasesForm,
   StyleSamplesForm,
   usageSummary,
@@ -83,7 +83,7 @@ export function SettingsPage({ now = new Date() }: { now?: Date }) {
         byKind={byKind}
         onSave={(v) => save({ monthlyCapUsd: v })}
       />
-      <MetaConnectionStatus now={now} />
+      <MetaConnectionPanel now={now} />
     </div>
   );
 }

@@ -6,7 +6,7 @@ vi.mock('@/shared/lib/firebase', () => ({
   getClientAuth: () => ({ currentUser: { getIdToken: async () => 'id' } }),
 }));
 
-import { MetaConnectionStatus } from './meta-connection-form';
+import { MetaConnectionPanel } from './meta-connection-form';
 
 const fetchMock = vi.fn();
 const NOW = new Date('2026-11-28T00:00:00Z');
@@ -16,7 +16,7 @@ function renderStatus(status: unknown) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <MetaConnectionStatus now={NOW} />
+      <MetaConnectionPanel now={NOW} />
     </QueryClientProvider>,
   );
 }

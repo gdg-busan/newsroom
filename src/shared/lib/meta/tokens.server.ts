@@ -56,7 +56,7 @@ export async function writeMetaAccount(
 }
 
 /**
- * 저장된 토큰이 `prevToken` 그대로일 때만 바꾼다. 갱신 중에 운영진이 다시 연결했으면 새 연결을 덮지 않는다.
+ * 저장된 토큰이 `prevToken` 그대로일 때만 바꾼다. 갱신 중에 토큰을 다시 넣었으면 새 연결을 덮지 않는다.
  * 바꿨으면 `true`.
  */
 export async function replaceMetaAccountIf(

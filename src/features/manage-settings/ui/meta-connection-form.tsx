@@ -23,7 +23,7 @@ function Stamp({ iso }: { iso: string }) {
 }
 
 /** 설정의 「Meta 연결」. 연결은 개발 담당이 서버에서 하므로 상태만 보인다. */
-export function MetaConnectionStatus({ now = new Date() }: { now?: Date }) {
+export function MetaConnectionPanel({ now = new Date() }: { now?: Date }) {
   const connection = useMetaConnection();
   return (
     <section aria-labelledby="sec-meta" className="grid gap-6">
