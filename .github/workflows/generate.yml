@@ -1,0 +1,28 @@
+name: Generate post
+
+on:
+  workflow_dispatch:
+    inputs:
+      postId:
+        description: 글 문서 ID
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency: generate-${{ inputs.postId }}
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: jdx/mise-action@v2
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm tsx scripts/run-generation.ts --postId "$POST_ID"
+        env:
+          POST_ID: ${{ inputs.postId }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}

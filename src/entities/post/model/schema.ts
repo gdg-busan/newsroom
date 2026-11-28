@@ -1,0 +1,152 @@
+import { z } from 'zod';
+import { PUBLIC_FIELD_KEYS } from '@/entities/event/@x/post';
+
+export const EVENT_STAGES = [
+  'recruitOpen',
+  'speakerCall',
+  'deadlineReminder',
+  'dayBefore',
+  'review',
+] as const;
+export type EventStage = (typeof EVENT_STAGES)[number];
+
+export const STAGE_LABELS: Record<EventStage, string> = {
+  recruitOpen: '모집 오픈',
+  speakerCall: '발표자 모집',
+  deadlineReminder: '마감 리마인드',
+  dayBefore: '전날 안내',
+  review: '후기',
+};
+
+export const POST_STATUSES = [
+  'generating',
+  'draft',
+  'needsRecheck',
+  'approved',
+  'posted',
+  'rejected',
+  'failed',
+] as const;
+export const postStatusSchema = z.enum(POST_STATUSES);
+export type PostStatus = z.infer<typeof postStatusSchema>;
+
+export const STATUS_LABELS: Record<PostStatus, string> = {
+  generating: '만드는 중',
+  draft: '초안',
+  needsRecheck: '재확인 필요',
+  approved: '승인',
+  posted: '게시 완료',
+  rejected: '반려',
+  failed: '실패',
+};
+
+/** 카드에 글이 다 들어가도록 거는 제한. `findLengthIssues`가 검사하고 프롬프트에도 같은 값을 적는다. */
+export const SLIDE_TITLE_MAX = 40;
+export const SLIDE_BODY_MAX = 180;
+export const SLIDE_BODY_MAX_PARAGRAPHS = 2;
+/** Instagram 캡션 2,200자, Threads 글 500자. */
+export const CAPTION_MAX = 2200;
+export const THREADS_MAX = 500;
+
+/** 본문 문단 수. 문단은 빈 줄로 나눈다. */
+export const bodyParagraphCount = (body: string) => body.split(/\n\s*\n/).filter(Boolean).length;
+
+// 저장된 글은 구조만 본다. 운영진이 고친 글이 읽히지 않으면 안 되므로 빈 값·긴 값도 읽고,
+// 내용 규칙은 `runChecks`가 문제로 알린다.
+export const slideSchema = z.object({ title: z.string(), body: z.string(), alt: z.string() });
+export type Slide = z.infer<typeof slideSchema>;
+
+export const postContentSchema = z.object({
+  instagram: z.object({ slides: z.array(slideSchema).min(3).max(5), caption: z.string() }),
+  threads: z.object({ text: z.string() }),
+});
+
+/**
+ * Claude 생성 결과 전용. 저장된 글을 읽는 데는 `postContentSchema`를 쓴다.
+ * 길이 제한은 여기서 거부하지 않는다. 형식 오류는 다시 시도 없이 생성 작업을 실패시키므로
+ * `runChecks`의 길이 문제로 보고 다시 쓰기로 고친다.
+ */
+export const generatedContentSchema = postContentSchema.extend({
+  instagram: postContentSchema.shape.instagram.extend({
+    slides: z
+      .array(
+        slideSchema.extend({
+          alt: z.string().min(1),
+          title: z.string().min(1),
+          body: z.string().min(1),
+        }),
+      )
+      .min(3)
+      .max(5),
+  }),
+});
+export type PostContent = z.infer<typeof postContentSchema>;
+
+/** AI 수정 요청이 고치는 범위. `slide.index`는 0부터다. */
+export const revisionScopeSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('all') }),
+  z.object({ kind: z.literal('slide'), index: z.number().int().min(0) }),
+  z.object({ kind: z.literal('caption') }),
+  z.object({ kind: z.literal('threads') }),
+]);
+export type RevisionScope = z.infer<typeof revisionScopeSchema>;
+
+export const revisionLogEntrySchema = z.object({
+  at: z.string(),
+  by: z.string(),
+  scope: revisionScopeSchema,
+  instruction: z.string(),
+});
+export type RevisionLogEntry = z.infer<typeof revisionLogEntrySchema>;
+
+/** 수정 기록은 최근 이 건수만 남긴다. */
+export const REVISION_LOG_MAX = 20;
+
+export const postSchema = z.object({
+  id: z.string(),
+  kind: z.enum(['event', 'news']),
+  eventId: z.string().nullable(),
+  stage: z.enum(EVENT_STAGES).nullable(),
+  status: postStatusSchema,
+  scheduledAt: z.string().nullable(),
+  createdAt: z.string(),
+  usedFields: z.array(z.enum(PUBLIC_FIELD_KEYS)),
+  content: postContentSchema.nullable(),
+  sources: z.array(z.string()),
+  issues: z.array(z.string()),
+  publishedUrls: z.object({ instagram: z.string().optional(), threads: z.string().optional() }),
+  operatorMemo: z.string(),
+  error: z.string().nullable(),
+  /** `generating`으로 바꾼 시각(ISO). 작업이 멈췄는지 판단하는 기준이다. */
+  generationStartedAt: z.string().nullable().default(null),
+  /** 마지막으로 쓴 시각(ISO). 보던 글이 그사이 바뀌었는지 알아내는 데 쓴다. */
+  updatedAt: z.string().nullable().default(null),
+  /** 승인할 때 고른 발행 방식. 승인 전에는 `null`. */
+  publishMode: z.enum(['manual', 'auto']).nullable().default(null),
+  /** 글을 만들 때 쓴 재료. 운영진이 고친 뒤 `runChecks`를 다시 돌리는 데 쓴다. */
+  checkContext: z
+    .object({
+      info: z.partialRecord(z.enum(PUBLIC_FIELD_KEYS), z.string()),
+      sources: z.array(z.string()),
+      material: z.string(),
+    })
+    .nullable()
+    .default(null),
+  /** AI 수정 직전의 내용. 한 단계만 남기고, 되돌리면 비운다. */
+  previousContent: postContentSchema.nullable().default(null),
+  revisionLog: z.array(revisionLogEntrySchema).default([]),
+});
+export type Post = z.infer<typeof postSchema>;
+
+/** GitHub Actions 작업 제한(30분)에 여유를 더한 시간. 이보다 오래 `generating`이면 멈춘 것으로 본다. */
+export const GENERATION_STALE_MS = 35 * 60 * 1000;
+
+/** `generating`인데 시작 시각이 없거나 `GENERATION_STALE_MS`를 넘겼다. */
+export function isStaleGeneration(
+  post: Pick<Post, 'status' | 'generationStartedAt'>,
+  now = Date.now(),
+): boolean {
+  if (post.status !== 'generating') return false;
+  const started = post.generationStartedAt ? Date.parse(post.generationStartedAt) : Number.NaN;
+  return Number.isNaN(started) || now - started > GENERATION_STALE_MS;
+}

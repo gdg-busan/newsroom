@@ -140,7 +140,7 @@ test('useFirestoreQuery는 구독 데이터를 캐시에 넣고 언마운트 시
   - `entities/event`: `PUBLIC_FIELD_KEYS = ['name','date','startTime','venue','signupUrl','topic','goals','audience','capacity','program','speakers'] as const`, `PublicFieldKey`, `PUBLIC_FIELD_LABELS: Record<PublicFieldKey, string>`(「행사명」「날짜」「시작 시각」「장소」「신청 링크」「주제」「목표」「참가 대상」「정원」「프로그램」「연사·세션」), `PublicField = { value: string; confirmed: boolean }`, `Event = { id; title: string; status: 'planning'|'open'|'done'; public: Record<PublicFieldKey, PublicField>; purpose: string; retro: string; surveySummary: string; createdAt: string }`, `EventOps = { budget: string; contacts: string; notes: string }`(경로 `events/{id}/private/ops`)
   - `entities/meeting`: `SECTION_KEYS = ['followUp','newBusiness','memo','nextWeek','todo'] as const`, `SectionKey`, `SECTION_LABELS`(「지난 회의 팔로우업」「새 비즈니스」「메모」「다음주 정해야하는거」「TODO」), `Meeting = { id; eventId: string|null; title: string; heldAt: string; attendees: string[]; status: 'open'|'closed' }`, `Block = { id; section: SectionKey; order: number; text: string; authorEmail: string; updatedAt: number; editingBy: string|null; editingUntil: number|null }`(경로 `meetings/{id}/blocks/{blockId}`)
   - `entities/task`: `Task = { id; title: string; assigneeEmail: string|null; due: string|null; status: 'open'|'done'|'onHold'; eventId: string|null; meetingId: string; carriedFrom: string[] }`
-  - `entities/post`: `EVENT_STAGES = ['recruitOpen','speakerCall','deadlineReminder','dayBefore','review'] as const`, `EventStage`, `STAGE_LABELS`(「모집 오픈」「발표자 모집」「마감 리마인드」「전날 안내」「후기」), `PostStatus = 'generating'|'draft'|'needsRecheck'|'approved'|'posted'|'rejected'|'failed'`, `STATUS_LABELS`(「만드는 중」「초안」「재확인 필요」「승인」「게시 완료」「반려」「실패」), `Slide = { title: string; body: string; alt: string }`, `PostContent = { instagram: { slides: Slide[] /* 3~5장 */; caption: string }; threads: { text: string } }`, `Post = { id; kind: 'event'|'news'; eventId: string|null; stage: EventStage|null; status: PostStatus; scheduledAt: string|null; createdAt: string; usedFields: PublicFieldKey[]; content: PostContent|null; sources: string[]; issues: string[]; publishedUrls: { instagram?: string; threads?: string }; operatorMemo: string; error: string|null }`
+  - `entities/post`: `EVENT_STAGES = ['recruitOpen','speakerCall','deadlineReminder','dayBefore','review'] as const`, `EventStage`, `STAGE_LABELS`(「모집 오픈」「발표자 모집」「마감 리마인드」「전날 안내」「후기」), `PostStatus = 'generating'|'draft'|'needsRecheck'|'approved'|'posted'|'rejected'|'failed'`, `STATUS_LABELS`(「만드는 중」「초안」「재확인 필요」「승인」「게시 완료」「반려」「실패」), `Slide = { title: string; body: string; alt: string }`(저장된 글의 스키마 `postContentSchema`는 구조(3~5장, 문자열 필드)만 보고 빈 값도 읽는다. 빈 제목·본문·alt는 `runChecks`(`findEmptyFields`, `findMissingAlt`)가 문제로 알린다. 비어 있지 않은 값은 생성 결과용 `generatedContentSchema`만 요구한다), `PostContent = { instagram: { slides: Slide[] /* 3~5장 */; caption: string }; threads: { text: string } }`, `Post = { id; kind: 'event'|'news'; eventId: string|null; stage: EventStage|null; status: PostStatus; scheduledAt: string|null; createdAt: string; usedFields: PublicFieldKey[]; content: PostContent|null; sources: string[]; issues: string[]; publishedUrls: { instagram?: string; threads?: string }; operatorMemo: string; error: string|null }`
   - `entities/settings`: `Settings = { allowlist: string[]; bannedPhrases: string[]; newsDomains: string[]; monthlyCapUsd: number /* 기본 100 */ }`(경로 `config/settings`)
   - `entities/style-sample`: `StyleSample = { id; channel: 'instagram'|'threads'; text: string }`
   - `db`, `auth`(client.ts, `NEXT_PUBLIC_USE_EMULATORS`면 에뮬레이터 연결), `adminDb()`, `adminAuth()`(admin.server.ts)
@@ -366,6 +366,7 @@ test('한도를 넘으면 API를 부르지 않는다', async () => {
 - Consumes: `ClaudeCaller`(Task 5), `PostContent`, `StyleSample`, `PublicFieldKey`(Task 2)
 - Produces:
   - `DEFAULT_BANNED_PHRASES: string[]` — 최소 `결론적으로`, `이를 통해`, `정리하자면`, `시사하는 바가 크다`, `할 때입니다`, `중요한 것은`, `핵심은`, `에 있어서`, `게임 체인저`, `혁신적인`, `놀라운`
+  - 카드 글자 수 제한(제목 40자, 본문 180자·두 문단)은 `findLengthIssues(c): string[]`에만 둔다. 생성 결과 전용 `generatedContentSchema`(Task 2의 `entities/post`)는 비어 있지 않은 값과 3~5장만 요구하고 길이로 거부하지 않는다. 스키마 오류는 다시 시도 없이 생성 작업을 실패시키기 때문이다. `findLengthIssues`는 `runChecks`에 들어가 생성 결과가 넘치면 다시 쓰기 단계에 문제로 넘기고, 편집으로 넘친 글은 승인 전에 문제로 보이게 한다. 저장된 글은 제한을 넘어도 읽힌다. 프롬프트(`prompts.ts`)에도 같은 값을 적는다.
   - `allText(c: PostContent): string` — 슬라이드 제목·본문, 캡션, 스레드 본문을 이은 문자열(`alt` 제외)
   - `findBannedPhrases(text: string, phrases: string[]): string[]`
   - `findFactMismatches(text: string, info: Partial<Record<PublicFieldKey,string>>, allowedUrls: string[]): string[]` — 본문의 `M월 D일`·`M/D`·`YYYY-MM-DD` 날짜가 `info.date`와 다르면 문제, 본문 URL이 `info.signupUrl`과 `allowedUrls` 어디에도 없으면 문제
@@ -411,7 +412,7 @@ test('제목을 그대로 쓴 대체 텍스트를 찾는다', () => {
 ### Task 8: 행사 글 생성 작업
 
 **Files:**
-- Create: `src/features/generate-post/model/material.ts`, `src/features/generate-post/api/run-generation.server.ts`, `src/features/generate-post/api/request-generation.server.ts`, `src/features/generate-post/api/use-request-generation.ts`, `src/features/generate-post/ui/stage-posts.tsx`, `src/entities/post/api/post-repo.ts`, `app/api/posts/generate/route.ts`, `scripts/run-generation.ts`, `.github/workflows/generate.yml`
+- Create: `src/features/generate-post/model/material.ts`, `src/features/generate-post/api/run-generation.server.ts`, `src/features/generate-post/api/request-generation.server.ts`, `src/features/generate-post/api/use-request-generation.ts`, `src/features/generate-post/ui/stage-posts.tsx`, `src/entities/post/api/post-repo.ts`, `app/api/posts/generate/route.ts`, `scripts/run-generation.ts`, `.github/workflows/generate.yml`(`permissions: contents: read`)
 - Test: `src/features/generate-post/model/material.test.ts`, `src/features/generate-post/api/run-generation.server.test.ts`, `app/api/posts/generate/route.test.ts`, `src/features/generate-post/ui/stage-posts.test.tsx`
 
 **Interfaces:**
@@ -419,10 +420,11 @@ test('제목을 그대로 쓴 대체 텍스트를 찾는다', () => {
 - Produces:
   - `buildEventMaterial(event: Event, stage: EventStage): { material: string; info: Partial<Record<PublicFieldKey,string>>; usedFields: PublicFieldKey[] }` — `info`는 `confirmedPublicInfo`, `material`은 단계 이름·`purpose`·(`review`일 때만) `retro`·`surveySummary`. `EventOps`는 인자로 받지 않는다.
   - `post-repo.ts`: `subscribePosts(filter: { eventId?: string; month?: string })`, `subscribePost(id)`, `updatePost(id, patch)`
-  - `requestGeneration(input: { eventId: string; stage: EventStage; postId?: string; operatorMemo?: string }, deps): Promise<{ postId: string }>` — 글 문서를 `status: 'generating'`으로 만들거나 바꾸고 GitHub API `POST /repos/gdg-busan/newsroom/actions/workflows/generate.yml/dispatches`(`ref: 'main'`, `inputs.postId`)를 부른다.
-  - `POST /api/posts/generate` → `202 { postId }`
-  - `runGeneration(postId: string, deps): Promise<void>` — 성공하면 `content`·`issues`·`usedFields`를 쓰고 `status: 'draft'`, `error: null`. 실패하면 기존 `content`를 그대로 두고 `status: 'failed'`, `error`에 사유를 쓴다.
-  - `StagePosts({ event })` — 단계별 글 상태와 버튼
+  - `requestGeneration(input: { eventId: string; stage: EventStage; postId?: string; operatorMemo?: string }, deps): Promise<{ postId: string }>` — 글 ID는 `${eventId}__${stage}`로 고정이다(행사·단계마다 글 하나). `postId`를 주면 이 값과 같아야 하고, 행사가 없거나 다르면 `GenerationTargetError`다. 글 문서를 트랜잭션 안에서 `status: 'generating'`, `generationStartedAt`(ISO)으로 만들거나 바꾸고(기존 `content`는 지우지 않는다) GitHub API `POST /repos/gdg-busan/newsroom/actions/workflows/generate.yml/dispatches`(`ref: 'main'`, `inputs.postId`)를 부른다. `generating`이고 `generationStartedAt`이 35분 이내면 `GenerationConflictError`다. 35분을 넘기거나 시작 시각이 없으면 멈춘 작업(`isStaleGeneration`)으로 보고 다시 요청할 수 있다. dispatch가 실패하면 이전 상태(멈춘 작업이었으면 `failed`)로 되돌리고 `error`를 남긴다.
+  - `POST /api/posts/generate` → `202 { postId }`. 오류: 401·400(잘못된 요청)·404(행사·글 없음)·409(작업 중)·502(dispatch 실패)
+  - 환경 변수: Actions worker는 `FIREBASE_SERVICE_ACCOUNT_JSON`·`ANTHROPIC_API_KEY`만 받는다. `serverEnv()`는 `CARD_SIGNING_SECRET`·`GITHUB_DISPATCH_TOKEN`·`APP_BASE_URL`을 optional로 읽고, 쓰는 쪽은 `env.server.ts`의 `cardSigningSecret()`·`githubDispatchToken()`·`appBaseUrl()`로 받아 없으면 바로 던진다.
+  - `runGeneration(postId: string, deps): Promise<void>` — 성공하면 `content`·`issues`·`usedFields`를 쓰고 `status: 'draft'`, `error: null`, `generationStartedAt: null`. 실패하면 기존 `content`를 그대로 두고 `status: 'failed'`, `error`에 사유를 쓴다.
+  - `StagePosts({ event })` — 단계별 글 상태와 버튼. 멈춘 작업이면 「작업이 멈춘 것 같습니다. 다시 만들 수 있습니다」를 보이고 버튼을 다시 연다. 메모 입력의 이름은 「{단계} 운영진 메모(선택)」이다.
 
 - [ ] **Step 1: 실패하는 재료 테스트를 쓴다.**
 
@@ -464,8 +466,8 @@ test('회고와 만족도는 후기 단계에서만 쓴다', () => {
   - `shouldSkipNewsWeek(posts: Post[], range: { start: string; end: string }): boolean` — 그 주에 `kind: 'event'`이고 `status`가 `rejected`가 아니며 `scheduledAt`이 그 주 안인 글이 있으면 참
   - `DEFAULT_NEWS_DOMAINS = ['blog.google','developers.googleblog.com','android-developers.googleblog.com','firebase.blog','ai.google.dev','deepmind.google','openai.com','anthropic.com']`
   - `NewsCandidate = { title: string; url: string; publishedAt: string; whatChanged: string; whyItMatters: string; tryThisWeek: string }`
-  - `collectNews(caller: ClaudeCaller, opts: { domains: string[]; since: string }): Promise<{ picked: NewsCandidate|null; candidates: NewsCandidate[] }>` — 도구는 `{ type: 'web_search_20260209', name: 'web_search', allowed_domains: domains }`, `{ type: 'web_fetch_20260209', name: 'web_fetch' }`. 고른 URL이 후보에 없거나 도메인 밖이면 `picked: null`
-  - `runWeeklyNews(deps, now: Date): Promise<'skipped-event-week'|'skipped-budget'|'skipped-no-topic'|'created'>` — 만들면 `kind: 'news'`, `status: 'draft'`, `scheduledAt`은 그 주 목요일 12:00(서울), `sources: [picked.url]`
+  - `collectNews(caller: ClaudeCaller, opts: { domains: string[]; since: string }): Promise<{ picked: NewsCandidate|null; candidates: NewsCandidate[] }>` — 도구는 `{ type: 'web_search_20260209', name: 'web_search', allowed_domains: domains, max_uses: 8 }`, `{ type: 'web_fetch_20260209', name: 'web_fetch', allowed_domains: domains, max_uses: 6 }`. 고른 URL이 후보에 없거나 도메인(하위 도메인 포함) 밖이거나 `publishedAt`이 `YYYY-MM-DD` 형식이 아니면 응답 형식 오류, `since`보다 앞서거나 내일보다 뒤면 `picked: null`
+  - `runWeeklyNews(deps, now: Date): Promise<'skipped-event-week'|'skipped-already-created'|'skipped-budget'|'skipped-no-topic'|'created'>` — 같은 주에 `kind: 'news'` 글이 이미 있으면 `skipped-already-created`. 반려(`rejected`)된 소식 글은 세지 않아 다시 실행하면 새로 고른다. `deps`는 `{ caller, generatePost, loadPosts, loadContext, getSpentAndCap, savePost }`다. feature끼리 import할 수 없어 `generatePost`와 `loadContext`는 `scripts/weekly-news.ts`가 넘긴다. `loadContext`는 `src/features/generate-post/api/load-context.server.ts`의 `loadGenerationContext(db)`(문체 샘플·금지 표현·`newsDomains`)이고 `runGeneration`도 같이 쓴다. 설정 값이 없거나 빈 배열이면 `DEFAULT_BANNED_PHRASES`·`DEFAULT_NEWS_DOMAINS`로 대체한다. `DEFAULT_NEWS_DOMAINS`는 `@/entities/settings`에 둔다. 만들면 `kind: 'news'`, `status: 'draft'`, `scheduledAt`은 그 주 목요일 12:00(서울), `sources: [picked.url]`
 
 - [ ] **Step 1: 실패하는 테스트를 쓴다.**
 
@@ -501,7 +503,7 @@ test('만든 소식 글은 그 주 목요일 정오(서울)에 잡힌다', async
 ### Task 10: 카드 이미지와 글 미리보기
 
 **Files:**
-- Create: `src/shared/lib/cards/sign.server.ts`, `src/entities/post/ui/card-template.tsx`, `src/widgets/post-preview/`, `app/api/cards/[postId]/[slide]/route.tsx`, `public/fonts/Pretendard-Regular.otf`, `public/fonts/Pretendard-Bold.otf`, `public/fonts/LICENSE.txt`
+- Create: `src/shared/lib/cards/sign.server.ts`, `src/entities/post/ui/card-template.tsx`, `src/widgets/post-preview/`, `app/api/cards/[postId]/[slide]/route.tsx`, `src/entities/post/api/render-card.server.tsx`, `src/entities/post/ui/card-logo.tsx`, `public/fonts/{SourceHanSerifKR-Bold.otf,Pretendard-Regular.otf,GoogleSansCode-Regular.ttf}`와 각 `LICENSE-*.txt`
 - Test: `src/shared/lib/cards/sign.server.test.ts`, `app/api/cards/[postId]/[slide]/route.test.ts`, `src/widgets/post-preview/ui/post-preview.test.tsx`
 
 **Interfaces:**
@@ -509,12 +511,12 @@ test('만든 소식 글은 그 주 목요일 정오(서울)에 잡힌다', async
 - Produces:
   - `signCard(postId: string, slide: number, secret: string): string`, `verifyCard(postId: string, slide: number, sig: string, secret: string): boolean` — HMAC-SHA256, `timingSafeEqual`
   - `cardUrl(postId: string, slide: number): string` — `${APP_BASE_URL}/api/cards/${postId}/${slide}?sig=...`
-  - `GET /api/cards/[postId]/[slide]?sig=` → 1080×1350 PNG(`next/og` `ImageResponse`). 서명이 틀리면 403, 슬라이드 번호가 범위 밖이면 404
+  - `GET /api/cards/[postId]/[slide]?sig=` → 1080×1350 **JPEG**(`next/og` `ImageResponse`로 그린 PNG를 `sharp`로 품질 90 JPEG로 바꾼다. Instagram 게시 API는 JPEG만 받는다). `Content-Type: image/jpeg`. 서명이 틀리면 403, 슬라이드 번호가 범위 밖이면 404
   - `CardTemplate({ slide, index, total })` — 고정 레이아웃: 「GDG Busan」 표기, 제목, 본문, `index/total`. 배경과 글자 대비 4.5:1 이상
   - `PostPreview({ post, cardUrls }: { post: Post; cardUrls: string[] })` — 카드 목록(`ul`), 이미지 `alt`는 `slide.alt`, 카드마다 「N번 카드 이미지 받기」 링크(`download`), 「대체 텍스트 복사」, 캡션·스레드 본문 「복사」 버튼. 복사 결과는 `role="status"`로 알린다.
 
 - [ ] **Step 1: 실패하는 테스트를 쓴다.** 서명 왕복이 참, 다른 슬라이드 번호로 검증하면 거짓, 라우트가 서명 없이 403, 범위 밖 슬라이드 404, `PostPreview`의 모든 `img`가 `slide.alt`를 `alt`로 갖고 다운로드 링크 이름에 카드 번호가 있는지 검사한다.
-- [ ] **Step 2: FAIL 확인 → 구현 → PASS 확인.** `cardUrl`은 글 상세의 서버 컴포넌트에서 만들어 `PostPreview`에 넘긴다. 폰트는 Pretendard(SIL OFL)이고 라이선스 파일을 함께 커밋한다.
+- [ ] **Step 2: FAIL 확인 → 구현 → PASS 확인.** `cardUrl`은 글 상세의 서버 컴포넌트에서 만들어 `PostPreview`에 넘긴다. 카드 글꼴은 Satori가 가변 글꼴을 읽지 못해 정적 파일을 쓴다: Source Han Serif KR Bold(Adobe 2.003R), Pretendard Regular(공식 1.3.9), Google Sans Code Regular(google/fonts의 가변 파일을 `fonttools varLib.instancer wght=400`으로 고정). 모두 OFL이고 라이선스 파일을 함께 커밋한다. 글꼴은 서버 인스턴스마다 한 번 읽고(`outputFileTracingIncludes`로 Vercel 함수에 포함), 라우트는 `runtime = 'nodejs'`로 `sharp`를 쓴다. `Cache-Control`은 `posted`가 아니면 `private, max-age=0, no-store`, 게시 뒤에는 `public, max-age=31536000, immutable`이다. 글 상세(Task 11)의 서버 페이지가 슬라이드 0..4의 `cardUrl`을 만들어 넘기고 `PostPreview`는 앞의 `slides.length`개를 쓴다. 로고는 키트 파일이 들어올 때까지 글자 「GDG Busan」이고 `card-logo.tsx`만 바꾸면 된다. Satori가 `word-break: keep-all`에서 줄바꿈 문자를 공백으로 읽어 제목의 줄바꿈은 공백으로 합치고 본문은 문단마다 따로 그린다. 본문 줄 수는 9줄(문단 간격 포함)로 어림하고(`planBodyLayout`, 한 줄 20자), 예산을 넘는 문단은 남은 줄로 말줄임하고 이후 문단은 버린다. 넘침은 프롬프트의 글자 수 제한과 `runChecks`의 길이 문제(생성 중에는 다시 쓰기, 남으면 승인 전 문제)로 드물게 만든다. 복사 버튼은 클릭 안에서 클립보드 쓰기를 먼저 시작한 뒤 안내를 바꾼다(Safari 사용자 동작).
 - [ ] **Step 3: 한글 줄바꿈과 긴 제목이 카드 안에 들어가는지 브라우저로 확인한다.**
 - [ ] **Step 4: 커밋** `feat(posts): 카드 이미지와 글 미리보기 추가`
 
@@ -529,8 +531,12 @@ test('만든 소식 글은 그 주 목요일 정오(서울)에 잡힌다', async
 **Interfaces:**
 - Consumes: `Post`, `PostContent`(Task 2), `runChecks`(Task 7), `PostPreview`(Task 10), `subscribePosts`·`updatePost`(Task 8), `seoulDate`(Task 1)
 - Produces:
-  - `PostAction = { type: 'approve'; scheduledAt: string } | { type: 'unapprove' } | { type: 'reject' } | { type: 'markPosted'; urls: { instagram?: string; threads?: string } } | { type: 'edit'; content: PostContent; issues: string[] }`
-  - `transition(post: Post, action: PostAction): Post` — 허용되지 않은 전이는 `TransitionError`. `approve`는 `draft`·`needsRecheck`에서 `issues`가 비어 있을 때만. `unapprove`는 `approved`→`draft`. `reject`는 `posted`·`generating`이 아닐 때. `markPosted`는 `approved`에서, URL이 하나 이상이고 모두 `isValidPostUrl`일 때. `edit`은 `posted`·`generating`이 아닐 때이고 상태를 `draft`로 바꾼다.
+  - `Post.publishMode: 'manual'|'auto'|null`(기본 `null`)와 `Post.checkContext: { info, sources, material }|null`(기본 `null`)를 스키마에 더한다. 글 생성 worker와 주간 소식 작업이 `content`와 함께 `checkContext`를 저장하고, 글 상세의 편집은 이 값(없으면 `{ info: {}, sources: post.sources, material: '' }`)과 현재 운영진 메모·금지 표현으로 `runChecks`를 다시 돌린다.
+  - `subscribePosts({ range: { from, to } })`: `scheduledAt`(없으면 `createdAt`)이 `YYYY-MM-DD` 범위에 드는 글을 구독한다. 달력은 `monthQueryRange(month)`(표 범위를 하루씩 넉넉히)를 쓰고 `firestore.indexes.json`에 `scheduledAt`+`createdAt` 색인을 둔다.
+  - `Post.updatedAt: string|null`(기본 `null`): 글을 쓰는 모든 곳(승인 화면, 생성 요청·worker, 소식 작업, 행사 재확인)이 쓴 시각을 남긴다. `updatePostIfUnchanged(id, seenUpdatedAt, build)`는 트랜잭션에서 최신 글을 읽어 `updatedAt`이 본 값과 다르면 `StalePostError`(「다른 사람이 글을 고쳤습니다. 새로고침 후 다시 시도해 주세요」)를 던지고, 같으면 `build(최신 글)`의 변경만 쓴다. 승인·취소·반려·게시 기록은 자기가 바꾸는 필드만 쓰고 `PostEditor`는 고치지 않았을 때만 새 내용으로 다시 채운다(고치던 중이면 「최신 내용 불러오기」).
+  - `findLengthIssues`는 캡션 2,200자·스레드 본문 500자 초과도 문제로 알린다.
+  - `PostAction = { type: 'approve'; scheduledAt: string; publishMode: 'manual'|'auto' } | { type: 'unapprove' } | { type: 'reject' } | { type: 'markPosted'; urls: { instagram?: string; threads?: string } } | { type: 'edit'; content: PostContent; issues: string[] }`
+  - `transition(post: Post, action: PostAction): Post` — 허용되지 않은 전이는 `TransitionError`. `approve`는 `draft`·`needsRecheck`에서 `issues`가 비어 있을 때만. `unapprove`는 `approved`→`draft`. `reject`는 `posted`·`generating`이 아닐 때. `markPosted`는 `approved`에서, URL이 하나 이상이고 모두 `isValidPostUrl`일 때. `edit`은 `posted`·`generating`이 아닐 때이고 상태를 `draft`로 바꾸며 `publishMode`를 비운다(`scheduledAt`은 둔다).
   - `isValidPostUrl(channel: 'instagram'|'threads', url: string): boolean` — 인스타는 `https://www.instagram.com/p/` 또는 `/reel/`, 스레드는 `https://www.threads.com/@` 또는 `https://www.threads.net/@`로 시작하고 `/post/`를 포함
   - `monthGrid(month: string /* YYYY-MM */, posts: Post[]): { date: string; inMonth: boolean; posts: Post[] }[][]` — 월요일 시작 주 단위 행, 글은 `scheduledAt`(없으면 `createdAt`)의 서울 날짜에 놓는다.
   - `calendarMonthAtom`(jotai, 기본 이번 달)
@@ -559,7 +565,7 @@ test('2026년 12월 표는 11월 30일(월)에서 시작한다', () => {
 - [ ] **Step 2: FAIL 확인 → 구현 → PASS 확인**
 - [ ] **Step 3: 컴포넌트 테스트를 쓴다.** (a) `PublishCalendar`는 `table`과 `caption`(「2026년 12월 발행 일정」), 요일 `th`(`scope="col"`)를 갖고, 날짜 칸의 글 링크 이름에 상태 글자가 들어간다(예 「Builder Day 후기 — 승인」). 「이전 달」「다음 달」 버튼이 `calendarMonthAtom`을 바꾼다. (b) `ApprovalActions`는 `issues`가 있으면 「승인」 버튼이 `aria-disabled`이고 `aria-describedby`로 문제 목록에 연결된다.
 - [ ] **Step 4: FAIL 확인 → 구현 → PASS 확인**
-- [ ] **Step 5: 글 상세 화면을 만든다.** `h1`에 글 제목(행사명+단계 또는 소식 제목), `section`: 「미리보기」(`PostPreview`), 「편집」(슬라이드 제목·본문·대체 텍스트, 캡션, 스레드 본문. 저장 시 `runChecks`로 `issues`를 다시 계산해 `edit`), 「검사 결과」, 「출처」, 「승인」(예약 일시 입력과 「승인」「승인 취소」「반려」「다시 만들기」), 「게시 기록」(인스타·스레드 URL 입력과 「게시 완료로 기록」).
+- [ ] **Step 5: 글 상세 화면을 만든다.** `h1`에 글 제목(행사명+단계 또는 소식 제목), `section`: 「미리보기」(`PostPreview`), 「편집」(슬라이드 제목·본문·대체 텍스트, 캡션, 스레드 본문. 저장 시 `runChecks`로 `issues`를 다시 계산해 `edit`), 「검사 결과」, 「출처」, 「승인」(예약 일시 입력, 발행 방식 「직접 올리기」「자동 발행」(자동 발행은 Task 17 전까지 비활성), 「승인」「승인 취소」「반려」「다시 만들기」(행사 글만)), 「게시 기록」(인스타·스레드 URL 입력과 「게시 완료로 기록」).
 - [ ] **Step 6: 커밋** `feat(posts): 발행 캘린더와 승인 흐름 추가`
 
 ---
@@ -622,6 +628,271 @@ test('2026년 12월 표는 11월 30일(월)에서 시작한다', () => {
 
 ---
 
+### Task 15: 디자인 시스템 「교정지 + 행사 색」
+
+실행 순서: Task 5 다음, Task 6 전에 실행한다. Task 2~4에서 만든 화면에도 적용한다.
+
+**Files:**
+- Create: `src/shared/ui/tokens.ts`, `src/shared/ui/status-tag.tsx`, `src/entities/post/ui/post-status-tag.tsx`, `src/shared/ui/event-color.ts`, `src/shared/lib/a11y/contrast.ts`, `public/fonts/PretendardVariable.woff2`, `public/fonts/LICENSE-Pretendard.txt`, `app/fonts.ts`
+- Modify: `app/globals.css`(토큰, 기본 요소 스타일), `app/layout.tsx`(글꼴), `src/shared/ui/*`(shadcn 컴포넌트 재스타일), `src/entities/event/model/schema.ts`(`color`), `src/features/edit-event/ui/event-form.tsx`(행사 색 선택), `src/widgets/app-header/`, 지금까지의 화면(로그인, 행사 목록·상세, 회의록, 새 회의)
+- Test: `src/shared/ui/tokens.test.ts`, `src/shared/ui/status-tag.test.tsx`, `src/shared/ui/no-generic-styles.test.ts`, `src/shared/ui/event-color.test.ts`
+
+**Interfaces:**
+- Produces:
+  - `TOKENS = { paper: '#F6F4EF', sheet: '#FFFFFF', ink: '#1E1E1E', muted: '#5D5950', line: '#D8D3C8', border: '#8C877C', error: '#A4231A', focus: '#4285F4' }` — `globals.css`의 `@theme` 변수와 같은 값이다(`--color-paper` 등). shadcn 변수(`--background`, `--foreground`, `--border`, `--ring` 등)도 이 값으로 바꾼다. `@custom-variant dark`와 `.dark` 블록은 지운다.
+  - `EVENT_COLORS = ['blue','green','yellow','red'] as const`, `EventColor`, `EVENT_TONES: Record<EventColor, { core: string; halftone: string; pastel: string }>` — Blue `#4285F4`/`#57CAFF`/`#C3ECF6`, Green `#34A853`/`#5CDB6D`/`#CCF6C5`, Yellow `#F9AB00`/`#FFD427`/`#FFE7A5`, Red `#EA4335`/`#FF7DAF`/`#F8D8D8`. `NEWS_COLOR: EventColor = 'green'`.
+  - `STATUS_STYLE: Record<StatusTone, { fg: string; bg: string; icon: 'circle-dashed'|'triangle-alert'|'check'|'send'|'x'|'circle-alert'|'loader' }>` — draft `#4F4B44`, needsRecheck `#7A4A00`, approved `#1D6436`, posted `#174EA6`, rejected `#A4231A`, failed 글자 `#FFFFFF`·면 `#A4231A`, generating `#3F4A5A`. failed를 뺀 나머지 바탕은 `#FFFFFF`. 아이콘은 `lucide-react`의 같은 이름 컴포넌트다(설치된 버전에서 이름을 확인한다).
+  - `StatusTag({ tone, label }: { tone: StatusTone; label: string })` — 아이콘(`aria-hidden`) + 글자, 1px 테두리(글자색), 모서리 4px, hover 효과 없음. `StatusTone`은 `PostStatus`와 같은 7개 문자열이고 `STATUS_STYLE`의 키다. shared는 entities를 import할 수 없으므로, `entities/post/ui/post-status-tag.tsx`의 `PostStatusTag({ status })`가 `STATUS_LABELS[status]`를 넘겨 감싼다. 이후 화면은 `PostStatusTag`를 쓴다.
+  - `contrastRatio(fg: string, bg: string): number` — WCAG 2 상대 휘도 공식
+  - `Event.color: EventColor`(기본값 `'blue'`)
+- 글꼴: Pretendard Variable은 `next/font/local`(`weight: '45 920'`)로 `--font-sans`, Noto Serif KR은 `next/font/google`(`weight: ['700']`, 한글 subset이 없어 `preload: false`가 필요하면 설정)로 `--font-serif`, Google Sans Code는 `next/font/google`로 `--font-mono`. Pretendard 파일은 공식 저장소 릴리스(https://github.com/orioncactus/pretendard)에서 받고 OFL 라이선스 파일을 함께 커밋한다.
+
+- [ ] **Step 1: 실패하는 테스트를 쓴다.**
+
+```ts
+test('글자 토큰은 바탕 대비 4.5:1 이상이다', () => {
+  for (const fg of [TOKENS.ink, TOKENS.muted]) {
+    expect(contrastRatio(fg, TOKENS.paper)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(fg, TOKENS.sheet)).toBeGreaterThanOrEqual(4.5);
+  }
+  expect(contrastRatio(TOKENS.error, TOKENS.paper)).toBeGreaterThanOrEqual(4.5);
+});
+test('입력 경계와 포커스는 바탕 대비 3:1 이상이다', () => {
+  expect(contrastRatio(TOKENS.border, TOKENS.paper)).toBeGreaterThanOrEqual(3);
+  expect(contrastRatio(TOKENS.focus, TOKENS.paper)).toBeGreaterThanOrEqual(3);
+});
+test('모든 상태 표시 글자는 바탕 대비 4.5:1 이상이다', () => {
+  for (const s of Object.values(STATUS_STYLE)) expect(contrastRatio(s.fg, s.bg)).toBeGreaterThanOrEqual(4.5);
+});
+test('행사 연한 톤 위 잉크 글자는 4.5:1 이상이다', () => {
+  for (const t of Object.values(EVENT_TONES)) expect(contrastRatio(TOKENS.ink, t.pastel)).toBeGreaterThanOrEqual(4.5);
+});
+test('상태 표시는 아이콘을 숨기고 글자로 상태를 말한다', () => {
+  render(<StatusTag tone="needsRecheck" label="재확인 필요" />);
+  expect(screen.getByText('재확인 필요')).toBeInTheDocument();
+  expect(document.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+});
+```
+
+`no-generic-styles.test.ts`는 `src/`와 `app/`의 `.ts`·`.tsx`·`.css` 파일에서 `shadow-`(단, `shadow-none` 제외), `rounded-full`, `rounded-xl`, `rounded-2xl`, `bg-gradient`, `bg-linear`, `backdrop-blur`, `dark:` 문자열이 없음을 검사한다.
+
+- [ ] **Step 2: FAIL 확인 → 토큰·`contrastRatio`·`StatusTag`·`EVENT_TONES` 구현 → PASS 확인**
+- [ ] **Step 3: `globals.css`를 바꾼다.** `body`는 `bg-paper text-ink`, 전역 `word-break: keep-all; overflow-wrap: break-word`, 표·날짜는 `font-variant-numeric: tabular-nums`. 본문 링크(`main a:not([data-plain])`)는 `text-decoration-color: var(--color-border); text-decoration-thickness: 1px; text-underline-offset: 4px`, hover에서 `var(--color-ink)` 2px. `:focus-visible`은 `outline: 2px solid var(--color-focus); outline-offset: 2px`. `::selection`은 `#FFE7A5`. `prefers-reduced-motion: reduce`에서 transition을 끈다.
+- [ ] **Step 4: `src/shared/ui` 컴포넌트를 재스타일한다.** 공통: `rounded-[4px]`, 그림자·블러·확대 애니메이션 제거, transition은 `transition-colors duration-100`. Button `default`= 잉크 면 흰 글자, `outline`= 흰 면 `border` 경계, `destructive`= 흰 면 오류색 테두리·글자(채운 빨강 없음), 아이콘 없이 글자만. Input·Textarea·Select= 흰 면, `border` 1px, 높이 36px, 오류 시 오류색 2px. Checkbox= 18px, 잉크 1.5px 테두리, 체크 시 잉크 면. Tabs= 글자 탭, 활성은 700 + 잉크 2px 밑줄, 목록 아래 `line` 1px. Dialog= 흰 면, 잉크 1px 테두리, 8px 모서리, 오버레이 `ink/40`, 100ms 페이드만. Badge는 쓰지 않고 `StatusTag`로 바꾼다.
+- [ ] **Step 5: 앱 헤더를 바꾼다.** 왼쪽에 명조 제호 「GDG 부산 편집실」과 고정폭 날짜줄(`2026.11.28 (토)` 형식), 오른쪽에 로고 자리와 사용자, 「로그아웃」. 아래 메뉴는 글자 링크, 활성은 700 + Blue 2px 막대(`box-shadow: inset 0 -2px 0 var(--color-focus)` 대신 `border-bottom`이나 `::after`를 쓴다. `shadow-` 금지 검사에 걸리지 않게 한다). 헤더 아래는 `line` 1px 한 줄. 로고는 GDG 키트 파일을 받기 전까지 「GDG Busan」 글자로 둔다.
+- [ ] **Step 6: 행사 색을 넣는다.** `Event.color`를 스키마에 더하고(기존 문서는 `blue`로 읽는다), 행사 폼에 「행사 색」 라디오 그룹(Blue·Green·Yellow·Red, 글자 라벨과 색 견본)을 둔다. 행사 상세 제목 위에 진한 톤 4px 선, 제목 옆 행사 표지(연한 톤 면, 진한 톤 1px 테두리, 행사명)를 둔다.
+- [ ] **Step 7: 지금까지의 화면에 적용한다.** 로그인, 행사 목록·상세, 회의록, 새 회의 화면에서 구획은 `section` + `h2`(Pretendard 700) + `line` 1px 위 선과 40px 간격으로 바꾸고, 화면별 임의 색·그림자·둥근 상자를 없앤다. 회의록 블록 잠금 안내와 오류 문구는 오류색과 아이콘을 함께 쓴다.
+- [ ] **Step 8: `pnpm test && pnpm typecheck && pnpm lint && pnpm build` → PASS 확인. `pnpm dev`로 로그인·행사 상세·회의록 화면을 열어 견본과 비교한다.**
+- [ ] **Step 9: 커밋** `feat(ui): 교정지 디자인 시스템과 행사 색 적용`
+
+이후 Task의 화면(6, 8, 10, 11, 12, 16)은 이 토큰과 `src/shared/ui`, `StatusTag`, `EVENT_TONES`만 쓴다. Task 10의 카드 템플릿은 11.2의 인스타 카드 규칙을 따르고, `public/fonts/`에 `SourceHanSerifKR-Bold.otf`와 Google Sans Code 파일, 각 라이선스를 더한다.
+
+---
+
+### Task 17: Meta 자동 발행
+
+실행 순서: Task 18 다음, Task 12 전에 실행한다. Spec 8.6, 8.6.1을 구현한다. 근거 문서: https://developers.facebook.com/docs/instagram-platform/content-publishing , https://developers.facebook.com/docs/threads/posts
+
+**Files:**
+- Create: `src/shared/lib/meta/instagram.server.ts`, `src/shared/lib/meta/threads.server.ts`, `src/shared/lib/meta/tokens.server.ts`, `src/shared/lib/meta/index.ts`, `src/features/publish-post/`(`model/publish-plan.ts`, `api/run-publish.server.ts`, `api/refresh-tokens.server.ts`), `src/features/manage-settings/ui/meta-connection-form.tsx`, `app/api/meta/connection/route.ts`, `scripts/publish-due.ts`, `scripts/refresh-meta-tokens.ts`, `.github/workflows/publish.yml`, `.github/workflows/refresh-meta-tokens.yml`
+- Modify: `firestore.rules`(`system` 컬렉션은 클라이언트에서 읽기·쓰기 불가), `tests/rules/firestore.rules.test.ts`, `src/entities/post/model/schema.ts`(`publish`), `src/entities/post/model/transition.ts`(`retryPublish`, `switchToManual`), 승인 화면(Task 11, 「자동 발행」 활성화), 글 상세의 채널별 발행 상태 표시
+- Test: `src/shared/lib/meta/instagram.server.test.ts`, `src/shared/lib/meta/threads.server.test.ts`, `src/features/publish-post/model/publish-plan.test.ts`, `src/features/publish-post/api/run-publish.server.test.ts`, `src/features/publish-post/api/refresh-tokens.server.test.ts`, `app/api/meta/connection/route.test.ts`
+
+**Interfaces:**
+- Consumes: `Post`, `transition`(Task 11), `cardUrl`(Task 10), `adminDb()`, `verifyOperator`(Task 2), `seoulDate`(Task 1)
+- Produces:
+  - `ChannelPublish = { state: 'pending'|'container'|'published'|'failed'; containerId: string|null; mediaId: string|null; permalink: string|null; error: string|null; attemptedAt: string|null }`, `Post.publish: { instagram: ChannelPublish|null; threads: ChannelPublish|null }`(기본 둘 다 `null`)
+  - 서버 전용 문서 `system/meta`: `{ instagram: { userId, username, token, expiresAt, refreshedAt }|null, threads: { ... }|null }`. `firestore.rules`는 `match /system/{doc} { allow read, write: if false; }`를 두고, 나머지 경로 규칙이 `system`을 허용하지 않게 바꾼다(Firestore 규칙은 하나라도 허용하면 통과하므로 `/{document=**}` 전체 허용을 `system` 제외로 고친다).
+  - `createInstagramClient({ userId, token, fetch, sleep })`: `publishCarousel({ imageUrls, alts, caption, existing }: …): Promise<ChannelPublish>` — 자식 컨테이너(`POST /{IG_ID}/media`, `image_url`, `is_carousel_item=true`, `alt_text`) → 캐러셀 컨테이너(`media_type=CAROUSEL`, `children`, `caption`) → `GET /{container}?fields=status_code`를 1분 간격 최대 5회 → `POST /{IG_ID}/media_publish`(`creation_id`) → `GET /{media_id}?fields=permalink`. `existing`이 있으면 새로 만들지 않고 `status_code`부터 본다: `PUBLISHED`면 permalink만 조회, `FINISHED`면 publish만, `EXPIRED`·`ERROR`면 새로 만든다. 단계마다 `ChannelPublish`를 돌려주어 호출 쪽이 저장할 수 있게 한다(`onProgress` 콜백).
+  - `createThreadsClient({ userId, token, fetch, sleep })`: `publishText({ text, link, existing })` — `POST /{USER_ID}/threads`(`media_type=TEXT`, `text`, `link_attachment`) → 30초 대기 → `POST /{USER_ID}/threads_publish` → permalink 조회. 같은 재시도 규칙.
+  - `duePosts(posts: Post[], now: Date): Post[]` — `status === 'approved'`, `publishMode === 'auto'`, `scheduledAt <= now`, 두 채널이 모두 `published`가 아닌 글
+  - `planChannels(post: Post): ('instagram'|'threads')[]` — `published`가 아닌 채널만
+  - `runPublish(deps, now): Promise<{ published: number; failed: number }>` — 글마다 트랜잭션으로 `publishing` 잠금(`publish.lockedUntil`, 10분)을 잡고 채널별로 게시한다. 진행 상태를 단계마다 저장한다. 두 채널이 모두 `published`면 `transition(markPosted)`로 `posted`와 `publishedUrls`를 기록한다. 하나라도 실패하면 `status: 'failed'`, `error`에 채널별 사유를 쓴다. 토큰이 없거나 만료됐으면 게시하지 않고 `failed`로 「Meta 연결이 만료됐습니다. 설정에서 다시 연결하세요.」
+  - Threads 링크: 행사 글은 `info.signupUrl`, 기술 소식 글은 `sources[0]`
+  - `refreshTokens(deps, now)` — 각 토큰이 발급·갱신 후 24시간이 지났으면 `GET graph.instagram.com/refresh_access_token?grant_type=ig_refresh_token`, `GET graph.threads.com/refresh_access_token?grant_type=th_refresh_token`으로 갱신하고 새 토큰과 `expiresAt`을 저장한다. 실패해도 기존 토큰은 지우지 않는다.
+  - `POST /api/meta/connection` body `{ platform, token }` → 토큰으로 계정 id·이름을 조회해 확인한 뒤 `system/meta`에 저장하고 `{ username, expiresAt }`만 돌려준다. `GET` → `{ instagram: { username, expiresAt }|null, threads: …|null }`(토큰은 절대 돌려주지 않는다). `DELETE` body `{ platform }` → 연결 해제.
+  - `transition` 추가 동작: `{ type: 'retryPublish' }`(`failed` → `approved`, 성공한 채널 상태는 유지), `{ type: 'switchToManual' }`(`failed`·`approved` → `approved`, `publishMode: 'manual'`)
+
+- [ ] **Step 1: 실패하는 테스트를 쓴다.** 가짜 `fetch`로 요청 순서와 인자를 검사한다.
+
+```ts
+test('캐러셀은 자식마다 대체 텍스트를 보내고 캡션은 캐러셀 컨테이너에만 넣는다', async () => {
+  const fetch = fakeGraph({ statusCodes: ['IN_PROGRESS', 'FINISHED'] });
+  const ig = createInstagramClient({ userId: 'ig1', token: 't', fetch, sleep: async () => {} });
+  const r = await ig.publishCarousel({ imageUrls: ['https://a/1', 'https://a/2', 'https://a/3'], alts: ['일', '이', '삼'], caption: '캡션', existing: null });
+  const children = fetch.calls.filter(c => c.body?.is_carousel_item === 'true');
+  expect(children.map(c => c.body.alt_text)).toEqual(['일', '이', '삼']);
+  expect(children.every(c => c.body.caption === undefined)).toBe(true);
+  expect(fetch.calls.find(c => c.body?.media_type === 'CAROUSEL').body.caption).toBe('캡션');
+  expect(r.state).toBe('published');
+  expect(r.permalink).toMatch(/^https:\/\/www\.instagram\.com\//);
+});
+test('이미 게시된 컨테이너는 다시 만들지 않는다', async () => {
+  const fetch = fakeGraph({ existingStatus: 'PUBLISHED' });
+  const ig = createInstagramClient({ userId: 'ig1', token: 't', fetch, sleep: async () => {} });
+  await ig.publishCarousel({ imageUrls: [], alts: [], caption: '', existing: { state: 'container', containerId: 'c9', mediaId: 'm9', permalink: null, error: null, attemptedAt: null } });
+  expect(fetch.calls.some(c => c.method === 'POST')).toBe(false);
+});
+test('한 채널만 실패하면 성공한 채널은 다시 올리지 않는다', () => {
+  const p = makePost({ status: 'failed', publishMode: 'auto', publish: { instagram: published(), threads: failedChannel() } });
+  expect(planChannels(p)).toEqual(['threads']);
+});
+test('예약 시각 전이거나 직접 올리기인 글은 대상이 아니다', () => {
+  const now = new Date('2026-12-03T03:00:00Z');
+  const posts = [
+    makePost({ id: 'a', status: 'approved', publishMode: 'auto', scheduledAt: '2026-12-03T03:00:00Z' }),
+    makePost({ id: 'b', status: 'approved', publishMode: 'auto', scheduledAt: '2026-12-03T03:15:00Z' }),
+    makePost({ id: 'c', status: 'approved', publishMode: 'manual', scheduledAt: '2026-12-03T02:00:00Z' }),
+  ];
+  expect(duePosts(posts, now).map(p => p.id)).toEqual(['a']);
+});
+test('토큰은 응답에 담기지 않는다', async () => {
+  const res = await GET(authedRequest('/api/meta/connection'));
+  expect(JSON.stringify(await res.json())).not.toContain('token');
+});
+```
+
+rules 테스트에 「운영진도 `system/meta`를 읽고 쓸 수 없다」와 「운영진은 여전히 `events`를 읽고 쓴다」를 더한다.
+
+- [ ] **Step 2: FAIL 확인 → 구현 → PASS 확인.** 실제 응답 필드와 오류 코드는 구현 시점에 위 공식 문서를 읽어 맞춘다(조사에서 API를 호출하지 않았다). 일일 게시 한도(Instagram 50건/24시간, Threads 250건)는 `GET /{IG_ID}/content_publishing_limit`로 확인하고, 넘었으면 `failed`에 사유를 남긴다.
+- [ ] **Step 3: 워크플로를 만든다.** `publish.yml`은 `schedule: cron '*/15 * * * *'`와 `workflow_dispatch`, `concurrency: publish`(동시에 하나만), `timeout-minutes: 20`. `refresh-meta-tokens.yml`은 매주 월요일 08:00 서울(`0 23 * * 0`). secret은 `FIREBASE_SERVICE_ACCOUNT_JSON`, `APP_BASE_URL`, `CARD_SIGNING_SECRET`. 토큰은 secret이 아니라 `system/meta`에서 읽는다(갱신 결과를 저장해야 하므로). 로그에 토큰·캡션 전문을 남기지 않는다.
+- [ ] **Step 4: 화면을 만든다.** 설정의 「Meta 연결」 섹션: 플랫폼별 연결 상태, 계정 이름, 만료 일시(`time`), 토큰 붙여넣기 입력(`type="password"`, `autocomplete="off"`)과 「연결」, 「연결 해제」, 만료 14일 전·갱신 실패 경고(`role="alert"`). 승인 화면의 「자동 발행」은 두 플랫폼이 모두 연결됐을 때만 활성화한다. 글 상세에는 채널별 발행 상태(대기, 게시 중, 게시 완료와 게시물 링크, 실패와 사유)와 「다시 시도」「직접 올리기로 바꾸기」를 둔다.
+- [ ] **Step 5: 커밋** `feat(publish): Meta 자동 발행과 토큰 갱신 추가`
+
+---
+
+### Task 18: AI 수정 요청
+
+실행 순서: Task 11 다음, Task 17 전에 실행한다. Spec 8.6.2를 구현한다.
+
+**Files:**
+- Create: `src/features/revise-post/`(`model/merge-revision.ts`, `api/revise-post.server.ts`, `api/persist-revision.server.ts`, `api/undo-revision.ts`, `api/use-revise-post.ts`, `model/prompts.ts`, `ui/revise-panel.tsx`), `src/shared/lib/prompting/`(생성과 수정이 같이 쓰는 말투·사실·형식 규칙과 `fence`), `app/api/posts/[id]/revise/route.ts`
+- Modify: `src/entities/post/model/schema.ts`(`RevisionScope`, `previousContent`, `revisionLog`), `src/entities/post/model/transition.ts`(`revise`, `undoRevision`), `src/shared/lib/claude/usage.ts`·`budget.ts`(`UsageKind`에 `'revise'`, 한도 규칙은 `eventPost`와 같다), 글 상세 화면(Task 11)
+- Test: `src/features/revise-post/model/merge-revision.test.ts`, `src/features/revise-post/api/revise-post.server.test.ts`, `app/api/posts/[id]/revise/route.test.ts`, `src/features/revise-post/ui/revise-panel.test.tsx`, `src/entities/post/model/transition.test.ts`
+
+**Interfaces:**
+- Consumes: `ClaudeCaller`·`defaultClaudeCaller`(Task 5), `runChecks`·프롬프트 규칙(Task 7), `loadGenerationContext`·`buildEventMaterial`(Task 8), `verifyOperator`(Task 2), `transition`·`updatePostIfUnchanged`(Task 11). `revise-post`는 `generate-post`를 import하지 않는다. 라우트(`app/`)가 문체 샘플·금지 표현·재료를 만들어 `revisePost`에 넘기고, 두 기능이 같이 쓰는 프롬프트 규칙은 `shared/lib/prompting`에 둔다.
+- Produces:
+  - `RevisionScope = { kind: 'all' } | { kind: 'slide'; index: number } | { kind: 'caption' } | { kind: 'threads' }`
+  - `Post.previousContent: PostContent|null`, `Post.revisionLog: { at: string; by: string; scope: RevisionScope; instruction: string }[]`(최근 20건만 남긴다)
+  - `mergeRevision(current: PostContent, revised: PostContent, scope: RevisionScope): PostContent` — 범위 밖의 부분은 `current` 값을 그대로 쓴다. `slide`는 그 카드의 제목·본문·대체 텍스트만 바꾼다.
+  - `revisePost(caller, input: { post: Post; scope: RevisionScope; instruction: string; material; styleSamples; bannedPhrases }): Promise<{ content: PostContent; issues: string[] }>` — 한 번 부르고(`kind: 'revise'`, `effort: 'high'`), 결과를 `mergeRevision`으로 합친 뒤 `runChecks`. 문제가 남으면 그 목록을 넣어 한 번 더 고친다.
+  - `POST /api/posts/[id]/revise` body `{ scope, instruction }` → `200 { post }`. 지시는 1~500자. 글이 `generating`·`posted`면 409. 재료는 처음 생성과 같은 규칙으로 만든다(행사 글은 지금 행사 문서로 `buildEventMaterial`을 다시 계산해 `checkContext`를 새로 쓰고, 기술 소식 글은 `post.checkContext`를 다시 쓴다. 없으면 `sources`만 쓴다). Claude를 부르는 동안 글의 `updatedAt`이 바뀌었으면 저장하지 않고 409「다른 사람이 글을 고쳤습니다. 새로고침 후 다시 시도해 주세요」(사용량은 기록된다). 한도를 넘으면 429, Claude 거부·형식 오류는 502다. 운영진 지시는 태그로 감싸고 시스템 규칙(공개 확정 정보만, 운영 정보 금지, 메모 없는 경험담 금지, 출처 밖 사실 금지)이 지시보다 앞선다고 적는다. 300초 안에 끝나야 하므로 `export const maxDuration = 300`.
+  - `transition`: `{ type: 'revise'; content; issues; previousContent; log }` → `status: 'draft'`(승인된 글도 초안으로), `{ type: 'undoRevision'; bannedPhrases? }` → `previousContent`로 되돌리고 `previousContent: null`, `checkContext`로 검사를 다시 돌린 `issues`를 쓴다. 되돌리기는 클라이언트에서 `updatePostIfUnchanged`로 저장한다(`undoRevision(post, bannedPhrases)`). `UsageKind`의 `'revise'`는 `canRun`에서 `eventPost`와 같은 한도를 쓴다.
+  - `RevisePanel({ post, bannedPhrases? })` — 「수정 범위」 `select`(글 전체, 카드 1~N, 캡션, 스레드 본문), 「무엇을 바꿀까요」 `textarea`(필수, 글자 수 표시), 「수정 요청」 버튼, 진행 중 `role="status"`「고치는 중입니다」, 실패 `role="alert"`, 「되돌리기」 버튼(`previousContent`가 있을 때만), 최근 수정 요청 목록
+
+- [ ] **Step 1: 실패하는 테스트를 쓴다.**
+
+```ts
+test('카드 하나만 고치면 나머지 카드와 캡션은 그대로다', () => {
+  const current = sampleContent();
+  const revised = { ...sampleContent(), instagram: { caption: '바뀐 캡션', slides: current.instagram.slides.map((s, i) => ({ ...s, title: `새 제목 ${i}` })) } };
+  const merged = mergeRevision(current, revised, { kind: 'slide', index: 1 });
+  expect(merged.instagram.slides[0]).toEqual(current.instagram.slides[0]);
+  expect(merged.instagram.slides[1].title).toBe('새 제목 1');
+  expect(merged.instagram.caption).toBe(current.instagram.caption);
+  expect(merged.threads).toEqual(current.threads);
+});
+test('승인된 글을 고치면 초안으로 돌아간다', () => {
+  const p = transition(makePost({ status: 'approved' }), { type: 'revise', content: sampleContent(), issues: [], previousContent: sampleContent(), log: { at: 'x', by: 'a@gdg.dev', scope: { kind: 'caption' }, instruction: '더 짧게' } });
+  expect(p.status).toBe('draft');
+  expect(p.revisionLog).toHaveLength(1);
+});
+test('되돌리면 이전 내용으로 돌아가고 이전 내용은 비운다', () => {
+  const before = sampleContent();
+  const p = transition(makePost({ status: 'draft', previousContent: before }), { type: 'undoRevision' });
+  expect(p.content).toEqual(before);
+  expect(p.previousContent).toBeNull();
+});
+test('지시가 비어 있거나 500자를 넘으면 400이다', async () => {
+  expect((await POST(authedRequest({ scope: { kind: 'all' }, instruction: '' }), ctx('p1'))).status).toBe(400);
+  expect((await POST(authedRequest({ scope: { kind: 'all' }, instruction: 'a'.repeat(501) }), ctx('p1'))).status).toBe(400);
+});
+test('수정 결과도 검사를 거친다', async () => {
+  const caller = fakeCaller([withWrongDate(sampleContent()), withWrongDate(sampleContent())]);
+  const r = await revisePost(caller, reviseInput({ info: { date: '2026-11-21' } }));
+  expect(r.issues.length).toBeGreaterThan(0);
+});
+```
+
+- [ ] **Step 2: FAIL 확인 → 구현 → PASS 확인.** 프롬프트에는 지금 글 전체, 범위, 지시, 문체 샘플, 금지 표현, 재료를 넣고 「범위 밖은 바꾸지 않는다」, 「재료에 없는 사실을 더하지 않는다」를 시스템 규칙으로 둔다. 운영진 지시가 재료 규칙(운영 정보, 미확정 값, 메모 없는 경험담)과 충돌하면 규칙이 이긴다.
+- [ ] **Step 3: 글 상세 화면의 「편집」 옆에 `RevisePanel`을 붙인다.** 결과가 오면 미리보기와 편집 칸이 새 내용으로 바뀐다(문서 구독).
+- [ ] **Step 4: 커밋** `feat(posts): AI 수정 요청과 되돌리기 추가`
+
+---
+
+### Task 16: 티켓타코 연동
+
+실행 순서: Task 9 다음, Task 10 전에 실행한다. (Task 15는 디자인 시스템이고 Task 2 다음에 실행한다.)
+
+**Files:**
+- Create: `src/shared/lib/ticketa/`(`client.server.ts`, `parse-event-page.ts`, `index.ts`), `src/entities/event/model/registration.ts`, `src/features/link-ticketa/`(`api/prefill.server.ts`, `api/use-ticketa.ts`, `ui/ticketa-panel.tsx`), `src/features/sync-registrations/api/sync-registrations.server.ts`, `app/api/ticketa/prefill/route.ts`, `app/api/ticketa/events/route.ts`, `scripts/sync-ticketa.ts`, `.github/workflows/sync-ticketa.yml`
+- Modify: `src/entities/event/model/schema.ts`(`ticketa` 필드), `src/shared/config/env.server.ts`(`TICKETA_API_KEY` 선택), `.env.example`, `src/widgets/event-detail/`(패널 배치)
+- Test: `src/shared/lib/ticketa/parse-event-page.test.ts`, `src/shared/lib/ticketa/client.server.test.ts`, `src/entities/event/model/registration.test.ts`, `src/features/sync-registrations/api/sync-registrations.server.test.ts`, `app/api/ticketa/prefill/route.test.ts`, `src/features/link-ticketa/ui/ticketa-panel.test.tsx`
+
+**Interfaces:**
+- Consumes: `Event`, `PublicFieldKey`(Task 2), `saveEvent`(Task 3, 위젯에서 주입), `verifyOperator`(Task 2), `requestGeneration` 또는 `runGeneration`(Task 8, 스크립트에서 주입), `Post`(Task 2)
+- Produces:
+  - `Event.ticketa: { eventId: string|null; registeredCount: number|null; syncedAt: string|null }`(기본값 전부 `null`)
+  - `TICKETA_BASE = 'https://api.ticketa.co/v1'`
+  - `createTicketaClient(deps: { apiKey: string; fetch: typeof fetch; sleep?: (ms: number) => Promise<void> }): { listEvents(): Promise<{ id: string; title: string; startAt: string }[]>; countActiveTickets(eventId: string): Promise<number> }` — `Authorization: Bearer <key>`. 목록은 `limit`·`cursor`·`has_more`·`next_cursor`로 끝까지 넘긴다. `countActiveTickets`는 `status !== 'canceled'`인 티켓 수만 세고, 응답 본문을 반환·기록하지 않는다. 429면 `Retry-After`(초)만큼 기다렸다 한 번 다시 시도한다. 그 밖의 비정상 응답은 `TicketaError(status)`. 항목 배열의 키는 문서에서 확인하지 못해 `data`로 가정했고, 응답 필드 이름은 `client.server.ts`의 `FIELDS` 한 곳에 둔다(미확인, 실제 키를 받으면 확인).
+  - `parseTicketaUrl(input: string): { eventId: string; canonicalUrl: string } | null` — `https://ticketa.co/e/{id}...`와 `https://ticketa.co/event/{id}...`만 받는다. 다른 호스트는 `null`.
+  - `parseEventPage(html: string, canonicalUrl: string): Partial<Record<'name'|'date'|'startTime'|'venue'|'signupUrl', string>>` — JSON-LD `Event`가 있으면 `name`, `startDate`(서울 기준 `YYYY-MM-DD`와 `HH:mm`), `location.name`을 쓴다. 없으면 `og:title`에서 접미사 ` | 티켓타코`를 뗀 값만 `name`으로 쓴다. `signupUrl`은 항상 `canonicalUrl`.
+  - `POST /api/ticketa/prefill` body `{ url }` → `200 { proposals }`. `parseTicketaUrl`이 `null`이면 400. 서버가 가져오는 주소는 `canonicalUrl`뿐이다(SSRF 방지). 타임아웃 10초, 리다이렉트는 `ticketa.co` 안에서만 따른다.
+  - `GET /api/ticketa/events` → `200 { events }`, `TICKETA_API_KEY`가 없으면 `200 { events: [], disabled: true }`
+  - `REMINDER_THRESHOLD = 0.8`, `parseCapacity(value: string): number|null`(숫자만 뽑아 양의 정수면 반환), `shouldDraftDeadlineReminder(input: { registeredCount: number|null; capacity: number|null; hasReminderPost: boolean }): boolean`
+  - `syncRegistrations(deps): Promise<{ synced: number; remindersRequested: number }>` — `ticketa.eventId`가 있고 `status !== 'done'`인 행사마다 인원을 세어 `registeredCount`·`syncedAt`만 갱신한다. `deps`는 `listEvents`·`countActiveTickets`·`savePatch(eventId, { ticketa })`·`hasReminderPost`·`requestReminder`·`now`다. 정원은 `public.capacity.confirmed`가 참일 때만 쓴다. 결과는 `{ synced, remindersRequested, failed }`이고 스크립트는 실패가 있으면 모두 처리한 뒤 종료 코드 1로 끝낸다. `hasReminderPost`는 `${eventId}__deadlineReminder` 글이 있으면(반려 포함) 참이다. 반려한 리마인드를 다시 만드는 것은 수동이다. 목록 순회는 같은 cursor 반복이나 200쪽 초과에서 `TicketaError(0)`으로 멈추고 `Retry-After` 대기는 60초가 상한이다. `shouldDraftDeadlineReminder`가 참이면 `deps.requestReminder(eventId)`를 부른다. `scripts/sync-ticketa.ts`는 `requestGeneration`에서 떼어 낸 `markGenerating`(글을 `generating`으로 표시)을 부른 뒤 `runGeneration`을 같은 작업 안에서 실행한다. 한 행사가 실패해도 나머지는 계속하고 실패 수를 로그에 남긴다.
+  - `TicketaPanel({ event, onApplyProposals(proposals), onLink(ticketaEventId | null) })` — 행사 선택은 `shared/ui`의 `Select`이고 연결 해제 버튼이 있다. 제안은 저장하지 않고 `EventForm`의 `applyValues={{ seq, values }}`·`onApplied(seq)`로(부모는 채운 뒤 값을 비워 다시 마운트돼도 되풀이하지 않는다) 폼 값에 채우며 저장은 운영진이 한다. 링크 입력과 「정보 가져오기」, 제안 체크박스 목록(`fieldset`), 티켓타코 행사 선택(`select`), 신청 인원·정원·동기화 시각 표시(`time`)
+
+- [ ] **Step 1: 실패하는 테스트를 쓴다.**
+
+```ts
+test('티켓타코 주소에서 행사 id를 뽑고 다른 호스트는 거부한다', () => {
+  expect(parseTicketaUrl('https://ticketa.co/e/fb7a0c8t/l/OxQY10CO')).toEqual({ eventId: 'fb7a0c8t', canonicalUrl: 'https://ticketa.co/event/fb7a0c8t' });
+  expect(parseTicketaUrl('https://ticketa.co/event/qenoc6he')).toEqual({ eventId: 'qenoc6he', canonicalUrl: 'https://ticketa.co/event/qenoc6he' });
+  expect(parseTicketaUrl('https://evil.example/event/x')).toBeNull();
+  expect(parseTicketaUrl('http://169.254.169.254/')).toBeNull();
+});
+test('JSON-LD가 있으면 일시와 장소를 서울 기준으로 채운다', () => {
+  const html = `<script type="application/ld+json">${JSON.stringify({ '@type': 'Event', name: '예시 행사', startDate: '2026-08-22T14:00:00+09:00', location: { name: '예시홀' } })}</script>`;
+  expect(parseEventPage(html, 'https://ticketa.co/event/x')).toEqual({ name: '예시 행사', date: '2026-08-22', startTime: '14:00', venue: '예시홀', signupUrl: 'https://ticketa.co/event/x' });
+});
+test('JSON-LD가 없으면 og:title과 신청 링크만 채운다', () => {
+  const html = '<meta property="og:title" content="예시 행사 | 티켓타코">';
+  expect(parseEventPage(html, 'https://ticketa.co/event/x')).toEqual({ name: '예시 행사', signupUrl: 'https://ticketa.co/event/x' });
+});
+test('취소되지 않은 티켓만 페이지를 넘겨 가며 센다', async () => {
+  const fetch = fakeFetch([
+    { data: [{ status: 'paid' }, { status: 'canceled' }], has_more: true, next_cursor: 'c1' },
+    { data: [{ status: 'used' }], has_more: false },
+  ]);
+  expect(await createTicketaClient({ apiKey: 'k', fetch }).countActiveTickets('e1')).toBe(2);
+  expect(fetch.calls[1].url).toContain('cursor=c1');
+  expect(fetch.calls[0].headers.Authorization).toBe('Bearer k');
+});
+test('정원의 80% 이상이고 리마인드 글이 없을 때만 초안을 만든다', () => {
+  expect(shouldDraftDeadlineReminder({ registeredCount: 64, capacity: 80, hasReminderPost: false })).toBe(true);
+  expect(shouldDraftDeadlineReminder({ registeredCount: 63, capacity: 80, hasReminderPost: false })).toBe(false);
+  expect(shouldDraftDeadlineReminder({ registeredCount: 80, capacity: 80, hasReminderPost: true })).toBe(false);
+  expect(shouldDraftDeadlineReminder({ registeredCount: 80, capacity: null, hasReminderPost: false })).toBe(false);
+});
+test('동기화는 인원과 시각만 저장한다', async () => {
+  const deps = fakeSyncDeps({ events: [makeEvent({ capacity: { value: '80명', confirmed: true } }, { ticketa: { eventId: 't1', registeredCount: null, syncedAt: null } })], count: 70 });
+  expect(await syncRegistrations(deps)).toEqual({ synced: 1, remindersRequested: 1 });
+  expect(Object.keys(deps.saved[0].patch)).toEqual(['ticketa']);
+  expect(deps.saved[0].patch.ticketa.registeredCount).toBe(70);
+});
+```
+
+- [ ] **Step 2: FAIL 확인 → 구현 → PASS 확인.** 실제 API 응답 형태는 조사에서 호출해 보지 않았다. 필드 이름(`data`, `has_more`, `next_cursor`, `status`, `start_at`)은 https://business.ticketa.co/developer/references/api 와 `/references/objects`를 구현 시점에 읽어 맞추고, 다르면 테스트의 가짜 응답도 문서에 맞게 고친다.
+- [ ] **Step 3: 라우트 테스트를 쓴다.** `prefill`은 토큰 없이 401, 티켓타코가 아닌 주소 400, 정상이면 제안을 돌려주고 서버가 요청한 주소가 `canonicalUrl`뿐이다. `events`는 키가 없으면 `disabled: true`. → 구현 → PASS
+- [ ] **Step 4: `TicketaPanel` 테스트를 쓴다.** 「티켓타코 행사 링크」 입력이 `label`로 찾아지고, 제안은 체크한 것만 `onApplyProposals`로 넘어가며, 키가 없으면 연결 영역 대신 「티켓타코 API 키를 설정하면 신청 인원을 볼 수 있습니다」를 보여 준다. 신청 인원은 「신청 70명 / 정원 80명」처럼 글자로 보여 준다. → 구현 → PASS
+- [ ] **Step 5: `sync-ticketa.yml`을 만든다.** `schedule: cron '0 23 * * *'`(매일 08:00 서울), `workflow_dispatch`. secret: `TICKETA_API_KEY`, `FIREBASE_SERVICE_ACCOUNT_JSON`, `ANTHROPIC_API_KEY`. `scripts/sync-ticketa.ts`는 키가 없으면 「TICKETA_API_KEY가 없어 건너뜁니다」를 출력하고 정상 종료한다. 리마인드 요청은 `runGeneration`을 같은 작업 안에서 부르도록 주입한다. 로그에는 행사 id와 인원 수만 남긴다.
+- [ ] **Step 6: 행사 상세 화면의 「공개 정보」 위에 `TicketaPanel`을 붙인다.** 제안 반영은 `saveEvent`를 쓰고 `confirmed`는 바꾸지 않는다.
+- [ ] **Step 7: 커밋** `feat(ticketa): 티켓타코 정보 가져오기와 신청 인원 동기화 추가`
+
+---
+
 ## Spec 대응표
 
 | Spec 항목 | Task |
@@ -636,5 +907,8 @@ test('2026년 12월 표는 11월 30일(월)에서 시작한다', () => {
 | 8.7 Claude 사용량 | 5, 12 |
 | 9 제약 | Global Constraints, 14 |
 | 11.1 기술 스택·문서 구조·접근성·SEO | Global Constraints, 1, 13 |
+| 11.2 화면 디자인 | 15, 10 |
 | 12 MVP | 14 |
-| Meta API 자동 게시 | MVP 범위 밖(Spec 12) |
+| 8.8 티켓타코 연동 | 16 |
+| 8.6 발행 방식, 8.6.1 Meta 연결 | 11, 17 |
+| 8.6.2 AI 수정 요청 | 18 |

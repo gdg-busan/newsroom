@@ -1,0 +1,64 @@
+import { type Event, eventSchema } from '@/entities/event';
+import { postSchema } from '@/entities/post';
+import { renderCardJpeg } from '@/entities/post/api/render-card.server';
+import { cardSigningSecret } from '@/shared/config/env.server';
+import { verifyCard } from '@/shared/lib/cards/sign.server';
+import { adminDb } from '@/shared/lib/firebase/admin.server';
+import { NEWS_COLOR } from '@/shared/ui/event-color';
+
+export const runtime = 'nodejs';
+
+const notFound = () => new Response('Not Found', { status: 404 });
+
+function eventSlug(event: Event | null) {
+  const date = event?.public.date.value.replaceAll('-', '.');
+  const name = event?.public.name.value || event?.title;
+  return ['GDG Busan', date, name].filter(Boolean).join(' · ');
+}
+
+export async function GET(
+  req: Request,
+  { params }: { params: Promise<{ postId: string; slide: string }> },
+) {
+  const { postId, slide: slideParam } = await params;
+  if (!/^\d{1,2}$/.test(slideParam)) return notFound();
+  const slideIndex = Number(slideParam);
+  const sig = new URL(req.url).searchParams.get('sig') ?? '';
+  if (!verifyCard(postId, slideIndex, sig, cardSigningSecret())) {
+    return new Response('Forbidden', { status: 403 });
+  }
+
+  const db = adminDb();
+  const snap = await db.doc(`posts/${postId}`).get();
+  const post = snap.exists ? postSchema.safeParse({ ...snap.data(), id: postId }) : null;
+  const slides = post?.success ? post.data.content?.instagram.slides : undefined;
+  const slide = slides?.[slideIndex];
+  if (!post?.success || !slides || !slide) return notFound();
+
+  let event: Event | null = null;
+  if (post.data.kind === 'event' && post.data.eventId) {
+    const eventSnap = await db.doc(`events/${post.data.eventId}`).get();
+    const parsed = eventSnap.exists
+      ? eventSchema.safeParse({ ...eventSnap.data(), id: eventSnap.id })
+      : null;
+    event = parsed?.success ? parsed.data : null;
+  }
+
+  const jpeg = await renderCardJpeg({
+    slide,
+    index: slideIndex,
+    total: slides.length,
+    color: post.data.kind === 'news' ? NEWS_COLOR : (event?.color ?? 'blue'),
+    slug: post.data.kind === 'news' ? 'GDG Busan · 빌더 노트' : eventSlug(event),
+  });
+  return new Response(new Uint8Array(jpeg), {
+    headers: {
+      'Content-Type': 'image/jpeg',
+      // 게시 전에는 글이 바뀔 수 있다.
+      'Cache-Control':
+        post.data.status === 'posted'
+          ? 'public, max-age=31536000, immutable'
+          : 'private, max-age=0, no-store',
+    },
+  });
+}

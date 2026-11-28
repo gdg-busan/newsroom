@@ -1,0 +1,52 @@
+// @vitest-environment node
+import { readFileSync } from 'node:fs';
+import {
+  assertFails,
+  assertSucceeds,
+  initializeTestEnvironment,
+  type RulesTestEnvironment,
+} from '@firebase/rules-unit-testing';
+import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { afterAll, beforeAll, test } from 'vitest';
+
+let env: RulesTestEnvironment;
+
+beforeAll(async () => {
+  env = await initializeTestEnvironment({
+    projectId: 'gdg-rules-test',
+    firestore: { rules: readFileSync('firestore.rules', 'utf8') },
+  });
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(doc(ctx.firestore(), 'config/settings'), { allowlist: ['a@gdg.dev'] });
+    await setDoc(doc(ctx.firestore(), 'events/e1'), { title: 't' });
+  });
+});
+
+afterAll(() => env?.cleanup());
+
+test('허용 목록의 인증된 사용자는 events를 읽고 쓴다', async () => {
+  const db = env
+    .authenticatedContext('u1', { email: 'a@gdg.dev', email_verified: true })
+    .firestore();
+  await assertSucceeds(setDoc(doc(db, 'events/e1'), { title: 't' }));
+  await assertSucceeds(getDoc(doc(db, 'events/e1')));
+});
+
+test('허용 목록에 없는 사용자는 아무것도 읽지 못한다', async () => {
+  const db = env
+    .authenticatedContext('u2', { email: 'x@gmail.com', email_verified: true })
+    .firestore();
+  await assertFails(getDoc(doc(db, 'events/e1')));
+  await assertFails(getDoc(doc(db, 'config/settings')));
+});
+
+test('이메일 미인증 사용자는 거부된다', async () => {
+  const db = env
+    .authenticatedContext('u3', { email: 'a@gdg.dev', email_verified: false })
+    .firestore();
+  await assertFails(getDoc(doc(db, 'events/e1')));
+});
+
+test('비로그인 사용자는 거부된다', async () => {
+  await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), 'events/e1')));
+});
