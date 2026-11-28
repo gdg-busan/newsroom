@@ -40,17 +40,18 @@ export const STATUS_LABELS: Record<PostStatus, string> = {
   failed: '실패',
 };
 
-/** 카드에 글이 다 들어가도록 둔 제한. 글자 수·문단 수는 생성 프롬프트에도 같은 값을 적는다. */
+/** 카드에 글이 다 들어가도록 Claude 생성 결과에 거는 제한. 프롬프트에도 같은 값을 적는다. */
 export const SLIDE_TITLE_MAX = 40;
 export const SLIDE_BODY_MAX = 180;
 export const SLIDE_BODY_MAX_PARAGRAPHS = 2;
 
+/** 본문 문단 수. 문단은 빈 줄로 나눈다. */
+export const bodyParagraphCount = (body: string) => body.split(/\n\s*\n/).filter(Boolean).length;
+
+// 저장된 글은 구조만 본다. 길이는 `findLengthIssues`가 알리고, 넘어도 읽을 수 있어야 한다.
 export const slideSchema = z.object({
-  title: z.string().max(SLIDE_TITLE_MAX),
-  body: z
-    .string()
-    .max(SLIDE_BODY_MAX)
-    .refine((b) => b.split(/\n\s*\n/).length <= SLIDE_BODY_MAX_PARAGRAPHS, '본문은 두 문단까지'),
+  title: z.string().min(1),
+  body: z.string().min(1),
   alt: z.string().min(1),
 });
 export type Slide = z.infer<typeof slideSchema>;
@@ -58,6 +59,28 @@ export type Slide = z.infer<typeof slideSchema>;
 export const postContentSchema = z.object({
   instagram: z.object({ slides: z.array(slideSchema).min(3).max(5), caption: z.string() }),
   threads: z.object({ text: z.string() }),
+});
+
+/** Claude 생성 결과 전용. 저장된 글을 읽는 데는 `postContentSchema`를 쓴다. */
+export const generatedContentSchema = postContentSchema.extend({
+  instagram: postContentSchema.shape.instagram.extend({
+    slides: z
+      .array(
+        slideSchema.extend({
+          title: z.string().min(1).max(SLIDE_TITLE_MAX),
+          body: z
+            .string()
+            .min(1)
+            .max(SLIDE_BODY_MAX)
+            .refine(
+              (b) => bodyParagraphCount(b) <= SLIDE_BODY_MAX_PARAGRAPHS,
+              '본문은 두 문단까지',
+            ),
+        }),
+      )
+      .min(3)
+      .max(5),
+  }),
 });
 export type PostContent = z.infer<typeof postContentSchema>;
 

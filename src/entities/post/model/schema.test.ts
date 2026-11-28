@@ -1,5 +1,12 @@
 import { expect, test } from 'vitest';
-import { isStaleGeneration, makePost, postContentSchema, postSchema, sampleContent } from '..';
+import {
+  generatedContentSchema,
+  isStaleGeneration,
+  makePost,
+  postContentSchema,
+  postSchema,
+  sampleContent,
+} from '..';
 
 const withSlides = (n: number) => {
   const c = sampleContent();
@@ -39,16 +46,25 @@ test('generating이 35분을 넘기거나 시작 시각이 없으면 멈춘 것�
   expect(isStaleGeneration(makePost({ status: 'draft' }), now)).toBe(false);
 });
 
-test('카드 글자 수 제한: 제목 40자, 본문 180자·두 문단', () => {
-  const make = (patch: Partial<{ title: string; body: string }>) => {
-    const c = sampleContent();
-    c.instagram.slides[0] = { ...c.instagram.slides[0], ...patch };
-    return postContentSchema.safeParse(c).success;
-  };
-  expect(make({ title: '가'.repeat(40) })).toBe(true);
-  expect(make({ title: '가'.repeat(41) })).toBe(false);
-  expect(make({ body: '가'.repeat(180) })).toBe(true);
-  expect(make({ body: '가'.repeat(181) })).toBe(false);
-  expect(make({ body: '가\n\n나' })).toBe(true);
-  expect(make({ body: '가\n\n나\n\n다' })).toBe(false);
+const withSlide0 = (patch: Partial<{ title: string; body: string }>) => {
+  const c = sampleContent();
+  c.instagram.slides[0] = { ...c.instagram.slides[0], ...patch };
+  return c;
+};
+
+test('생성 결과는 제목 40자, 본문 180자·두 문단까지 허용한다', () => {
+  const ok = (patch: Partial<{ title: string; body: string }>) =>
+    generatedContentSchema.safeParse(withSlide0(patch)).success;
+  expect(ok({ title: '가'.repeat(40) })).toBe(true);
+  expect(ok({ title: '가'.repeat(41) })).toBe(false);
+  expect(ok({ body: '가'.repeat(180) })).toBe(true);
+  expect(ok({ body: '가'.repeat(181) })).toBe(false);
+  expect(ok({ body: '가\n\n나' })).toBe(true);
+  expect(ok({ body: '가\n\n나\n\n다' })).toBe(false);
+});
+
+test('저장된 글은 길이 제한을 넘어도 읽는다', () => {
+  const long = withSlide0({ title: '가'.repeat(60), body: '나'.repeat(300) });
+  expect(postContentSchema.safeParse(long).success).toBe(true);
+  expect(postSchema.safeParse(makePost({ content: long })).success).toBe(true);
 });

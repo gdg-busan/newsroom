@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, test, vi } from 'vitest';
 import { makePost } from '@/entities/post';
@@ -61,6 +61,16 @@ test('같은 복사를 다시 하면 상태를 비웠다가 다시 알린다', a
   await user.click(screen.getByRole('button', { name: '캡션 복사' }));
   await waitFor(() => expect(status).toHaveTextContent('캡션을 복사했습니다'));
   expect(seen).toContain('');
+});
+
+test('클릭 핸들러 안에서 바로 클립보드에 쓴다', async () => {
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+  render(<PostPreview post={post} cardUrls={urls} />);
+  // 이벤트 디스패치가 끝난 직후(타이머 전)에 이미 호출돼 있어야 한다.
+  fireEvent.click(screen.getByRole('button', { name: '캡션 복사' }));
+  expect(writeText).toHaveBeenCalledWith('캡션');
+  await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('캡션을 복사했습니다'));
 });
 
 test('복사에 실패하면 실패를 알린다', async () => {

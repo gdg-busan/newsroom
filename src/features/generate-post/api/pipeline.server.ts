@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { type PostContent, postContentSchema, runChecks } from '@/entities/post';
+import { generatedContentSchema, type PostContent, runChecks } from '@/entities/post';
 import type { ClaudeCaller } from '@/shared/lib/claude/client.server';
 import {
   draftPrompt,
@@ -33,7 +33,7 @@ export async function generatePost(
       bannedPhrases: input.bannedPhrases,
     });
 
-  const draft = await ask(draftPrompt(input), postContentSchema);
+  const draft = await ask(draftPrompt(input), generatedContentSchema);
   const { problems } = await ask(reviewPrompt(input, draft), reviewSchema);
   let content = await ask(
     rewritePrompt(
@@ -41,11 +41,11 @@ export async function generatePost(
       draft,
       problems.map((p) => `「${p.quote}」: ${p.problem} → ${p.fix}`),
     ),
-    postContentSchema,
+    generatedContentSchema,
   );
   let issues = check(content);
   if (issues.length) {
-    content = await ask(rewritePrompt(input, content, issues), postContentSchema);
+    content = await ask(rewritePrompt(input, content, issues), generatedContentSchema);
     issues = check(content);
   }
   return { content, issues };

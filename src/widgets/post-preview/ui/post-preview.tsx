@@ -14,11 +14,13 @@ export function PostPreview({ post, cardUrls }: { post: Post; cardUrls: string[]
   const [notice, setNotice] = useState('');
 
   async function copy(text: string, what: string) {
+    // 클릭 안에서 바로 써야 Safari가 사용자 동작으로 인정한다. 쓰기를 시작한 뒤에 안내를 바꾼다.
+    const written = new Promise((resolve) => resolve(navigator.clipboard.writeText(text)));
     // 같은 문구를 다시 알리려고 먼저 비운다.
     setNotice('');
-    await new Promise((resolve) => setTimeout(resolve, 0));
     try {
-      await navigator.clipboard.writeText(text);
+      await written;
+      await new Promise((resolve) => setTimeout(resolve, 0));
       setNotice(`${what}${objectParticle(what)} 복사했습니다`);
     } catch {
       setNotice('복사하지 못했습니다. 직접 선택해 복사해 주세요');

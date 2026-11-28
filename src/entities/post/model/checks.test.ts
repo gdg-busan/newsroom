@@ -4,6 +4,7 @@ import {
   DEFAULT_BANNED_PHRASES,
   findBannedPhrases,
   findFactMismatches,
+  findLengthIssues,
   findMissingAlt,
   findUnbackedFirstPerson,
   runChecks,
@@ -220,4 +221,24 @@ test('맨 M/D 뒤에 시각·조사·쉼표·행사 동사가 와도 날짜로 �
   for (const ok of ['11/21 오후 2시', '11/21 19:00', '11/21는']) {
     expect(findFactMismatches(ok, info, []), ok).toEqual([]);
   }
+});
+
+test('카드 글자 수 제한을 넘으면 문제로 알린다', () => {
+  const c = sampleContent();
+  expect(findLengthIssues(c)).toEqual([]);
+  c.instagram.slides[1].title = '가'.repeat(41);
+  c.instagram.slides[2].body = '나'.repeat(181);
+  c.instagram.slides[0].body = '가\n\n나\n\n다';
+  expect(findLengthIssues(c)).toHaveLength(3);
+  expect(findLengthIssues(c)[0]).toContain('카드 1');
+  const issues = runChecks(c, {
+    info: {},
+    sources: [],
+    operatorMemo: '',
+    material: '',
+    bannedPhrases: [],
+  });
+  expect(issues.filter((i) => i.includes('카드'))).toEqual(
+    expect.arrayContaining(findLengthIssues(c)),
+  );
 });
