@@ -129,6 +129,7 @@ GDG 부산 편집실      오늘 · 글 · 행사 · 회의 · 달력 · 설정
 
 - `Post.kind`: `event | news`에 일반 글 종류를 더한다(`recruit | teamIntro | notice`). 일반 글은 `eventId: null`, `stage: null`, `memo`(재료) 필드를 가진다. 저장 스키마는 느슨하게 두고 예전 글은 그대로 읽힌다.
 - `EVENT_STAGES`에 `teaser`, `countdown`을 더한다. 카운트다운 글 id는 `${eventId}__countdown_d${n}`.
+- 행사 공개 정보에 `signupOpens`(신청 시작일), `signupCloses`(신청 마감일)를 더한다. 모집 오픈·마감 리마인드 예정일의 기준이다(설계자 판단).
 - `Event.schedule`: 단계별 `{ enabled, dueDate }`. 없으면 기본값으로 계산한다.
 - `Settings.autoSchedule`, `Settings.limits`: 7.1의 값. 없으면 기본값.
 - 보안 규칙: 새 필드는 기존 운영진 쓰기 규칙 안에서 쓴다. 생성 요청 기록은 지금처럼 서버가 쓴다.
