@@ -15,7 +15,7 @@ import { Tag } from '@/shared/ui/tag';
 
 const stamp = (iso: string) => `${seoulDate(iso).slice(5).replace('-', '.')} ${seoulTime(iso)}`;
 const TH = 'border-b border-border px-3 py-2 text-left text-[13px] font-semibold text-muted';
-const TD = 'border-b border-line px-3 py-2.5 align-top';
+const TD = 'border-b border-line px-3 py-2.5 align-top max-sm:border-b-0 max-sm:px-0 max-sm:py-1';
 
 export function MeetingsListPage() {
   const meetings = useFirestoreQuery<Meeting[]>(['meetings', 'all'], subscribeAllMeetings);
@@ -54,9 +54,9 @@ export function MeetingsListPage() {
         />
       ) : (
         <div className="relative overflow-x-auto">
-          <table className="w-full min-w-[34rem] border-collapse">
+          <table className="w-full border-collapse max-sm:block">
             <caption className="sr-only">회의 목록</caption>
-            <thead>
+            <thead className="max-sm:sr-only">
               <tr>
                 <th scope="col" className={TH}>
                   날짜·시간
@@ -72,11 +72,14 @@ export function MeetingsListPage() {
                 </th>
               </tr>
             </thead>
-            <tbody>
+            <tbody className="max-sm:block">
               {meetings.data?.map((m) => {
                 const title = m.eventId ? eventTitle.get(m.eventId) : undefined;
                 return (
-                  <tr key={m.id}>
+                  <tr
+                    key={m.id}
+                    className="max-sm:grid max-sm:grid-cols-[auto_1fr] max-sm:items-center max-sm:gap-x-3 max-sm:border-b max-sm:border-line max-sm:px-1 max-sm:py-2.5"
+                  >
                     <td className={`${TD} font-mono text-[13px] whitespace-nowrap tabular-nums`}>
                       <time dateTime={m.heldAt}>{stamp(m.heldAt)}</time>
                     </td>
@@ -85,8 +88,12 @@ export function MeetingsListPage() {
                         {m.title}
                       </Link>
                     </td>
-                    <td className={TD}>{title && <Tag icon={CalendarDays} label={title} />}</td>
-                    <td className={`${TD} text-right font-mono tabular-nums`}>
+                    <td className={`${TD} max-sm:col-start-1`}>
+                      {title && <Tag icon={CalendarDays} label={title} />}
+                    </td>
+                    <td
+                      className={`${TD} text-right font-mono tabular-nums max-sm:text-left max-sm:before:font-sans max-sm:before:content-['할_일_']`}
+                    >
                       {taskCount.get(m.id) ?? 0}
                     </td>
                   </tr>
