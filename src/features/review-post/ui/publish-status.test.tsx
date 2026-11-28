@@ -2,7 +2,7 @@ import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, test, vi } from 'vitest';
 import { makePost } from '@/entities/post';
-import { META_ALREADY_PUBLISHED_MESSAGE } from '@/shared/lib/meta';
+import { META_ALREADY_PUBLISHED_MESSAGE, META_STALE_PUBLISHED_MESSAGE } from '@/shared/lib/meta';
 import { PublishStatus } from './publish-status';
 
 afterEach(cleanup);
@@ -14,6 +14,7 @@ const ig = {
   permalink: 'https://www.instagram.com/p/abc/',
   error: null,
   attemptedAt: null,
+  stale: false,
 } as const;
 
 test('채널별 상태와 링크·실패 사유를 보이고, 다시 시도·직접 올리기로 바꾸기를 넘긴다', async () => {
@@ -102,23 +103,26 @@ test('게시 중(잠금 중이거나 컨테이너 단계)에는 직접 올리기
 });
 
 test('올라갔지만 주소를 모르는 채널이 있으면 다시 시도 대신 직접 올리기로 바꾸게 한다', () => {
-  const post = makePost({
-    status: 'failed',
-    publishMode: 'auto',
-    publish: {
-      instagram: {
-        ...ig,
-        state: 'failed',
-        mediaId: null,
-        permalink: null,
-        error: META_ALREADY_PUBLISHED_MESSAGE,
+  for (const error of [META_ALREADY_PUBLISHED_MESSAGE, META_STALE_PUBLISHED_MESSAGE]) {
+    const post = makePost({
+      status: 'failed',
+      publishMode: 'auto',
+      publish: {
+        instagram: {
+          ...ig,
+          state: 'failed',
+          mediaId: null,
+          permalink: null,
+          error,
+        },
+        threads: ig,
+        lockedUntil: null,
+        lockedBy: null,
       },
-      threads: ig,
-      lockedUntil: null,
-      lockedBy: null,
-    },
-  });
-  render(<PublishStatus post={post} onAction={vi.fn()} />);
-  expect(screen.queryByRole('button', { name: '다시 시도' })).not.toBeInTheDocument();
-  expect(screen.getByRole('button', { name: '직접 올리기로 바꾸기' })).toBeInTheDocument();
+    });
+    render(<PublishStatus post={post} onAction={vi.fn()} />);
+    expect(screen.queryByRole('button', { name: '다시 시도' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '직접 올리기로 바꾸기' })).toBeInTheDocument();
+    cleanup();
+  }
 });

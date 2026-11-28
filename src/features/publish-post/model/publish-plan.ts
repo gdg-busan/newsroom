@@ -42,27 +42,29 @@ export function ownsLock(post: Post, runId: string, now: Date): boolean {
 }
 
 /**
- * 게시 작업이 끝난 뒤 쓸 필드. 채널 상태는 항상 저장하고 잠금을 푼다.
- * 그사이 운영진이 승인 상태나 발행 방식을 바꿨으면 글 상태는 건드리지 않는다.
+ * 게시 작업이 끝난 뒤 쓸 글 상태. 트랜잭션에서 다시 읽은 글(`fresh`)의 채널 상태로만 판단한다.
+ * 채널 상태는 단계마다 이미 저장했으므로 여기서 쓰지 않는다. 그사이 운영진이 고친 채널이 있으면 그것이 이긴다.
+ * 운영진이 승인 상태나 발행 방식을 바꿨으면 글 상태도 건드리지 않는다(`{}`).
  */
-export function finishPublish(fresh: Post, result: ChannelStates): Partial<Post> {
-  const { instagram, threads } = result;
-  const publish = { instagram, threads, lockedUntil: null, lockedBy: null };
-  if (!isAutoApproved(fresh)) return { publish };
+export function finishPublish(
+  fresh: Post,
+): Pick<Partial<Post>, 'status' | 'error' | 'publishedUrls'> {
+  const { instagram, threads } = fresh.publish;
+  if (!isAutoApproved(fresh)) return {};
   if (instagram?.state === 'published' && threads?.state === 'published') {
     try {
       const next = transition(fresh, {
         type: 'markPosted',
         urls: { instagram: instagram.permalink ?? '', threads: threads.permalink ?? '' },
       });
-      return { status: next.status, error: null, publishedUrls: next.publishedUrls, publish };
+      return { status: next.status, error: null, publishedUrls: next.publishedUrls };
     } catch (e) {
       if (!(e instanceof TransitionError)) throw e;
-      return { status: 'failed', error: e.message, publish };
+      return { status: 'failed', error: e.message };
     }
   }
-  const error = META_PLATFORMS.filter((c) => result[c]?.state !== 'published')
-    .map((c) => `${META_PLATFORM_LABELS[c]}: ${result[c]?.error ?? '게시하지 못했습니다'}`)
+  const error = META_PLATFORMS.filter((c) => fresh.publish[c]?.state !== 'published')
+    .map((c) => `${META_PLATFORM_LABELS[c]}: ${fresh.publish[c]?.error ?? '게시하지 못했습니다'}`)
     .join(' / ');
-  return { status: 'failed', error, publish };
+  return { status: 'failed', error };
 }

@@ -18,6 +18,7 @@ const ig = {
   permalink: 'https://www.instagram.com/p/abc/',
   error: null,
   attemptedAt: null,
+  stale: false,
 } as const;
 const th = { ...ig, permalink: 'https://www.threads.com/@gdgbusan/post/abc' };
 
@@ -57,7 +58,7 @@ test('잠금을 잃은 실행의 저장·확인은 거부되고 마무리도 쓰
   await expect(repo.assertOwned('lock1', 'run-a', later(32))).rejects.toBeInstanceOf(
     PublishAbortError,
   );
-  expect(await repo.finish('lock1', 'run-a', { instagram: ig, threads: th })).toBe('skipped');
+  expect(await repo.finish('lock1', 'run-a')).toBe('skipped');
   const saved = (await db.doc('posts/lock1').get()).data();
   expect(saved?.publish).toMatchObject({ instagram: null, lockedBy: 'run-b' });
   expect(saved?.status).toBe('approved');
@@ -80,7 +81,8 @@ test('채널 진행 상태를 저장하고 마무리하면 게시 완료와 주�
     instagram: ig,
     threads: null,
   });
-  expect(await repo.finish('lock1', 'run-a', { instagram: ig, threads: th })).toBe('posted');
+  await repo.saveChannel('lock1', 'run-a', 'threads', th, later(2));
+  expect(await repo.finish('lock1', 'run-a')).toBe('posted');
   const saved = (await db.doc('posts/lock1').get()).data();
   expect(saved).toMatchObject({
     status: 'posted',
@@ -88,4 +90,27 @@ test('채널 진행 상태를 저장하고 마무리하면 게시 완료와 주�
     publish: { lockedUntil: null, lockedBy: null },
   });
   expect(saved?.updatedAt).toEqual(expect.any(String));
+});
+
+test('작업 중에 운영진이 고친 채널 상태는 마무리가 덮어쓰지 않는다', async () => {
+  const repo = firestorePublishRepo(db);
+  await repo.claim('lock1', 'run-a', NOW);
+  await repo.saveChannel('lock1', 'run-a', 'instagram', ig, later(1));
+  const container = { ...th, state: 'container', mediaId: null, permalink: null } as const;
+  await repo.saveChannel('lock1', 'run-a', 'threads', container, later(2));
+  // 운영진이 글을 고쳤다(초안으로, 스레드 컨테이너는 예전 내용 표시).
+  await db.doc('posts/lock1').update({
+    status: 'draft',
+    publishMode: null,
+    'publish.threads': { ...container, stale: true },
+  });
+  expect(await repo.finish('lock1', 'run-a')).toBe('skipped');
+  const saved = (await db.doc('posts/lock1').get()).data();
+  expect(saved?.status).toBe('draft');
+  expect(saved?.publish).toMatchObject({
+    instagram: ig,
+    threads: { ...container, stale: true },
+    lockedUntil: null,
+    lockedBy: null,
+  });
 });

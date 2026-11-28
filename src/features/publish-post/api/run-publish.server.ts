@@ -17,7 +17,6 @@ import {
   readMetaConnection,
 } from '@/shared/lib/meta/tokens.server';
 import {
-  type ChannelStates,
   claimable,
   duePosts,
   finishPublish,
@@ -41,12 +40,11 @@ export type PublishRepo = {
     state: ChannelPublish,
     at: Date,
   ): Promise<void>;
-  /** 잠금이 아직 `runId`의 것일 때만 `finishPublish` 결과를 쓴다(트랜잭션). 아니면 `skipped`. */
-  finish(
-    postId: string,
-    runId: string,
-    result: ChannelStates,
-  ): Promise<'posted' | 'failed' | 'skipped'>;
+  /**
+   * 잠금이 아직 `runId`의 것일 때만 다시 읽은 글로 `finishPublish`를 적용하고 잠금을 푼다(트랜잭션).
+   * 채널 상태는 쓰지 않는다. 글 상태를 바꾸지 않았으면 `skipped`.
+   */
+  finish(postId: string, runId: string): Promise<'posted' | 'failed' | 'skipped'>;
   loadEvent(eventId: string): Promise<Event | null>;
   loadConnection(): Promise<MetaConnection>;
 };
@@ -93,6 +91,7 @@ const failState = (prev: ChannelPublish | null, error: string, now: Date): Chann
   containerId: null,
   mediaId: null,
   permalink: null,
+  stale: false,
   ...prev,
   error,
   attemptedAt: now.toISOString(),
@@ -124,11 +123,8 @@ async function publishPost(
   runId: string,
   connection: MetaConnection,
   now: Date,
-): Promise<ChannelStates> {
-  const result: ChannelStates = {
-    instagram: post.publish.instagram,
-    threads: post.publish.threads,
-  };
+): Promise<void> {
+  // 채널 상태는 단계마다 저장하고, 마무리는 저장된 문서로 판단한다.
   const checkpoint = () => deps.repo.assertOwned(post.id, runId, deps.clock());
   for (const channel of planChannels(post)) {
     const prev = post.publish[channel];
@@ -143,31 +139,29 @@ async function publishPost(
     else if (channel === 'instagram') blocked = httpsBaseError(deps.appBaseUrl);
 
     if (blocked || !post.content || !account) {
-      result[channel] = failState(prev, blocked ?? '', now);
-      await save(result[channel]);
+      await save(failState(prev, blocked ?? '', now));
       deps.log({ postId: post.id, channel, step: 'precheck' });
       continue;
     }
     const { instagram, threads } = post.content;
-    result[channel] =
-      channel === 'instagram'
-        ? await deps.instagram(account, log).publishCarousel({
-            imageUrls: instagram.slides.map((_, i) => deps.cardUrl(post.id, i)),
-            alts: instagram.slides.map((s) => s.alt),
-            caption: instagram.caption,
-            existing: prev,
-            onProgress: save,
-            checkpoint,
-          })
-        : await deps.threads(account, log).publishText({
-            text: threads.text,
-            link: await threadsLink(deps, post),
-            existing: prev,
-            onProgress: save,
-            checkpoint,
-          });
+    if (channel === 'instagram')
+      await deps.instagram(account, log).publishCarousel({
+        imageUrls: instagram.slides.map((_, i) => deps.cardUrl(post.id, i)),
+        alts: instagram.slides.map((s) => s.alt),
+        caption: instagram.caption,
+        existing: prev,
+        onProgress: save,
+        checkpoint,
+      });
+    else
+      await deps.threads(account, log).publishText({
+        text: threads.text,
+        link: await threadsLink(deps, post),
+        existing: prev,
+        onProgress: save,
+        checkpoint,
+      });
   }
-  return result;
 }
 
 /**
@@ -189,8 +183,8 @@ export async function runPublish(
     try {
       const post = await deps.repo.claim(id, runId, deps.clock());
       if (!post) continue;
-      const result = await publishPost(deps, post, runId, connection, now);
-      const outcome = await deps.repo.finish(id, runId, result);
+      await publishPost(deps, post, runId, connection, now);
+      const outcome = await deps.repo.finish(id, runId);
       if (outcome === 'posted') published += 1;
       if (outcome === 'failed') failed += 1;
     } catch (e) {
@@ -258,13 +252,18 @@ export function firestorePublishRepo(db: Firestore): PublishRepo {
         await owned(tx, id, runId, at);
         tx.update(ref(id), { [`publish.${channel}`]: state, updatedAt: nowSeoulIso() });
       }),
-    finish: (id, runId, result) =>
+    finish: (id, runId) =>
       db.runTransaction(async (tx) => {
         const fresh = await read(tx, id);
         // 잠금이 만료됐어도 다른 실행이 잡지 않았으면 마무리한다.
         if (!fresh || fresh.publish.lockedBy !== runId) return 'skipped';
-        const patch = finishPublish(fresh, result);
-        tx.update(ref(id), { ...patch, updatedAt: nowSeoulIso() });
+        const patch = finishPublish(fresh);
+        tx.update(ref(id), {
+          ...patch,
+          'publish.lockedUntil': null,
+          'publish.lockedBy': null,
+          updatedAt: nowSeoulIso(),
+        });
         return patch.status === 'posted' || patch.status === 'failed' ? patch.status : 'skipped';
       }),
     loadEvent: async (id) => {

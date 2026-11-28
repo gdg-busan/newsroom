@@ -1,4 +1,4 @@
-// 테스트 전용 가짜 Graph API. 네트워크를 쓰지 않고 요청을 기록한다.
+// 테스트 전용 가짜 Graph API. 네트워크를 쓰지 않고 요청을 기록한다. 서버 모듈 테스트만 쓴다.
 
 export type GraphCall = {
   method: string;

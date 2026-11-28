@@ -7,6 +7,7 @@ import {
   META_ALREADY_PUBLISHED_MESSAGE,
   META_PLATFORM_LABELS,
   META_PLATFORMS,
+  META_STALE_PUBLISHED_MESSAGE,
 } from '@/shared/lib/meta';
 import { Button } from '@/shared/ui/button';
 import { ErrorText } from '@/shared/ui/error-text';
@@ -40,10 +41,11 @@ export function PublishStatus({
   const publishing =
     (locked && post.status === 'approved') ||
     META_PLATFORMS.some((p) => post.publish[p]?.state === 'container');
-  // 올라갔지만 주소를 모르는 채널은 다시 시도해도 같은 결과다.
-  const retryable = !META_PLATFORMS.some(
-    (p) => post.publish[p]?.error === META_ALREADY_PUBLISHED_MESSAGE,
-  );
+  // 올라갔지만 주소를 모르는 채널(예전 내용 포함)은 다시 시도해도 같은 결과다.
+  const retryable = !META_PLATFORMS.some((p) => {
+    const error = post.publish[p]?.error;
+    return error === META_ALREADY_PUBLISHED_MESSAGE || error === META_STALE_PUBLISHED_MESSAGE;
+  });
 
   async function run(action: PostAction) {
     setError('');

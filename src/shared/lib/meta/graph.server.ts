@@ -2,6 +2,7 @@ import {
   type ChannelPublish,
   META_ALREADY_PUBLISHED_MESSAGE,
   META_EXPIRED_MESSAGE,
+  META_STALE_PUBLISHED_MESSAGE,
   type MetaPlatform,
 } from './model';
 
@@ -167,6 +168,8 @@ async function waitFinished(f: Flow, containerId: string) {
  * 컨테이너 생성 → 준비 확인 → 게시 → 주소 조회. 저장된 상태(`existing`)가 있으면 그 단계부터 잇는다.
  * 미디어 id가 있으면 주소만, 컨테이너가 `PUBLISHED`면 다시 올리지 않고 실패로 알리고,
  * `FINISHED`면 게시만, `EXPIRED`·`ERROR`면 새로 만든다. 실패해도 던지지 않고 `failed` 상태를 돌려준다.
+ * `stale`(고치기 전 내용) 채널은 미디어 id가 있거나 컨테이너가 `PUBLISHED`면 올리지 않고 사람이 확인하게 하고,
+ * 그 밖의 컨테이너는 예전 내용이므로 버리고 지금 내용으로 새로 만든다.
  */
 export async function runContainerFlow(f: Flow): Promise<ChannelPublish> {
   let state: ChannelPublish = {
@@ -174,6 +177,7 @@ export async function runContainerFlow(f: Flow): Promise<ChannelPublish> {
     containerId: null,
     mediaId: null,
     permalink: null,
+    stale: false,
     ...f.existing,
     error: null,
     attemptedAt: new Date().toISOString(),
@@ -186,6 +190,12 @@ export async function runContainerFlow(f: Flow): Promise<ChannelPublish> {
   if (state.state === 'published') return state;
   let step = 'status';
   try {
+    if (state.stale) {
+      if (state.mediaId) throw new PublishStepError(META_STALE_PUBLISHED_MESSAGE);
+      if (state.containerId && (await f.status(state.containerId)) === 'PUBLISHED')
+        throw new PublishStepError(META_STALE_PUBLISHED_MESSAGE);
+      state = { ...state, containerId: null, mediaId: null, stale: false };
+    }
     if (!state.mediaId) {
       let ready = false;
       if (state.containerId) {

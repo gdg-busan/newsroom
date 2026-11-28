@@ -23,6 +23,7 @@ const done = (permalink: string): ChannelPublish => ({
   mediaId: 'm',
   permalink,
   error: null,
+  stale: false,
   attemptedAt: null,
 });
 const IG_URL = 'https://www.instagram.com/p/abc/';
@@ -79,11 +80,13 @@ function setup(o: {
         progress.push([id, channel, state.state]);
         p.publish[channel] = state;
       },
-      finish: async (id, runId, result) => {
+      finish: async (id, runId) => {
         const p = store.get(id);
         if (!p || p.publish.lockedBy !== runId) return 'skipped';
-        const patch = finishPublish(p, result);
+        const patch = finishPublish(p);
         Object.assign(p, patch);
+        p.publish.lockedUntil = null;
+        p.publish.lockedBy = null;
         return patch.status === 'posted'
           ? 'posted'
           : patch.status === 'failed'

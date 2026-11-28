@@ -26,14 +26,22 @@ export class TransitionError extends Error {
   }
 }
 
+type Channel = Post['publish']['instagram'];
+
 /**
- * 내용이 바뀌면 아직 게시되지 않은 채널의 컨테이너는 고치기 전 내용이라 버린다. 게시된 채널은 남긴다.
- * (`PUBLISHED`가 아닌 컨테이너는 버려도 올라가지 않는다.)
+ * 내용이 바뀌었을 때 채널 상태. Meta에 닿지 않은 것이 확실한 채널(`pending`, 또는 컨테이너·미디어 id 없는 실패)만 비운다.
+ * 닿았을 수 있는 채널은 지우면 이미 올라간 게시물을 모른 채 다시 올리게 되므로 남기고 `stale`로 표시한다.
+ * 게시 작업이 `stale` 채널을 확인해 예전 내용을 올리지 않는다. 게시된 채널은 그대로 둔다.
  */
+const markChannel = (c: Channel): Channel => {
+  if (!c || c.state === 'published') return c;
+  if (c.state === 'pending' || (c.state === 'failed' && !c.containerId && !c.mediaId)) return null;
+  return { ...c, stale: true };
+};
 const dropUnpublished = (publish: Post['publish']): Post['publish'] => ({
   ...publish,
-  instagram: publish.instagram?.state === 'published' ? publish.instagram : null,
-  threads: publish.threads?.state === 'published' ? publish.threads : null,
+  instagram: markChannel(publish.instagram),
+  threads: markChannel(publish.threads),
 });
 
 /** 허용된 전이만 새 글을 돌려주고, 아니면 `TransitionError`를 던진다. */

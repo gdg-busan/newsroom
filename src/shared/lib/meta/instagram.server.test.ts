@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
-import { fakeGraph, type GraphCall } from './fake-graph';
+import { fakeGraph, type GraphCall } from './fake-graph.server';
 import { createInstagramClient } from './instagram.server';
-import type { ChannelPublish } from './model';
+import { type ChannelPublish, META_STALE_PUBLISHED_MESSAGE } from './model';
 
 const sleep = async () => {};
 const client = (fetch: typeof globalThis.fetch, sleeps: number[] = []) =>
@@ -19,6 +19,7 @@ const saved = (state: Partial<ChannelPublish>): ChannelPublish => ({
   permalink: null,
   error: null,
   attemptedAt: null,
+  stale: false,
   ...state,
 });
 const posts = (calls: GraphCall[]) => calls.filter((c) => c.method === 'POST');
@@ -97,6 +98,7 @@ test('이미 게시된 컨테이너는 다시 만들지 않는다', async () => 
     alts: [],
     caption: '',
     existing: {
+      stale: false,
       state: 'container',
       containerId: 'c9',
       mediaId: 'm9',
@@ -264,5 +266,53 @@ test('캐러셀은 2~10장만 만들고, 벗어나면 Graph를 부르지 않고 
     expect(posts(fetch.calls)).toEqual([]);
     expect(r).toMatchObject({ state: 'failed' });
     expect(r.error).toContain('2~10장');
+  }
+});
+
+test('예전 내용으로 Meta에 닿았을 수 있는 채널은 다시 올리지 않고 직접 확인을 안내한다', async () => {
+  // 미디어 id가 있으면 Graph를 아예 부르지 않는다(주소를 추측하지 않는다).
+  const withMedia = fakeGraph();
+  const a = await client(withMedia).publishCarousel({
+    imageUrls: ['https://a/1', 'https://a/2'],
+    alts: ['새1', '새2'],
+    caption: '새 캡션',
+    existing: saved({ state: 'failed', mediaId: 'm9', stale: true }),
+  });
+  expect(withMedia.calls).toEqual([]);
+  expect(a).toMatchObject({ state: 'failed', mediaId: 'm9', stale: true, permalink: null });
+  expect(a.error).toBe(META_STALE_PUBLISHED_MESSAGE);
+
+  // 저장된 컨테이너가 PUBLISHED면 새 컨테이너를 만들지 않는다.
+  const published = fakeGraph({ existingStatus: 'PUBLISHED' });
+  const b = await client(published).publishCarousel({
+    imageUrls: ['https://a/1', 'https://a/2'],
+    alts: ['새1', '새2'],
+    caption: '새 캡션',
+    existing: saved({ stale: true }),
+  });
+  expect(posts(published.calls)).toEqual([]);
+  expect(b).toMatchObject({ state: 'failed', containerId: 'c9', stale: true });
+  expect(b.error).toBe(META_STALE_PUBLISHED_MESSAGE);
+});
+
+test('예전 내용의 FINISHED·IN_PROGRESS·EXPIRED 컨테이너는 버리고 지금 내용으로 새로 만든다', async () => {
+  for (const existingStatus of ['FINISHED', 'IN_PROGRESS', 'EXPIRED', 'ERROR']) {
+    const fetch = fakeGraph({ existingStatus });
+    const r = await client(fetch).publishCarousel({
+      imageUrls: ['https://a/1', 'https://a/2'],
+      alts: ['새1', '새2'],
+      caption: '새 캡션',
+      existing: saved({ state: 'failed', stale: true }),
+    });
+    const created = posts(fetch.calls).filter((c) => c.path.endsWith('/media'));
+    expect(created.map((c) => c.body?.alt_text ?? c.body?.caption)).toEqual([
+      '새1',
+      '새2',
+      '새 캡션',
+    ]);
+    expect(fetch.calls.find((c) => c.path.endsWith('media_publish'))?.body?.creation_id).toBe(
+      'carousel',
+    );
+    expect(r).toMatchObject({ state: 'published', containerId: 'carousel', stale: false });
   }
 });

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { fakeGraph } from './fake-graph';
+import { fakeGraph } from './fake-graph.server';
 import type { ChannelPublish } from './model';
 import { createThreadsClient } from './threads.server';
 
@@ -18,6 +18,7 @@ const saved = (state: Partial<ChannelPublish>): ChannelPublish => ({
   permalink: null,
   error: null,
   attemptedAt: null,
+  stale: false,
   ...state,
 });
 
