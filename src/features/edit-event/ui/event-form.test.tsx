@@ -4,8 +4,6 @@ import { afterEach, expect, test, vi } from 'vitest';
 import { makeEvent, PUBLIC_FIELD_KEYS, PUBLIC_FIELD_LABELS } from '@/entities/event';
 import { EventForm } from './event-form';
 
-vi.mock('@/shared/lib/firebase', () => ({ db: {} }));
-
 const ops = { budget: '', contacts: '', notes: '' };
 
 afterEach(cleanup);

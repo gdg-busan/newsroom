@@ -6,7 +6,7 @@ vi.mock('next/navigation', () => ({
   usePathname: () => '/events/e1',
   useRouter: () => ({ replace: vi.fn() }),
 }));
-vi.mock('@/shared/lib/firebase', () => ({ auth: {} }));
+vi.mock('@/shared/lib/firebase', () => ({ getClientAuth: () => ({}) }));
 vi.mock('firebase/auth', () => ({ signOut: vi.fn() }));
 
 afterEach(cleanup);

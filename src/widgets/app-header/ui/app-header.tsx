@@ -3,7 +3,7 @@
 import { signOut } from 'firebase/auth';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { auth } from '@/shared/lib/firebase';
+import { getClientAuth } from '@/shared/lib/firebase';
 
 const LINKS = [
   { href: '/events', label: '행사' },
@@ -35,7 +35,7 @@ export function AppHeader() {
           <li>
             <button
               type="button"
-              onClick={() => signOut(auth).then(() => router.replace('/login'))}
+              onClick={() => signOut(getClientAuth()).then(() => router.replace('/login'))}
             >
               로그아웃
             </button>

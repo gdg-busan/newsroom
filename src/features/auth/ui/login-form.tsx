@@ -3,7 +3,7 @@
 import { GoogleAuthProvider, signInWithPopup } from 'firebase/auth';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { auth } from '@/shared/lib/firebase';
+import { getClientAuth } from '@/shared/lib/firebase';
 import { Button } from '@/shared/ui/button';
 
 export function LoginForm({ denied }: { denied: boolean }) {
@@ -13,7 +13,7 @@ export function LoginForm({ denied }: { denied: boolean }) {
   async function signIn() {
     setFailed(false);
     try {
-      await signInWithPopup(auth, new GoogleAuthProvider());
+      await signInWithPopup(getClientAuth(), new GoogleAuthProvider());
       router.replace('/events');
     } catch {
       setFailed(true);

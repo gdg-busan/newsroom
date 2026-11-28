@@ -9,7 +9,7 @@ const posts = [
   makePost({ id: 'p3', status: 'posted', usedFields: ['date'] }),
 ];
 
-vi.mock('@/shared/lib/firebase', () => ({ db: {} }));
+vi.mock('@/shared/lib/firebase', () => ({ getDb: () => ({}) }));
 vi.mock('firebase/firestore', () => ({
   collection: vi.fn(),
   doc: (_db: unknown, ...path: string[]) => path.join('/'),

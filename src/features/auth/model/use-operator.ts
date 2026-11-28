@@ -3,7 +3,7 @@
 import { onAuthStateChanged } from 'firebase/auth';
 import { doc, getDoc } from 'firebase/firestore';
 import { useEffect, useRef, useState } from 'react';
-import { auth, db } from '@/shared/lib/firebase';
+import { getClientAuth, getDb } from '@/shared/lib/firebase';
 
 export type OperatorState =
   | { status: 'loading' }
@@ -20,12 +20,12 @@ export function useOperator(): OperatorState {
   const latestEvent = useRef(0);
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (user) => {
+    const unsubscribe = onAuthStateChanged(getClientAuth(), async (user) => {
       const event = ++latestEvent.current;
       if (!user?.email) return setState({ status: 'signedOut' });
       setState({ status: 'loading' });
       const email = user.email;
-      const allowed = await getDoc(doc(db, 'config/settings'))
+      const allowed = await getDoc(doc(getDb(), 'config/settings'))
         .then((s) => (s.data()?.allowlist ?? []).includes(email))
         .catch(() => false);
       // 더 새로운 인증 이벤트가 있으면 이 조회 결과는 버린다.

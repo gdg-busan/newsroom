@@ -6,7 +6,7 @@ import { useOperator } from './use-operator';
 let emit: (u: Partial<User> | null) => void = () => {};
 const lookups: Array<(allowlist: string[]) => void> = [];
 
-vi.mock('@/shared/lib/firebase', () => ({ auth: {}, db: {} }));
+vi.mock('@/shared/lib/firebase', () => ({ getClientAuth: () => ({}), getDb: () => ({}) }));
 vi.mock('firebase/auth', () => ({
   onAuthStateChanged: (_: unknown, cb: (u: Partial<User> | null) => void) => {
     emit = cb;

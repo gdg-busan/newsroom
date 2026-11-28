@@ -1,14 +1,12 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { collection, onSnapshot, query, where } from 'firebase/firestore';
 import Link from 'next/link';
 import { useState } from 'react';
 import { type Event, getEventOps, subscribeEvent } from '@/entities/event';
-import { type Meeting, meetingSchema } from '@/entities/meeting';
-import { type Post, postSchema, STAGE_LABELS, STATUS_LABELS } from '@/entities/post';
+import { type Meeting, subscribeMeetings } from '@/entities/meeting';
+import { type Post, STAGE_LABELS, STATUS_LABELS, subscribePosts } from '@/entities/post';
 import { EventForm, saveEvent } from '@/features/edit-event';
-import { db } from '@/shared/lib/firebase';
 import { useFirestoreQuery } from '@/shared/lib/query';
 
 export function EventDetail({ id }: { id: string }) {
@@ -17,18 +15,10 @@ export function EventDetail({ id }: { id: string }) {
   );
   const ops = useQuery({ queryKey: ['events', id, 'ops'], queryFn: () => getEventOps(id) });
   const meetings = useFirestoreQuery<Meeting[]>(['meetings', { eventId: id }], (onData, onError) =>
-    onSnapshot(
-      query(collection(db, 'meetings'), where('eventId', '==', id)),
-      (s) => onData(s.docs.map((d) => meetingSchema.parse({ ...d.data(), id: d.id }))),
-      onError,
-    ),
+    subscribeMeetings({ eventId: id }, onData, onError),
   );
   const posts = useFirestoreQuery<Post[]>(['posts', { eventId: id }], (onData, onError) =>
-    onSnapshot(
-      query(collection(db, 'posts'), where('eventId', '==', id)),
-      (s) => onData(s.docs.map((d) => postSchema.parse({ ...d.data(), id: d.id }))),
-      onError,
-    ),
+    subscribePosts({ eventId: id }, onData, onError),
   );
   const [announcement, setAnnouncement] = useState('');
   const [saveError, setSaveError] = useState('');
@@ -68,7 +58,9 @@ export function EventDetail({ id }: { id: string }) {
 
       <section aria-labelledby="sec-meetings">
         <h2 id="sec-meetings">회의</h2>
-        {meetings.data?.length ? (
+        {meetings.isError ? (
+          <p role="alert">회의를 불러오지 못했습니다.</p>
+        ) : meetings.data?.length ? (
           <ul>
             {meetings.data.map((m) => (
               <li key={m.id}>
@@ -83,7 +75,9 @@ export function EventDetail({ id }: { id: string }) {
 
       <section aria-labelledby="sec-posts">
         <h2 id="sec-posts">게시글</h2>
-        {posts.data?.length ? (
+        {posts.isError ? (
+          <p role="alert">게시글을 불러오지 못했습니다.</p>
+        ) : posts.data?.length ? (
           <ul>
             {posts.data.map((p) => (
               <li key={p.id}>

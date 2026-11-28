@@ -7,7 +7,7 @@ const replace = vi.fn();
 let state: OperatorState = { status: 'denied' };
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ replace }) }));
-vi.mock('@/shared/lib/firebase', () => ({ auth: {} }));
+vi.mock('@/shared/lib/firebase', () => ({ getClientAuth: () => ({}) }));
 vi.mock('firebase/auth', () => ({ signOut: vi.fn(() => Promise.resolve()) }));
 vi.mock('../model/use-operator', () => ({ useOperator: () => state }));
 
