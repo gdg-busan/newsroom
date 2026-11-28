@@ -1,14 +1,14 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { getClientAuth } from '@/shared/lib/firebase';
+import { getIdTokenOrThrow } from '@/shared/lib/id-token';
 import type { MetaConnectionStatus, MetaPlatform } from '@/shared/lib/meta';
 
 const PATH = '/api/meta/connection';
 const KEY = ['meta', 'connection'];
 
 async function call<T>(init: RequestInit = {}): Promise<T> {
-  const token = await getClientAuth().currentUser?.getIdToken();
+  const token = await getIdTokenOrThrow();
   const res = await fetch(PATH, {
     ...init,
     headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
