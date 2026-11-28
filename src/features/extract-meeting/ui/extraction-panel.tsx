@@ -49,8 +49,8 @@ export function ExtractionPanel({
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
   const [saved, setSaved] = useState('');
-  // 새 정리 요청 중에는 이전 결과를 숨긴다.
-  const data = extract.isPending ? undefined : extract.data;
+  // 새 정리 요청 중이거나 실패했으면 이전 결과를 숨긴다.
+  const data = extract.isSuccess ? extract.data : undefined;
 
   const toggle = (group: keyof Picked, i: number) =>
     setPicked((p) => {

@@ -122,3 +122,16 @@ test('공개 확정된 필드를 바꾸는 제안에는 안내를 붙인다', as
   await userEvent.click(screen.getByRole('button', { name: '회의 정리' }));
   expect(await screen.findByText(/공개 확정된 값을 바꿉니다/)).toBeInTheDocument();
 });
+
+test('재정리가 실패하면 이전 결과를 숨긴다', async () => {
+  mount();
+  await userEvent.click(screen.getByRole('button', { name: '회의 정리' }));
+  await screen.findByRole('group', { name: '할 일' });
+  vi.mocked(fetch).mockResolvedValueOnce({
+    ok: false,
+    json: async () => ({ error: '실패' }),
+  } as Response);
+  await userEvent.click(screen.getByRole('button', { name: '회의 정리' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('실패');
+  expect(screen.queryByRole('group', { name: '할 일' })).not.toBeInTheDocument();
+});

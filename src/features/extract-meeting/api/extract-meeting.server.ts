@@ -27,10 +27,11 @@ const SYSTEM = `당신은 GDG 부산 운영진 회의록을 정리하는 편집�
 - 행사 정보 제안은 회의에서 값이 정해진 항목만 쓰고, evidence에 근거가 된 회의록 문장을 그대로 인용합니다.`;
 
 /** 실제 존재하는 `YYYY-MM-DD`만 통과시킨다. */
-const validDue = (due: string | null) =>
-  due && /^\d{4}-\d{2}-\d{2}$/.test(due) && new Date(due).toISOString().startsWith(due)
-    ? due
-    : null;
+const validDue = (due: string | null) => {
+  if (!due || !/^\d{4}-\d{2}-\d{2}$/.test(due)) return null;
+  const time = Date.parse(due);
+  return !Number.isNaN(time) && new Date(time).toISOString().startsWith(due) ? due : null;
+};
 
 export async function extractMeeting(
   caller: ClaudeCaller,
@@ -38,7 +39,10 @@ export async function extractMeeting(
 ): Promise<Extraction> {
   const body = input.blocks
     .filter((b) => b.text.trim())
-    .map((b) => `[${SECTION_LABELS[b.section]}] ${b.text.replaceAll(/<\/?meeting_notes>/gi, '')}`)
+    .map(
+      (b) =>
+        `[${SECTION_LABELS[b.section]}] ${b.text.replaceAll(/<\/?\s*meeting_notes\s*>/gi, '')}`,
+    )
     .join('\n');
   const prompt = [
     `오늘 날짜: ${input.today}`,
