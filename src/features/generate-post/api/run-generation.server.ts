@@ -40,13 +40,21 @@ export async function runGeneration(postId: string, { db, caller }: Deps): Promi
   const postRef = db.doc(`posts/${postId}`);
   const snap = await postRef.get();
   if (!snap.exists) throw new Error('글을 찾을 수 없습니다');
-  const fail = (error: string) =>
-    postRef.update({
-      status: 'failed',
-      error,
-      generationStartedAt: null,
-      updatedAt: nowSeoulIso(),
-    });
+  /** 글이 그사이 지워졌으면(행사 삭제) `true`. Firestore `NOT_FOUND`는 코드 5다. */
+  const fail = async (error: string): Promise<boolean> => {
+    try {
+      await postRef.update({
+        status: 'failed',
+        error,
+        generationStartedAt: null,
+        updatedAt: nowSeoulIso(),
+      });
+      return false;
+    } catch (e) {
+      if ((e as { code?: unknown }).code === 5) return true;
+      throw e;
+    }
+  };
 
   try {
     const post = postSchema.parse({ ...snap.data(), id: postId });
@@ -82,7 +90,10 @@ export async function runGeneration(postId: string, { db, caller }: Deps): Promi
     });
   } catch (e) {
     const reason = reasonOf(e);
-    await fail(reason ?? REASONS.unknown);
+    if (await fail(reason ?? REASONS.unknown)) {
+      console.error(`글이 지워져 생성을 마칩니다: ${postId}`);
+      return;
+    }
     if (!reason) throw e;
   }
 }

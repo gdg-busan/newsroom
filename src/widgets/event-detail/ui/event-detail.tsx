@@ -104,7 +104,8 @@ export function EventDetail({ id }: { id: string }) {
             행사 삭제
           </h2>
           <p className="max-w-prose text-sm text-muted">
-            게시되지 않은 글은 함께 지워집니다. 게시한 글은 남고, 회의는 행사 연결만 끊깁니다.
+            게시되지 않은 글은 함께 지워집니다. 게시한 글은 「삭제된 행사」로 남습니다. 연결된
+            회의와 그 할 일은 지워지지 않고 일반 회의·일반 할 일로 옮겨집니다.
           </p>
           <ConfirmAction
             label="행사 삭제"

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   type Event,
   PUBLIC_FIELD_LABELS,
@@ -34,6 +34,7 @@ export function TicketaPanel({ event, onApplyProposals, onLink }: Props) {
   const [checked, setChecked] = useState<Set<string>>(new Set());
   const [status, setStatus] = useState('');
   const [picked, setPicked] = useState('');
+  const statusRef = useRef<HTMLParagraphElement>(null);
   const prefill = usePrefill();
   const events = useTicketaEvents();
   const { eventId, registeredCount, syncedAt } = event.ticketa;
@@ -66,6 +67,8 @@ export function TicketaPanel({ event, onApplyProposals, onLink }: Props) {
       await onLink(next);
       setPicked('');
       setStatus(next ? '연결했습니다' : '연결을 해제했습니다');
+      // 눌렀던 단추가 사라지므로 포커스를 상태 문구로 옮겨 위치를 잃지 않게 한다.
+      setTimeout(() => statusRef.current?.focus(), 0);
     } catch {
       // 저장 오류는 화면 위쪽에서 알린다.
     }
@@ -102,7 +105,7 @@ export function TicketaPanel({ event, onApplyProposals, onLink }: Props) {
           </ErrorText>
         )}
       </div>
-      <p role="status" className="text-sm text-muted">
+      <p ref={statusRef} tabIndex={-1} role="status" className="text-sm text-muted">
         {status}
       </p>
 

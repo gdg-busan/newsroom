@@ -47,7 +47,7 @@ export function PublishCalendar() {
         .map((p) => {
           const e = p.eventId ? eventById.get(p.eventId) : undefined;
           if (p.kind === 'event' && !e && p.eventId)
-            return [p.eventId, { name: eventName(p, e), color: 'blue' as const }] as const;
+            return [p.eventId, { name: eventName(p, e), color: NEWS_COLOR }] as const;
           return [
             e?.id ?? 'news',
             e ? { name: e.title, color: e.color } : { name: '빌더 노트', color: NEWS_COLOR },

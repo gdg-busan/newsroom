@@ -148,6 +148,7 @@ test('해제하면 선택 상자가 비고 상태로 알린다', async () => {
   const select = await screen.findByRole('combobox', { name: '티켓타코 행사 선택' });
   expect(select).toHaveTextContent('행사를 고르세요');
   expect(screen.getByRole('status')).toHaveTextContent('연결을 해제했습니다');
+  await waitFor(() => expect(screen.getByRole('status')).toHaveFocus());
 });
 
 test('신청 인원은 글자로 보여 주고 동기화 시각을 time으로 표시한다', async () => {

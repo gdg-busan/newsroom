@@ -24,10 +24,11 @@ export async function markGenerating(
   // 행사·단계마다 글은 하나다. ID를 고정해 두 운영진이 동시에 눌러도 중복이 생기지 않는다.
   const id = `${eventId}__${stage}`;
   if (postId !== undefined && postId !== id) throw new GenerationTargetError();
-  if (!(await db.doc(`events/${eventId}`).get()).exists) throw new GenerationTargetError();
   const ref = db.doc(`posts/${id}`);
   const startedAt = nowSeoulIso();
   const previous = await db.runTransaction(async (tx): Promise<PostStatus | null> => {
+    // 행사 삭제가 이 사이에 끝나면 행사 없는 글이 남으므로 트랜잭션 안에서 확인한다.
+    if (!(await tx.get(db.doc(`events/${eventId}`))).exists) throw new GenerationTargetError();
     const snap = await tx.get(ref);
     if (!snap.exists) {
       const { id: _id, ...fields } = postSchema.parse({
