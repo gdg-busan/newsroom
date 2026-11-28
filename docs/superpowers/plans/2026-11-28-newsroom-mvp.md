@@ -143,7 +143,7 @@ test('useFirestoreQuery는 구독 데이터를 캐시에 넣고 언마운트 시
   - `entities/post`: `EVENT_STAGES = ['recruitOpen','speakerCall','deadlineReminder','dayBefore','review'] as const`, `EventStage`, `STAGE_LABELS`(「모집 오픈」「발표자 모집」「마감 리마인드」「전날 안내」「후기」), `PostStatus = 'generating'|'draft'|'needsRecheck'|'approved'|'posted'|'rejected'|'failed'`, `STATUS_LABELS`(「만드는 중」「초안」「재확인 필요」「승인」「게시 완료」「반려」「실패」), `Slide = { title: string; body: string; alt: string }`(저장된 글의 스키마 `postContentSchema`는 구조(3~5장, 문자열 필드)만 보고 빈 값도 읽는다. 빈 제목·본문·alt는 `runChecks`(`findEmptyFields`, `findMissingAlt`)가 문제로 알린다. 비어 있지 않은 값은 생성 결과용 `generatedContentSchema`만 요구한다), `PostContent = { instagram: { slides: Slide[] /* 3~5장 */; caption: string }; threads: { text: string } }`, `Post = { id; kind: 'event'|'news'; eventId: string|null; stage: EventStage|null; status: PostStatus; scheduledAt: string|null; createdAt: string; usedFields: PublicFieldKey[]; content: PostContent|null; sources: string[]; issues: string[]; publishedUrls: { instagram?: string; threads?: string }; operatorMemo: string; error: string|null }`
   - `entities/settings`: `Settings = { allowlist: string[]; bannedPhrases: string[]; newsDomains: string[]; monthlyCapUsd: number /* 기본 100 */ }`(경로 `config/settings`)
   - `entities/style-sample`: `StyleSample = { id; channel: 'instagram'|'threads'; text: string }`
-  - `db`, `auth`(client.ts, `NEXT_PUBLIC_USE_EMULATORS`면 에뮬레이터 연결), `adminDb()`, `adminAuth()`(admin.server.ts)
+  - `db`, `auth`(client.ts, `NEXT_PUBLIC_USE_EMULATORS=1`이면 에뮬레이터 연결), `adminDb()`, `adminAuth()`(admin.server.ts)
   - `verifyOperator(req: Request, deps?): Promise<{ email: string }>` — Bearer ID 토큰 검증. 토큰 없음·무효는 `OperatorError(401)`, 허용 목록 밖은 `OperatorError(403)`
   - `useOperator(): { status: 'loading' } | { status: 'signedOut' } | { status: 'denied' } | { status: 'ok'; email: string; getIdToken(): Promise<string> }`
   - `AuthGate` — `ok`가 아니면 `/login`으로 보낸다. `denied`면 로그아웃하고 로그인 화면에 「운영진 계정으로 로그인해 주세요」를 보여준다.
@@ -597,16 +597,16 @@ test('2026년 12월 표는 11월 30일(월)에서 시작한다', () => {
 
 **Files:**
 - Create: `playwright.config.ts`, `tests/e2e/fixtures.ts`, `tests/e2e/login.spec.ts`, `tests/e2e/event-to-approval.spec.ts`, `tests/e2e/a11y.spec.ts`, `scripts/seed-emulator.ts`
-- Modify: `package.json`(`test:e2e`, `@playwright/test`·`@axe-core/playwright`), `biome.json`(Playwright 린트 규칙은 `tests/e2e`에만), `.github/workflows/ci.yml`(`e2e` 작업), 드러난 앱 문제: `app/(operator)/**/page.tsx`(`title`), `src/widgets/publish-calendar/ui/publish-calendar.tsx`(링크 이름)
+- Modify: `package.json`(`test:e2e`, `@playwright/test`·`@axe-core/playwright`), `biome.json`(Playwright 린트 규칙은 `tests/e2e`에만), `next.config.ts`(`distDir: process.env.NEXT_DIST_DIR || '.next'`), `tsconfig.json`(`.next/e2e` 타입 경로), `vitest.config.ts`(`tests/e2e/**/*.test.ts`), `.github/workflows/ci.yml`(`e2e` 작업), `src/shared/lib/firebase/client.ts`(`NEXT_PUBLIC_USE_EMULATORS === '1'`일 때만 에뮬레이터 연결), 드러난 앱 문제: `app/(operator)/**/page.tsx`(`title`), `src/widgets/publish-calendar/ui/publish-calendar.tsx`(링크 이름)
 
 **Interfaces:**
 - Consumes: 모든 화면(Task 2~12)
 - Produces:
   - `test:e2e` = `firebase emulators:exec --only auth,firestore --project demo-newsroom "pnpm exec tsx scripts/seed-emulator.ts && playwright test"`. Java 21이 필요하다.
-  - `playwright.config.ts` — `webServer`가 `pnpm build && next start -p 3100`으로 앱을 띄운다(개발 서버와 겹치지 않게). 환경 변수는 `.env.example`의 키를 모두 빈 값으로 덮은 뒤 에뮬레이터 값(`NEXT_PUBLIC_USE_EMULATORS=1`, 프로젝트 `demo-newsroom`, 실행마다 만든 가짜 서비스 계정 키, 가짜 `CARD_SIGNING_SECRET`)만 넣는다. `.env`의 실제 값은 쓰지 않고, Claude·티켓타코·GitHub 키가 비어 외부 호출은 거부된다. 한 번에 하나씩 돈다(`workers: 1`).
+  - `playwright.config.ts` — `webServer`가 `NEXT_DIST_DIR=.next/e2e`로 `pnpm build && next start -p 3100`을 돌린다. 개발 서버(`.next/dev`)와 배포 빌드(`.next`)를 덮지 않고, 3100에 떠 있는 다른 서버는 쓰지 않는다(`reuseExistingServer: false`). 환경 변수는 `.env.example`·`.env`·`.env.local`·`.env.production`·`.env.production.local`의 키 이름을 모두 빈 값으로 덮은 뒤(`blankEnvKeys`, `tests/e2e/env-keys.ts`, 값은 쓰지 않는다) 에뮬레이터 값(`NEXT_PUBLIC_USE_EMULATORS=1`, 프로젝트 `demo-newsroom`, 실행마다 만든 가짜 서비스 계정 키, 가짜 `CARD_SIGNING_SECRET`)만 넣는다. `.env`의 실제 값은 쓰지 않고, Claude·티켓타코·GitHub 키가 비어 외부 호출은 거부된다. 한 번에 하나씩 돈다(`workers: 1`). 시드를 바꾸는 `event-to-approval.spec`은 다시 시도하지 않는다(`retries: 0`). 테스트 파일은 `*.spec.ts`만 Playwright가 돌린다.
   - `seed-emulator.ts` — `FIRESTORE_EMULATOR_HOST`가 없으면 멈춘다. 허용 목록(`op@test.dev`), Builder Day 예시 행사(가짜 데이터), 회의 1건(블록 1개), 오늘 예약된 승인 글 1건(`usedFields`에 `date`), 초안 글 1건(`issues: []`), 문체 샘플 1건을 넣는다. 실제 운영 데이터는 쓰지 않는다.
-  - `SEED`(fixtures.ts) — 시드 문서 id. `loginAs(page, email)` — 로그인 화면의 「Google 계정으로 로그인」을 누르고 Auth 에뮬레이터 팝업에서 계정을 만들거나 고른다. `tabTo(page, locator)` — `Tab`만 눌러 대상에 포커스를 옮기고, 닿지 못하면 실패한다.
-  - CI — `ci.yml`의 `e2e` 작업(Java 21, `playwright install --with-deps chromium`, `pnpm test:e2e`, 실패하면 보고서 업로드). 비밀값을 쓰지 않는다.
+  - `SEED`(fixtures.ts) — 시드 문서 id. `loginAs(page, email)` — 로그인 화면의 「Google 계정으로 로그인」을 누르고, Auth 에뮬레이터 팝업이 load된 뒤 같은 이메일 계정을 고르거나 새로 만든다. `tabTo(page, locator)` — `Tab`만 눌러 대상에 포커스를 옮기고, 닿지 못하면 실패한다.
+  - CI — `ci.yml`의 `e2e` 작업(`timeout-minutes: 20`, Java 21, `playwright install --with-deps chromium`, `pnpm test:e2e`, 실패하면 보고서 업로드). 비밀값을 쓰지 않는다.
 
 - [ ] **Step 1: 실패하는 E2E를 쓴다.** (a) `login.spec`: 허용 목록 밖 계정은 「운영진 계정으로 로그인해 주세요」를 본다. 허용 계정은 행사 목록으로 간다. (b) `event-to-approval.spec`: 키보드만으로(`Tab`·`Enter`·`Space`) 행사의 날짜를 바꾸고 공개 확정 → 기존 승인 글이 「재확인 필요」로 바뀐 것을 캘린더에서 확인 → 글 상세에서 승인 → 게시 URL 기록 → 「게시 완료」. (c) `a11y.spec`: 로그인, 행사 목록, 행사 상세, 회의록, 캘린더, 글 상세, 설정 화면마다 `new AxeBuilder({ page }).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa']).analyze()`의 `violations`가 `[]`이고, `h1`이 하나이며, `main` 랜드마크가 있고, 문서에 `<meta name="robots" content="noindex, nofollow">`가 있다.
 - [ ] **Step 2: `pnpm test:e2e` → 실패 확인.** 실패가 테스트 코드 문제인지 앱 문제인지 구분한다.
