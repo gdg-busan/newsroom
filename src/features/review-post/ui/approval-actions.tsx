@@ -77,6 +77,7 @@ export function ApprovalActions({
             <label className="flex items-center gap-2 text-sm">
               <input
                 type="radio"
+                className="size-[18px] accent-ink"
                 name="publish-mode"
                 value="manual"
                 checked={publishMode === 'manual'}
@@ -87,6 +88,7 @@ export function ApprovalActions({
             <label className="flex items-center gap-2 text-sm">
               <input
                 type="radio"
+                className="size-[18px] accent-ink"
                 name="publish-mode"
                 value="auto"
                 checked={publishMode === 'auto'}

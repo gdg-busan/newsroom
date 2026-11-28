@@ -71,7 +71,7 @@ export function PostsListPage({ tab, kind, eventId }: PostsListQuery) {
   const newPost = <Link href="/posts/new">새 글</Link>;
 
   return (
-    <div className="grid max-w-4xl gap-6">
+    <div className="grid gap-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <h1>글</h1>
         <Button asChild>
