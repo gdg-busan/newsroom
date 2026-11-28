@@ -105,7 +105,7 @@ export function PublishCalendar() {
         <Link
           key={m.id}
           href={`/meetings/${m.id}`}
-          className="flex items-start gap-1.5 text-[13px] leading-snug text-ink no-underline hover:underline"
+          className="flex min-h-6 items-start gap-1.5 py-0.5 text-[13px] leading-snug text-ink no-underline hover:underline"
         >
           <Dot color={MEETING_DOT} className="mt-1.5 size-2 shrink-0" />
           <span>
