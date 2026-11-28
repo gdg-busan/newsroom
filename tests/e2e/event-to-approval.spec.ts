@@ -23,7 +23,7 @@ test('행사 날짜를 바꾸면 승인 글이 재확인 필요가 되고, 다�
   const confirmed = page.getByRole('checkbox', { name: '날짜 공개 확정' });
   await tabTo(page, confirmed);
   await expect(confirmed).toBeChecked();
-  await tabTo(page, page.getByRole('button', { name: '저장', exact: true }));
+  await tabTo(page, page.getByRole('button', { name: '개요 저장' }));
   await page.keyboard.press('Space');
   await expect(page.getByRole('status').filter({ hasText: '게시글' })).toHaveText(
     '게시글 1건이 재확인 필요로 바뀌었습니다',

@@ -16,6 +16,7 @@ import { ErrorText } from '@/shared/ui/error-text';
 import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select';
+import { Skeleton } from '@/shared/ui/skeleton';
 import { usePrefill, useTicketaEvents } from '../api/use-ticketa';
 
 type Props = {
@@ -58,7 +59,7 @@ export function TicketaPanel({ event, onApplyProposals, onLink }: Props) {
     if (!proposals) return;
     onApplyProposals(Object.fromEntries(Object.entries(proposals).filter(([k]) => checked.has(k))));
     setProposals(null);
-    setStatus('선택한 정보를 폼에 채웠습니다. 「저장」을 눌러야 저장됩니다');
+    setStatus('선택한 정보를 폼에 채웠습니다. 「개요 저장」을 눌러야 저장됩니다');
   };
 
   const link = async (next: string | null) => {
@@ -76,9 +77,9 @@ export function TicketaPanel({ event, onApplyProposals, onLink }: Props) {
 
   return (
     <section aria-labelledby="sec-ticketa" className="grid gap-4">
-      <h2 id="sec-ticketa" className="text-base">
+      <h3 id="sec-ticketa" className="text-base">
         티켓타코
-      </h2>
+      </h3>
 
       <div className="grid gap-2">
         <Label htmlFor="ticketa-url">티켓타코 행사 링크</Label>
@@ -163,7 +164,9 @@ export function TicketaPanel({ event, onApplyProposals, onLink }: Props) {
             {syncedAt && (
               <span className="text-xs text-muted">
                 마지막 동기화{' '}
-                <time dateTime={syncedAt}>{`${seoulDate(syncedAt)} ${seoulTime(syncedAt)}`}</time>
+                <time
+                  dateTime={syncedAt}
+                >{`${seoulDate(syncedAt).replaceAll('-', '.')} ${seoulTime(syncedAt)}`}</time>
               </span>
             )}
           </p>
@@ -195,7 +198,7 @@ export function TicketaPanel({ event, onApplyProposals, onLink }: Props) {
                   {events.data.events.map((e) => (
                     <SelectItem key={e.id} value={e.id}>
                       {e.title}
-                      {e.startAt && ` (${seoulDate(e.startAt)})`}
+                      {e.startAt && ` (${seoulDate(e.startAt).replaceAll('-', '.')})`}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -204,10 +207,10 @@ export function TicketaPanel({ event, onApplyProposals, onLink }: Props) {
                 연결
               </Button>
             </div>
+          ) : events.isPending ? (
+            <Skeleton lines={1} label="티켓타코 행사를 불러오는 중입니다" />
           ) : (
-            <p className="text-sm text-muted">
-              {events.isPending ? '불러오는 중입니다.' : '연결할 수 있는 행사가 없습니다.'}
-            </p>
+            <p className="text-sm text-muted">연결할 수 있는 행사가 없습니다.</p>
           )}
         </div>
       )}

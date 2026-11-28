@@ -3,10 +3,10 @@ export const EVENT_COLORS = ['blue', 'green', 'yellow', 'red'] as const;
 export type EventColor = (typeof EVENT_COLORS)[number];
 
 export const EVENT_COLOR_LABELS: Record<EventColor, string> = {
-  blue: 'Blue',
-  green: 'Green',
-  yellow: 'Yellow',
-  red: 'Red',
+  blue: '파랑',
+  green: '초록',
+  yellow: '노랑',
+  red: '빨강',
 };
 
 /** core: 행사 제목 위 4px 선, halftone: 카드 슬러그·쪽 번호, pastel: 행사 표지·달력 띠. */

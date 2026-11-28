@@ -1,3 +1,3 @@
 export { deleteEvent } from './model/delete-event';
 export { saveEvent } from './model/save-event';
-export { EventForm } from './ui/event-form';
+export { EventForm, type EventFormPatch, type EventFormSection } from './ui/event-form';
