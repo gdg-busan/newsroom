@@ -187,7 +187,7 @@ export function EventDetail({ id }: { id: string }) {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 id="sec-meetings">회의</h2>
             <Link
-              href="/meetings/new"
+              href={`/meetings/new?eventId=${current.id}`}
               className={buttonVariants({ variant: 'outline', size: 'sm' })}
               data-plain
             >
