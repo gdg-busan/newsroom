@@ -23,7 +23,7 @@
 - 서버 전용 모듈은 파일 이름을 `*.server.ts`로 하고 클라이언트 컴포넌트에서 import하지 않는다. GitHub Actions 스크립트도 이 모듈을 쓰므로 `server-only` 패키지는 넣지 않는다.
 - 문서 구조: 페이지마다 `header`·`nav`·`main` 랜드마크, 페이지당 `h1` 하나, 제목 단계를 건너뛰지 않는다. 내용에 맞는 요소(`ul`, `table`, `section`, `time`, `button`, `a`)를 쓴다. 루트는 `lang="ko"`다.
 - 접근성: WCAG 2.2 AA. 키보드로 모든 동작이 가능하고 포커스가 보인다. 모든 입력에 `label`, 오류는 `aria-describedby`로 연결한다. 편집 잠금·생성 상태 변화는 `aria-live="polite"`로 알린다. 상태를 색으로만 구분하지 않는다. 아이콘만 있는 버튼에는 `aria-label`을 단다.
-- SEO: 모든 페이지에 `robots: { index: false, follow: false }`, `app/robots.ts`는 전체 `Disallow`. 로그인 화면에만 `title`·`description`을 둔다.
+- SEO: 모든 페이지에 `robots: { index: false, follow: false }`, `app/robots.ts`는 전체 `Disallow`. `description`은 로그인 화면에만 둔다. `title`은 WCAG 2.4.2(Page Titled) 때문에 화면마다 `<화면 이름> | GDG 부산 편집실`로 둔다.
 - 화면 문구는 한국어, 코드 식별자는 영어다.
 - 커밋은 `type(scope): 한국어 요약` 형식이고, AI 작성 표기를 넣지 않는다. `main`에 직접 커밋하지 않는다. 커밋 전에 lefthook이 `biome check`와 `tsc --noEmit`을 돌린다.
 
@@ -596,15 +596,17 @@ test('2026년 12월 표는 11월 30일(월)에서 시작한다', () => {
 ### Task 13: E2E와 접근성 검사
 
 **Files:**
-- Create: `playwright.config.ts`(Task 1에서 만든 파일을 채움), `tests/e2e/fixtures.ts`, `tests/e2e/login.spec.ts`, `tests/e2e/event-to-approval.spec.ts`, `tests/e2e/a11y.spec.ts`, `scripts/seed-emulator.ts`
-- Modify: `package.json`(`test:e2e`)
+- Create: `playwright.config.ts`, `tests/e2e/fixtures.ts`, `tests/e2e/login.spec.ts`, `tests/e2e/event-to-approval.spec.ts`, `tests/e2e/a11y.spec.ts`, `scripts/seed-emulator.ts`
+- Modify: `package.json`(`test:e2e`, `@playwright/test`·`@axe-core/playwright`), `biome.json`(Playwright 린트 규칙은 `tests/e2e`에만), `.github/workflows/ci.yml`(`e2e` 작업), 드러난 앱 문제: `app/(operator)/**/page.tsx`(`title`), `src/widgets/publish-calendar/ui/publish-calendar.tsx`(링크 이름)
 
 **Interfaces:**
 - Consumes: 모든 화면(Task 2~12)
 - Produces:
-  - `test:e2e` = `firebase emulators:exec --only auth,firestore "pnpm tsx scripts/seed-emulator.ts && playwright test"`. 앱은 `NEXT_PUBLIC_USE_EMULATORS=1`로 띄운다.
-  - `seed-emulator.ts` — 허용 목록(`op@test.dev`), Builder Day 예시 행사(가짜 데이터), 회의 1건, 초안 글 1건(`issues: []`)을 넣는다. 실제 운영 데이터는 쓰지 않는다.
-  - `loginAs(page, email)`(fixtures.ts) — Auth 에뮬레이터 로그인
+  - `test:e2e` = `firebase emulators:exec --only auth,firestore --project demo-newsroom "pnpm exec tsx scripts/seed-emulator.ts && playwright test"`. Java 21이 필요하다.
+  - `playwright.config.ts` — `webServer`가 `pnpm build && next start -p 3100`으로 앱을 띄운다(개발 서버와 겹치지 않게). 환경 변수는 `.env.example`의 키를 모두 빈 값으로 덮은 뒤 에뮬레이터 값(`NEXT_PUBLIC_USE_EMULATORS=1`, 프로젝트 `demo-newsroom`, 실행마다 만든 가짜 서비스 계정 키, 가짜 `CARD_SIGNING_SECRET`)만 넣는다. `.env`의 실제 값은 쓰지 않고, Claude·티켓타코·GitHub 키가 비어 외부 호출은 거부된다. 한 번에 하나씩 돈다(`workers: 1`).
+  - `seed-emulator.ts` — `FIRESTORE_EMULATOR_HOST`가 없으면 멈춘다. 허용 목록(`op@test.dev`), Builder Day 예시 행사(가짜 데이터), 회의 1건(블록 1개), 오늘 예약된 승인 글 1건(`usedFields`에 `date`), 초안 글 1건(`issues: []`), 문체 샘플 1건을 넣는다. 실제 운영 데이터는 쓰지 않는다.
+  - `SEED`(fixtures.ts) — 시드 문서 id. `loginAs(page, email)` — 로그인 화면의 「Google 계정으로 로그인」을 누르고 Auth 에뮬레이터 팝업에서 계정을 만들거나 고른다. `tabTo(page, locator)` — `Tab`만 눌러 대상에 포커스를 옮기고, 닿지 못하면 실패한다.
+  - CI — `ci.yml`의 `e2e` 작업(Java 21, `playwright install --with-deps chromium`, `pnpm test:e2e`, 실패하면 보고서 업로드). 비밀값을 쓰지 않는다.
 
 - [ ] **Step 1: 실패하는 E2E를 쓴다.** (a) `login.spec`: 허용 목록 밖 계정은 「운영진 계정으로 로그인해 주세요」를 본다. 허용 계정은 행사 목록으로 간다. (b) `event-to-approval.spec`: 키보드만으로(`Tab`·`Enter`·`Space`) 행사의 날짜를 바꾸고 공개 확정 → 기존 승인 글이 「재확인 필요」로 바뀐 것을 캘린더에서 확인 → 글 상세에서 승인 → 게시 URL 기록 → 「게시 완료」. (c) `a11y.spec`: 로그인, 행사 목록, 행사 상세, 회의록, 캘린더, 글 상세, 설정 화면마다 `new AxeBuilder({ page }).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa']).analyze()`의 `violations`가 `[]`이고, `h1`이 하나이며, `main` 랜드마크가 있고, 문서에 `<meta name="robots" content="noindex, nofollow">`가 있다.
 - [ ] **Step 2: `pnpm test:e2e` → 실패 확인.** 실패가 테스트 코드 문제인지 앱 문제인지 구분한다.
