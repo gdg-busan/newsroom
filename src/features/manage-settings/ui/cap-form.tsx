@@ -1,0 +1,125 @@
+'use client';
+
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useEffect, useId, useState } from 'react';
+import { useForm } from 'react-hook-form';
+import { z } from 'zod';
+import type { UsageKind } from '@/shared/lib/claude';
+import { Button } from '@/shared/ui/button';
+import { ErrorText } from '@/shared/ui/error-text';
+import { Input } from '@/shared/ui/input';
+import { Label } from '@/shared/ui/label';
+
+export const USAGE_KIND_LABELS: Record<UsageKind, string> = {
+  extract: '회의 정리',
+  eventPost: '행사 글',
+  news: '소식 글',
+  revise: '글 수정',
+};
+
+const formSchema = z.object({
+  cap: z.coerce.number<string>('숫자를 입력해 주세요').positive('0보다 큰 금액을 입력해 주세요'),
+});
+type FormValues = z.input<typeof formSchema>;
+
+const usd = (n: number) => `$${n.toFixed(2)}`;
+
+type Props = {
+  capUsd: number;
+  spentUsd: number;
+  byKind: Record<UsageKind, number>;
+  onSave: (capUsd: number) => Promise<void> | void;
+};
+
+/** 설정의 「Claude 사용량」. 월 한도 입력과 이번 달 작업 종류별 합계. */
+export function CapForm({ capUsd, spentUsd, byKind, onSave }: Props) {
+  const uid = useId();
+  const [done, setDone] = useState('');
+  const {
+    register,
+    handleSubmit,
+    reset,
+    setError,
+    formState: { errors, isSubmitting, isDirty },
+  } = useForm<FormValues, unknown, z.output<typeof formSchema>>({
+    resolver: zodResolver(formSchema),
+    defaultValues: { cap: String(capUsd) },
+  });
+  useEffect(() => {
+    if (!isDirty) reset({ cap: String(capUsd) });
+  }, [capUsd, isDirty, reset]);
+
+  async function submit({ cap }: z.output<typeof formSchema>) {
+    setDone('');
+    try {
+      await onSave(cap);
+      reset({ cap: String(cap) });
+      setDone('저장했습니다');
+    } catch {
+      setError('cap', { message: '저장하지 못했습니다. 다시 시도해 주세요' });
+    }
+  }
+
+  const inputId = `${uid}-cap`;
+  const errorId = `${uid}-error`;
+  return (
+    <section aria-labelledby="sec-usage" className="grid gap-4">
+      <h2 id="sec-usage" className="text-base">
+        Claude 사용량
+      </h2>
+      <form onSubmit={handleSubmit(submit)} noValidate className="grid max-w-md gap-2">
+        <Label htmlFor={inputId}>월 한도(USD)</Label>
+        <div className="flex flex-wrap gap-2">
+          <Input
+            id={inputId}
+            type="number"
+            inputMode="decimal"
+            step="any"
+            className="max-w-40"
+            aria-invalid={errors.cap ? true : undefined}
+            aria-describedby={errors.cap ? errorId : undefined}
+            {...register('cap')}
+          />
+          <Button type="submit" disabled={isSubmitting}>
+            저장
+          </Button>
+        </div>
+        <div role="alert">
+          {errors.cap && <ErrorText id={errorId}>{errors.cap.message}</ErrorText>}
+        </div>
+        <p role="status" className="text-[13px] text-muted">
+          {done}
+        </p>
+      </form>
+      <p className="text-sm">
+        이번 달 사용 금액 <span className="font-semibold">{usd(spentUsd)}</span> / 한도{' '}
+        {usd(capUsd)}
+      </p>
+      <table className="w-full max-w-md text-sm">
+        <caption className="pb-2 text-left text-[13px] text-muted">
+          이번 달 작업 종류별 사용 금액
+        </caption>
+        <thead>
+          <tr className="border-b border-line text-left">
+            <th scope="col" className="py-1.5 font-semibold">
+              작업 종류
+            </th>
+            <th scope="col" className="py-1.5 text-right font-semibold">
+              금액
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {(Object.keys(USAGE_KIND_LABELS) as UsageKind[]).map((k) => (
+            <tr key={k} className="border-b border-line">
+              <th scope="row" className="py-1.5 text-left font-normal">
+                {USAGE_KIND_LABELS[k]}
+              </th>
+              <td className="py-1.5 text-right font-mono">{usd(byKind[k])}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
+  );
+}
