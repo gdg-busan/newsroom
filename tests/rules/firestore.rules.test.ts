@@ -95,6 +95,26 @@ test('webhookDeliveries는 운영진이 읽을 수만 있고 쓰지 못한다', 
   await assertFails(setDoc(doc(db, 'webhookDeliveries/d1'), { receivedAt: 'y' }));
 });
 
+test('usageLogs는 운영진이 읽을 수만 있고 쓰거나 지우지 못한다', async () => {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(doc(ctx.firestore(), 'usageLogs/l1'), { monthKey: '2026-11', costUsd: 1 });
+  });
+  const db = env
+    .authenticatedContext('u1', { email: 'a@gdg.dev', email_verified: true })
+    .firestore();
+  await assertSucceeds(getDoc(doc(db, 'usageLogs/l1')));
+  await assertFails(setDoc(doc(db, 'usageLogs/l2'), { monthKey: '2026-11', costUsd: 0 }));
+  await assertFails(deleteDoc(doc(db, 'usageLogs/l1')));
+});
+
+test('config는 settings 문서만 쓸 수 있다', async () => {
+  const db = env
+    .authenticatedContext('u1', { email: 'a@gdg.dev', email_verified: true })
+    .firestore();
+  await assertFails(setDoc(doc(db, 'config/other'), { allowlist: ['a@gdg.dev'] }));
+  await assertSucceeds(getDoc(doc(db, 'config/settings')));
+});
+
 test('설정 화면: 운영진은 설정 필드·문체 샘플을 쓰고 사용 로그를 읽지만, 비운영진은 못 한다', async () => {
   const op = env
     .authenticatedContext('u1', { email: 'a@gdg.dev', email_verified: true })

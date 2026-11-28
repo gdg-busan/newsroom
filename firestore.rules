@@ -17,16 +17,16 @@ service cloud.firestore {
     match /config/{doc} {
       allow read: if isOperator();
       allow write: if isOperator()
-        && (doc != 'settings'
-          || (request.resource.data.allowlist.size() >= 1
-            && request.auth.token.email.lower() in request.resource.data.allowlist));
+        && doc == 'settings'
+        && request.resource.data.allowlist.size() >= 1
+        && request.auth.token.email.lower() in request.resource.data.allowlist;
     }
 
     // 규칙은 하나라도 허용하면 통과하므로 전체 허용에서 system·config를 뺀다.
-    // webhookDeliveries(웹훅 중복 방지 기록)는 서버만 쓴다. 운영진은 읽기만 한다.
+    // webhookDeliveries(웹훅 중복 방지 기록)와 usageLogs(월 한도 계산 근거)는 서버만 쓴다. 운영진은 읽기만 한다.
     match /{collection}/{rest=**} {
       allow read: if isOperator() && collection != 'system' && collection != 'config';
-      allow write: if isOperator() && collection != 'system' && collection != 'config' && collection != 'webhookDeliveries';
+      allow write: if isOperator() && collection != 'system' && collection != 'config' && collection != 'webhookDeliveries' && collection != 'usageLogs';
     }
   }
 }
