@@ -1,0 +1,640 @@
+# GDG 부산 편집실 MVP 구현 계획
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** 운영진이 앱에서 행사·회의록을 관리하고, Claude가 만든 인스타·스레드 글을 승인해 손으로 올릴 수 있는 MVP를 만든다.
+
+**Architecture:** Next.js 웹 앱(Vercel)이 Firebase Auth·Firestore를 클라이언트 SDK로 직접 읽고 쓴다. 서버 데이터는 TanStack Query 캐시로 다루고, 실시간 데이터는 Firestore `onSnapshot` 결과를 같은 캐시에 넣는다. Claude 호출 중 짧은 것(회의 정리)은 Next.js API route에서, 긴 것(글 생성·소식 수집)은 GitHub Actions 작업에서 돌린다. 카드 이미지는 서명된 공개 URL의 `next/og` 경로가 그린다. 코드는 Feature-Sliced Design으로 나눈다.
+
+**Tech Stack:** mise, pnpm, Node 22, TypeScript, Next.js 16(App Router), React 19, TanStack Query 5, jotai, zod 4, Tailwind CSS v4, shadcn/ui, react-hook-form 7 + `@hookform/resolvers`, date-fns 4 + `@date-fns/tz`, Firebase JS SDK 13, firebase-admin 14, `@anthropic-ai/sdk` 1.x, Biome 2, steiger + `@feature-sliced/steiger-plugin`, lefthook, Vitest 5, Testing Library, Playwright + `@axe-core/playwright`, `@firebase/rules-unit-testing`, firebase-tools, tsx.
+
+**Spec:** `docs/superpowers/specs/2026-11-28-newsroom-design.md`
+
+## Global Constraints
+
+- 저장소는 public이다. 실제 회의록·운영 정보·비밀값을 커밋하지 않는다. 비밀값은 `.env.local`(gitignore), Vercel 환경 변수, GitHub Actions secret에 둔다. `.env.example`에는 키 이름만 둔다.
+- 무료 플랜 안에서 운영한다. Firebase는 Spark 플랜이고 Cloud Functions·Cloud Storage를 쓰지 않는다. Vercel Hobby 함수는 최대 300초다.
+- Claude 모델은 `claude-opus-5-5`다. 글 생성은 `output_config.effort: "high"`, 회의 정리는 `"medium"`이다. 거부 대응으로 `fallbacks: "default"`(beta `server-side-fallback-2026-07-01`)를 켠다. `stop_reason`이 `"refusal"`이면 내용을 읽지 않는다.
+- 비용 단가는 Opus 5.5 입력 $4/MTok, 출력 $20/MTok이다. 월 한도 기본값은 $100이다.
+- 날짜와 주 경계는 `Asia/Seoul` 기준이고 `@date-fns/tz`로 계산한다. 저장 형식은 날짜 `YYYY-MM-DD`, 시각 ISO 8601이다.
+- SNS 생성 재료에는 행사의 공개 확정 정보, 행사 목적, 회고, 만족도 요약, 소식 원문, 운영진 메모만 넘긴다. `events/{id}/private/ops` 문서는 생성 코드가 읽지 않는다.
+- FSD: Next.js 라우트는 루트 `app/`에 두고 `src/views`의 컴포넌트를 렌더링만 한다. `src/` 계층은 `app` → `views` → `widgets` → `features` → `entities` → `shared` 순서로만 import한다. 슬라이스는 `index.ts`(public API)로만 밖에 공개한다. `pnpm steiger src`가 통과해야 한다.
+- 서버 데이터(Firestore, API route)는 TanStack Query로, 화면 상태는 jotai로 다룬다. 같은 데이터를 두 곳에 두지 않는다.
+- 서버 전용 모듈은 파일 이름을 `*.server.ts`로 하고 클라이언트 컴포넌트에서 import하지 않는다. GitHub Actions 스크립트도 이 모듈을 쓰므로 `server-only` 패키지는 넣지 않는다.
+- 문서 구조: 페이지마다 `header`·`nav`·`main` 랜드마크, 페이지당 `h1` 하나, 제목 단계를 건너뛰지 않는다. 내용에 맞는 요소(`ul`, `table`, `section`, `time`, `button`, `a`)를 쓴다. 루트는 `lang="ko"`다.
+- 접근성: WCAG 2.2 AA. 키보드로 모든 동작이 가능하고 포커스가 보인다. 모든 입력에 `label`, 오류는 `aria-describedby`로 연결한다. 편집 잠금·생성 상태 변화는 `aria-live="polite"`로 알린다. 상태를 색으로만 구분하지 않는다. 아이콘만 있는 버튼에는 `aria-label`을 단다.
+- SEO: 모든 페이지에 `robots: { index: false, follow: false }`, `app/robots.ts`는 전체 `Disallow`. 로그인 화면에만 `title`·`description`을 둔다.
+- 화면 문구는 한국어, 코드 식별자는 영어다.
+- 커밋은 `type(scope): 한국어 요약` 형식이고, AI 작성 표기를 넣지 않는다. `main`에 직접 커밋하지 않는다. 커밋 전에 lefthook이 `biome check`와 `tsc --noEmit`을 돌린다.
+
+## Review Focus
+
+1. 공개 확정되지 않은 값이나 운영 정보가 생성 재료에 들어가면 안 된다 → Task 8 `buildEventMaterial` 테스트
+2. 두 운영진이 같은 블록을 동시에 고치면 앞사람의 입력이 덮이면 안 된다 → Task 4 `canEditBlock` 테스트
+3. 승인된 글이 쓴 공개 정보가 바뀌면 그 글은 「재확인 필요」로 돌아가야 한다 → Task 3 `postsNeedingRecheck` 테스트
+4. Claude가 거부하거나 형식이 틀린 응답을 주면 기존 초안을 덮지 않고 `failed`로 남겨야 한다 → Task 8 `runGeneration` 테스트
+5. 화면 낭독기·키보드 사용자가 회의록 잠금 상태와 글 생성 상태를 알 수 있어야 한다 → Task 4·8 컴포넌트 테스트, Task 13 axe 검사
+
+---
+
+## 파일 구조
+
+```
+mise.toml  biome.json  lefthook.yml  steiger.config.ts  components.json
+playwright.config.ts  vitest.config.ts  firebase.json  firestore.rules  firestore.indexes.json
+.env.example
+.github/workflows/ci.yml  generate.yml  weekly-news.yml
+public/fonts/                         # Pretendard (OFL)
+app/                                  # Next.js 라우팅만
+  layout.tsx  globals.css  robots.ts
+  login/page.tsx
+  (operator)/layout.tsx  events/page.tsx  events/[id]/page.tsx
+  (operator)/meetings/new/page.tsx  meetings/[id]/page.tsx
+  (operator)/calendar/page.tsx  posts/[id]/page.tsx  settings/page.tsx
+  api/meetings/[id]/extract/route.ts
+  api/posts/generate/route.ts
+  api/cards/[postId]/[slide]/route.tsx
+scripts/seed-settings.ts  run-generation.ts  weekly-news.ts
+src/
+  app/providers/                      # QueryClientProvider, jotai Provider, AuthGate
+  views/                              # login, events-list, event-detail, meeting, meeting-new, calendar, post-detail, settings
+  widgets/                            # app-header, event-detail, meeting-board, post-preview, publish-calendar, settings-panel
+  features/
+    auth/                             # 로그인 UI, verifyOperator.server
+    edit-event/                       # 행사 저장 + 재확인 표시
+    edit-meeting/                     # 블록 잠금·저장, 할 일 처리
+    extract-meeting/                  # 회의 정리 서버 로직 + 패널
+    generate-post/                    # 글 파이프라인, 재료, 생성 요청·worker
+    collect-news/                     # 주간 소식 작업
+    review-post/                      # 편집·승인·게시 기록
+    manage-settings/                  # 설정 폼
+  entities/
+    event/  meeting/  task/  post/  settings/  style-sample/
+  shared/
+    config/env.ts                     # zod 환경 변수
+    lib/firebase/  lib/claude/  lib/date/  lib/query/  lib/cards/
+    ui/                               # shadcn/ui 컴포넌트
+tests/rules/  tests/e2e/
+```
+
+각 슬라이스는 `model/`(스키마·순수 규칙), `api/`(Firestore 읽기·쓰기), `ui/`(컴포넌트)로 나누고 `index.ts`로 공개한다. 단위 테스트는 소스 옆 `*.test.ts(x)`다.
+
+---
+
+### Task 1: 프로젝트 뼈대, 도구, 공용 계층
+
+**Files:**
+- Create: 루트 설정 파일 전부(위 목록), `app/layout.tsx`, `app/globals.css`, `app/robots.ts`, `src/app/providers/index.tsx`, `src/shared/config/env.ts`, `src/shared/lib/date/seoul.ts`, `src/shared/lib/query/firestore-query.ts`, `src/shared/ui/`(shadcn `button`, `input`, `label`, `textarea`, `checkbox`, `dialog`, `select`, `tabs`, `badge`, `form`)
+- Test: `src/shared/lib/date/seoul.test.ts`, `src/shared/lib/query/firestore-query.test.tsx`, `app/robots.test.ts`
+
+**Interfaces:**
+- Produces:
+  - `serverEnv()`, `clientEnv` — zod로 검증한 환경 변수. 키: `NEXT_PUBLIC_FIREBASE_API_KEY`, `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN`, `NEXT_PUBLIC_FIREBASE_PROJECT_ID`, `NEXT_PUBLIC_FIREBASE_APP_ID`, `NEXT_PUBLIC_USE_EMULATORS`(선택), `FIREBASE_SERVICE_ACCOUNT_JSON`, `ANTHROPIC_API_KEY`, `CARD_SIGNING_SECRET`, `GITHUB_DISPATCH_TOKEN`, `APP_BASE_URL`
+  - `SEOUL = 'Asia/Seoul'`, `seoulDate(iso: string): string`(`YYYY-MM-DD`), `seoulWeekRange(now: Date): { start: string; end: string }`(월~일), `seoulMonthKey(iso: string): string`(`YYYY-MM`), `seoulDateTimeToIso(date: string, time: string): string`
+  - `useFirestoreQuery<T>(key: QueryKey, subscribe: (onData: (data: T) => void, onError: (e: Error) => void) => () => void): UseQueryResult<T>` — effect에서 구독하고 `queryClient.setQueryData(key, data)`로 넣는다. `staleTime: Infinity`, `queryFn`은 첫 데이터가 올 때까지 기다리는 promise다. 언마운트 시 구독을 끊는다.
+  - `Providers({ children })` — `QueryClientProvider`, jotai `Provider`
+
+- [ ] **Step 1: 도구를 설정한다.** `mise.toml`에 `node = "22"`, `pnpm = "<설치 시점 최신 10.x>"`. `pnpm create next-app`(TypeScript, App Router, `src` 없이 루트 `app/`, ESLint 없이)으로 만든 뒤 Interfaces와 Tech Stack의 패키지를 추가한다. `src/app/`이 FSD 계층이므로 Next.js가 루트 `app/`을 라우트로 쓰는지 `pnpm build`로 확인한다. `biome.json`은 recommended 규칙과 a11y 규칙을 켜고 포맷터를 쓴다. `steiger.config.ts`는 `@feature-sliced/steiger-plugin`의 recommended 설정이다. `lefthook.yml` pre-commit: `pnpm biome check --staged`, `pnpm typecheck`. `package.json` 스크립트: `dev`, `build`, `lint`(`biome check . && steiger src`), `typecheck`, `test`(`vitest run`), `test:rules`(Task 2), `test:e2e`(Task 13). shadcn/ui를 Tailwind v4로 초기화하고 컴포넌트를 `src/shared/ui`에 받는다(`components.json`의 alias를 `@/shared/ui`로).
+- [ ] **Step 2: 실패하는 테스트를 쓴다.**
+
+```ts
+test('서울 기준 주는 월요일에 시작한다', () => {
+  // 2026-11-30(월) 01:00 KST = 2026-11-29T16:00Z
+  expect(seoulWeekRange(new Date('2026-11-29T16:00:00Z'))).toEqual({ start: '2026-11-30', end: '2026-12-06' });
+});
+test('UTC 자정 직전도 서울 날짜로 바꾼다', () => {
+  expect(seoulDate('2026-11-30T15:30:00Z')).toBe('2026-12-01');
+});
+test('robots는 전체 크롤링을 막는다', () => {
+  expect(robots()).toEqual({ rules: { userAgent: '*', disallow: '/' } });
+});
+test('useFirestoreQuery는 구독 데이터를 캐시에 넣고 언마운트 시 끊는다', async () => {
+  const unsub = vi.fn();
+  let push!: (v: number) => void;
+  const { result, unmount } = renderHook(() => useFirestoreQuery(['n'], (onData) => { push = onData; return unsub; }), { wrapper });
+  act(() => push(1));
+  await waitFor(() => expect(result.current.data).toBe(1));
+  act(() => push(2));
+  await waitFor(() => expect(result.current.data).toBe(2));
+  unmount();
+  expect(unsub).toHaveBeenCalledOnce();
+});
+```
+
+- [ ] **Step 3: `pnpm test` → FAIL 확인**
+- [ ] **Step 4: Interfaces를 구현한다.** `app/layout.tsx`는 `<html lang="ko">`, `metadata.robots = { index: false, follow: false }`, `Providers`로 감싼다.
+- [ ] **Step 5: `pnpm test && pnpm typecheck && pnpm lint && pnpm build` → PASS 확인**
+- [ ] **Step 6: `ci.yml`을 만든다.** push·PR에서 mise로 도구를 설치하고 `pnpm install --frozen-lockfile`, `lint`, `typecheck`, `test`, `test:rules`, `test:e2e`를 돌린다. 에뮬레이터용 Java를 설치한다.
+- [ ] **Step 7: 커밋** `chore(app): 프로젝트 뼈대와 공용 계층 추가`
+
+---
+
+### Task 2: 엔티티 스키마, Firebase 연결, 로그인
+
+**Files:**
+- Create: `src/entities/{event,meeting,task,post,settings,style-sample}/model/schema.ts`와 각 `index.ts`, `src/entities/test-factories.ts`, `src/shared/lib/firebase/client.ts`, `src/shared/lib/firebase/admin.server.ts`, `src/features/auth/`(`ui/login-form.tsx`, `ui/auth-gate.tsx`, `model/use-operator.ts`, `api/verify-operator.server.ts`), `src/views/login/`, `app/login/page.tsx`, `app/(operator)/layout.tsx`, `src/widgets/app-header/`, `firebase.json`, `firestore.rules`, `firestore.indexes.json`, `scripts/seed-settings.ts`
+- Test: `src/entities/post/model/schema.test.ts`, `tests/rules/firestore.rules.test.ts`, `src/features/auth/api/verify-operator.server.test.ts`, `src/widgets/app-header/ui/app-header.test.tsx`
+
+**Interfaces:**
+- Produces (각 엔티티 `index.ts`에서 zod 스키마와 `z.infer` 타입을 공개):
+  - `entities/event`: `PUBLIC_FIELD_KEYS = ['name','date','startTime','venue','signupUrl','topic','goals','audience','capacity','program','speakers'] as const`, `PublicFieldKey`, `PUBLIC_FIELD_LABELS: Record<PublicFieldKey, string>`(「행사명」「날짜」「시작 시각」「장소」「신청 링크」「주제」「목표」「참가 대상」「정원」「프로그램」「연사·세션」), `PublicField = { value: string; confirmed: boolean }`, `Event = { id; title: string; status: 'planning'|'open'|'done'; public: Record<PublicFieldKey, PublicField>; purpose: string; retro: string; surveySummary: string; createdAt: string }`, `EventOps = { budget: string; contacts: string; notes: string }`(경로 `events/{id}/private/ops`)
+  - `entities/meeting`: `SECTION_KEYS = ['followUp','newBusiness','memo','nextWeek','todo'] as const`, `SectionKey`, `SECTION_LABELS`(「지난 회의 팔로우업」「새 비즈니스」「메모」「다음주 정해야하는거」「TODO」), `Meeting = { id; eventId: string|null; title: string; heldAt: string; attendees: string[]; status: 'open'|'closed' }`, `Block = { id; section: SectionKey; order: number; text: string; authorEmail: string; updatedAt: number; editingBy: string|null; editingUntil: number|null }`(경로 `meetings/{id}/blocks/{blockId}`)
+  - `entities/task`: `Task = { id; title: string; assigneeEmail: string|null; due: string|null; status: 'open'|'done'|'onHold'; eventId: string|null; meetingId: string; carriedFrom: string[] }`
+  - `entities/post`: `EVENT_STAGES = ['recruitOpen','speakerCall','deadlineReminder','dayBefore','review'] as const`, `EventStage`, `STAGE_LABELS`(「모집 오픈」「발표자 모집」「마감 리마인드」「전날 안내」「후기」), `PostStatus = 'generating'|'draft'|'needsRecheck'|'approved'|'posted'|'rejected'|'failed'`, `STATUS_LABELS`(「만드는 중」「초안」「재확인 필요」「승인」「게시 완료」「반려」「실패」), `Slide = { title: string; body: string; alt: string }`, `PostContent = { instagram: { slides: Slide[] /* 3~5장 */; caption: string }; threads: { text: string } }`, `Post = { id; kind: 'event'|'news'; eventId: string|null; stage: EventStage|null; status: PostStatus; scheduledAt: string|null; createdAt: string; usedFields: PublicFieldKey[]; content: PostContent|null; sources: string[]; issues: string[]; publishedUrls: { instagram?: string; threads?: string }; operatorMemo: string; error: string|null }`
+  - `entities/settings`: `Settings = { allowlist: string[]; bannedPhrases: string[]; newsDomains: string[]; monthlyCapUsd: number /* 기본 100 */ }`(경로 `config/settings`)
+  - `entities/style-sample`: `StyleSample = { id; channel: 'instagram'|'threads'; text: string }`
+  - `db`, `auth`(client.ts, `NEXT_PUBLIC_USE_EMULATORS`면 에뮬레이터 연결), `adminDb()`, `adminAuth()`(admin.server.ts)
+  - `verifyOperator(req: Request, deps?): Promise<{ email: string }>` — Bearer ID 토큰 검증. 토큰 없음·무효는 `OperatorError(401)`, 허용 목록 밖은 `OperatorError(403)`
+  - `useOperator(): { status: 'loading' } | { status: 'signedOut' } | { status: 'denied' } | { status: 'ok'; email: string; getIdToken(): Promise<string> }`
+  - `AuthGate` — `ok`가 아니면 `/login`으로 보낸다. `denied`면 로그아웃하고 로그인 화면에 「운영진 계정으로 로그인해 주세요」를 보여준다.
+  - `AppHeader` — `header` 안에 사이트 이름과 `nav`(행사, 캘린더, 설정, 로그아웃). 현재 위치 링크에 `aria-current="page"`.
+
+- [ ] **Step 1: 실패하는 스키마 테스트를 쓴다.** `PostContent`가 슬라이드 2장·6장을 거부하고 3장을 허용하는지, `alt`가 빈 문자열이면 거부하는지, `Settings.parse({ allowlist: [], bannedPhrases: [], newsDomains: [] }).monthlyCapUsd === 100`인지 검사한다.
+- [ ] **Step 2: FAIL 확인 → 스키마 구현 → PASS 확인.** `test-factories.ts`에 `makeEvent(publicOverrides?, rest?)`, `makeBlock`, `makeTask`, `makePost`, `sampleContent()`를 둔다. 이후 Task가 재사용한다.
+- [ ] **Step 3: 실패하는 rules 테스트를 쓴다.** `config/settings`에 `allowlist: ['a@gdg.dev']`를 심는다.
+
+```ts
+test('허용 목록의 인증된 사용자는 events를 읽고 쓴다', async () => {
+  const db = env.authenticatedContext('u1', { email: 'a@gdg.dev', email_verified: true }).firestore();
+  await assertSucceeds(setDoc(doc(db, 'events/e1'), { title: 't' }));
+});
+test('허용 목록에 없는 사용자는 아무것도 읽지 못한다', async () => {
+  const db = env.authenticatedContext('u2', { email: 'x@gmail.com', email_verified: true }).firestore();
+  await assertFails(getDoc(doc(db, 'events/e1')));
+  await assertFails(getDoc(doc(db, 'config/settings')));
+});
+test('이메일 미인증 사용자는 거부된다', async () => {
+  const db = env.authenticatedContext('u3', { email: 'a@gdg.dev', email_verified: false }).firestore();
+  await assertFails(getDoc(doc(db, 'events/e1')));
+});
+test('비로그인 사용자는 거부된다', async () => {
+  await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), 'events/e1')));
+});
+```
+
+- [ ] **Step 4: `pnpm test:rules` → FAIL 확인.** `test:rules`는 `firebase emulators:exec --only firestore "vitest run tests/rules"`다.
+- [ ] **Step 5: `firestore.rules`를 구현한다.** 모든 경로에 `isOperator()` 하나: `request.auth != null && request.auth.token.email_verified == true && request.auth.token.email in get(/databases/$(database)/documents/config/settings).data.allowlist`. → PASS 확인
+- [ ] **Step 6: `verifyOperator` 테스트(401, 403, 성공)를 쓰고, `verifyIdToken`과 설정 읽기를 주입 가능한 의존성으로 받아 구현한 뒤 PASS를 확인한다.**
+- [ ] **Step 7: `AppHeader` 테스트를 쓴다.** `getByRole('banner')`, `getByRole('navigation')`이 있고, 현재 경로 링크에 `aria-current="page"`가 있는지 검사한다. → 구현 → PASS
+- [ ] **Step 8: 로그인 화면과 보호 레이아웃을 만든다.** 로그인 화면은 `main` 안에 `h1`「GDG 부산 편집실」과 「Google 계정으로 로그인」 버튼, `metadata`에 `title`·`description`. `signInWithPopup(GoogleAuthProvider)`를 쓴다. 거부 안내는 `role="alert"`다.
+- [ ] **Step 9: `scripts/seed-settings.ts`를 만든다.** `SEED_ALLOWLIST`(쉼표 구분)로 `config/settings`를 만든다. 이미 있으면 덮지 않는다. 기본 `bannedPhrases`는 `DEFAULT_BANNED_PHRASES`(Task 7), `newsDomains`는 `DEFAULT_NEWS_DOMAINS`(Task 9)를 쓴다. 두 Task 전에는 빈 배열로 두고 해당 Task에서 연결한다.
+- [ ] **Step 10: 커밋** `feat(auth): 엔티티 스키마와 운영진 로그인 추가`
+
+---
+
+### Task 3: 행사 화면과 공개 정보 재확인
+
+**Files:**
+- Create: `src/entities/event/model/public-info.ts`, `src/entities/event/api/event-repo.ts`, `src/entities/post/model/recheck.ts`, `src/features/edit-event/`(`model/save-event.ts`, `ui/event-form.tsx`), `src/widgets/event-detail/`, `src/views/events-list/`, `src/views/event-detail/`, `app/(operator)/events/page.tsx`, `app/(operator)/events/[id]/page.tsx`
+- Test: `src/entities/event/model/public-info.test.ts`, `src/entities/post/model/recheck.test.ts`, `src/features/edit-event/ui/event-form.test.tsx`
+
+**Interfaces:**
+- Consumes: Task 2 엔티티, `useFirestoreQuery`(Task 1)
+- Produces:
+  - `confirmedPublicInfo(event: Event): Partial<Record<PublicFieldKey, string>>` — `confirmed`이고 값이 비어 있지 않은 항목만
+  - `changedConfirmedKeys(prev: Event, next: Event): PublicFieldKey[]` — 이전이나 이후 중 한쪽이라도 확정이었고, 값이나 확정 여부가 바뀐 키
+  - `postsNeedingRecheck(posts: Post[], changed: PublicFieldKey[]): string[]` — 상태가 `draft`·`approved`·`needsRecheck`이고 `usedFields`가 `changed`와 겹치는 글 id
+  - `event-repo.ts`: `subscribeEvents(onData, onError)`, `subscribeEvent(id, ...)`, `getEventOps(id)`, `createEvent(title)`
+  - `saveEvent(prev: Event, next: Event, ops?: EventOps): Promise<void>` — 한 batch로 행사·운영 정보를 저장하고 재확인 대상 글을 `needsRecheck`로 바꾼다.
+
+- [ ] **Step 1: 실패하는 테스트를 쓴다.**
+
+```ts
+test('확정되지 않은 값은 공개 정보에서 빠진다', () => {
+  const e = makeEvent({ date: { value: '2026-11-21', confirmed: true }, venue: { value: '엘리스랩', confirmed: false } });
+  expect(confirmedPublicInfo(e)).toEqual({ date: '2026-11-21' });
+});
+test('확정된 날짜가 바뀌면 그 날짜를 쓴 승인 글이 재확인 대상이 된다', () => {
+  const posts = [
+    makePost({ id: 'p1', status: 'approved', usedFields: ['date'] }),
+    makePost({ id: 'p2', status: 'posted', usedFields: ['date'] }),
+    makePost({ id: 'p3', status: 'draft', usedFields: ['venue'] }),
+  ];
+  expect(postsNeedingRecheck(posts, ['date'])).toEqual(['p1']);
+});
+test('확정을 해제해도 바뀐 키로 본다', () => {
+  const prev = makeEvent({ date: { value: '2026-11-21', confirmed: true } });
+  const next = makeEvent({ date: { value: '2026-11-21', confirmed: false } });
+  expect(changedConfirmedKeys(prev, next)).toEqual(['date']);
+});
+```
+
+- [ ] **Step 2: FAIL 확인 → 구현 → PASS 확인**
+- [ ] **Step 3: `EventForm` 컴포넌트 테스트를 쓴다.** 모든 공개 정보 입력이 `getByLabelText(PUBLIC_FIELD_LABELS[key])`로 찾아지고, 각 항목의 「공개 확정」 체크박스가 `getByRole('checkbox', { name: '날짜 공개 확정' })`처럼 이름을 가지며, 신청 링크에 `https://`가 아닌 값을 넣고 저장하면 오류 문구가 `aria-describedby`로 연결되는지 검사한다.
+- [ ] **Step 4: FAIL 확인 → react-hook-form + zod resolver로 구현 → PASS 확인**
+- [ ] **Step 5: 화면을 만든다.** 행사 목록은 `h1`「행사」와 `ul` 목록, 「새 행사」 버튼. 행사 상세는 `h1`에 행사 제목, `section`마다 `h2`: 「공개 정보」「행사 목적」「운영 정보」(「SNS 글에 쓰지 않습니다」 안내), 「회고」「만족도 요약」「회의」「게시글」. 저장은 `saveEvent`를 쓰고, 재확인으로 바뀐 글 수를 `aria-live` 영역에 알린다(「게시글 2건이 재확인 필요로 바뀌었습니다」).
+- [ ] **Step 6: 커밋** `feat(events): 행사 화면과 공개 정보 재확인 추가`
+
+---
+
+### Task 4: 회의록 동시 편집과 할 일 이월
+
+**Files:**
+- Create: `src/entities/meeting/model/lock.ts`, `src/entities/meeting/api/meeting-repo.ts`, `src/entities/task/model/carry-over.ts`, `src/entities/task/api/task-repo.ts`, `src/features/edit-meeting/`(`model/block-editing.ts`, `model/editing-atoms.ts`, `ui/block-editor.tsx`, `ui/task-follow-up.tsx`), `src/widgets/meeting-board/`, `src/views/meeting/`, `src/views/meeting-new/`, `app/(operator)/meetings/[id]/page.tsx`, `app/(operator)/meetings/new/page.tsx`
+- Test: `src/entities/meeting/model/lock.test.ts`, `src/entities/task/model/carry-over.test.ts`, `src/features/edit-meeting/ui/block-editor.test.tsx`
+
+**Interfaces:**
+- Consumes: Task 2 엔티티, `useFirestoreQuery`(Task 1)
+- Produces:
+  - `LOCK_MS = 30_000`, `canEditBlock(block: Block, email: string, now: number): boolean` — `editingBy`가 없거나, 본인이거나, `editingUntil < now`이면 참
+  - `carryOverTasks(tasks: Task[], eventId: string|null): Task[]` — 같은 `eventId`(일반 회의는 `null`끼리)이고 `status === 'open'`, `due` 오름차순(없으면 뒤)
+  - `meeting-repo.ts`: `subscribeMeeting`, `subscribeBlocks`, `createMeeting(input)`, `addBlock(meetingId, section, email)`, `claimBlock(meetingId, blockId, email): Promise<boolean>`(트랜잭션 안에서 `canEditBlock` 확인 후 `editingUntil = now + LOCK_MS`), `saveBlockText(...)`, `releaseBlock(...)`
+  - `task-repo.ts`: `subscribeTasks(eventId)`, `createTasks(tasks)`, `setTaskStatus(id, status)`, `carryTask(id, meetingId)`
+  - `editingBlockIdAtom`(jotai) — 이 브라우저에서 편집 중인 블록 id
+  - `BlockEditor({ meetingId, block, email })` — 잠겼으면 `readOnly` textarea와 「OO님 편집 중」 안내. textarea의 `aria-label`은 「{섹션 이름} 항목」.
+
+- [ ] **Step 1: 실패하는 테스트를 쓴다.**
+
+```ts
+test('다른 사람이 편집 중인 블록은 고칠 수 없다', () => {
+  const b = makeBlock({ editingBy: 'a@gdg.dev', editingUntil: 1_000 + LOCK_MS });
+  expect(canEditBlock(b, 'b@gdg.dev', 1_000)).toBe(false);
+  expect(canEditBlock(b, 'a@gdg.dev', 1_000)).toBe(true);
+});
+test('잠금 시간이 지나면 다른 사람도 고칠 수 있다', () => {
+  expect(canEditBlock(makeBlock({ editingBy: 'a@gdg.dev', editingUntil: 1_000 }), 'b@gdg.dev', 1_001)).toBe(true);
+});
+test('같은 행사의 열린 할 일만 기한 순으로 넘어온다', () => {
+  const tasks = [
+    makeTask({ id: 't1', eventId: 'e1', status: 'open', due: '2026-12-05' }),
+    makeTask({ id: 't2', eventId: 'e1', status: 'done' }),
+    makeTask({ id: 't3', eventId: 'e2', status: 'open' }),
+    makeTask({ id: 't4', eventId: 'e1', status: 'open', due: null }),
+    makeTask({ id: 't5', eventId: 'e1', status: 'open', due: '2026-12-01' }),
+  ];
+  expect(carryOverTasks(tasks, 'e1').map(t => t.id)).toEqual(['t5', 't1', 't4']);
+});
+test('잠긴 블록은 읽기 전용이고 편집자를 알린다', () => {
+  render(<BlockEditor meetingId="m1" email="b@gdg.dev" block={makeBlock({ section: 'memo', editingBy: 'a@gdg.dev', editingUntil: Date.now() + LOCK_MS })} />);
+  expect(screen.getByRole('textbox', { name: '메모 항목' })).toHaveAttribute('readonly');
+  expect(screen.getByRole('status')).toHaveTextContent('a@gdg.dev님 편집 중');
+});
+```
+
+- [ ] **Step 2: FAIL 확인 → 구현 → PASS 확인.** 편집 중 안내는 `role="status"`(암묵적 `aria-live="polite"`)다. 표시 이름은 참석자 목록이 이름을 가지면 이름, 없으면 이메일이다.
+- [ ] **Step 3: 회의록 화면을 만든다.** `h1`에 회의 제목, `time` 요소로 일시, 섹션마다 `section`과 `h2`. 「지난 회의 팔로우업」에는 `carryOverTasks` 결과를 `ul`로 보여주고 할 일마다 「완료」「보류」「다음으로 넘기기」 버튼(접근 이름에 할 일 제목 포함)을 둔다. 블록에 포커스가 가면 `claimBlock`, 입력 중에는 10초마다 갱신, 저장은 500ms debounce, 포커스가 나가면 `releaseBlock`. 「항목 추가」 버튼은 섹션마다 있다. 새 회의 화면은 행사(또는 「일반 회의」) 선택, 제목, 일시, 참석자 체크박스로 만든다.
+- [ ] **Step 4: 에뮬레이터에서 다른 계정의 브라우저 두 개로 같은 회의록을 열어, 한쪽 입력이 다른 쪽에 실시간으로 보이고 편집 중인 블록이 다른 쪽에서 잠기는지 확인한다.**
+- [ ] **Step 5: 커밋** `feat(meetings): 회의록 동시 편집과 할 일 이월 추가`
+
+---
+
+### Task 5: Claude 호출, 사용량 기록, 월 한도
+
+**Files:**
+- Create: `src/shared/lib/claude/client.server.ts`, `src/shared/lib/claude/usage.ts`, `src/shared/lib/claude/budget.ts`, `src/shared/lib/claude/usage-repo.server.ts`, `src/shared/lib/claude/index.ts`
+- Test: `src/shared/lib/claude/usage.test.ts`, `src/shared/lib/claude/budget.test.ts`, `src/shared/lib/claude/client.server.test.ts`
+
+**Interfaces:**
+- Consumes: `seoulMonthKey`(Task 1), `adminDb()`(Task 2)
+- Produces:
+  - `UsageKind = 'extract'|'eventPost'|'news'`, `UsageLog = { id; at: string; kind: UsageKind; inputTokens: number; outputTokens: number; webSearches: number; costUsd: number }`(컬렉션 `usageLogs`)
+  - `PRICE = { inputPerMTok: 4, outputPerMTok: 20, webSearchPerRequest: <공식 가격표에서 확인한 값> }`, `costUsd(u: { inputTokens: number; outputTokens: number; webSearches: number }): number`
+  - `monthSpentUsd(logs: UsageLog[], now: Date): number` — 서울 기준 이번 달만 합산
+  - `canRun(kind: UsageKind, spentUsd: number, capUsd: number): boolean` — `news`는 `spent < cap * 0.8`, 그 외는 `spent < cap`
+  - `ClaudeRefusalError`, `ClaudeFormatError`, `BudgetExceededError`
+  - `interface ClaudeCaller { structured<T>(opts: { kind: UsageKind; system: string; prompt: string; schema: z.ZodType<T>; effort: 'medium'|'high'; tools?: Anthropic.Messages.ToolUnion[] }): Promise<T> }`
+  - `createClaudeCaller(deps: { anthropic: Anthropic; recordUsage(log: Omit<UsageLog,'id'>): Promise<void>; getSpentAndCap(): Promise<{ spentUsd: number; capUsd: number }> }): ClaudeCaller`
+  - `defaultClaudeCaller(): ClaudeCaller`(usage-repo.server.ts에서 Firestore에 연결)
+
+- [ ] **Step 1: 실패하는 테스트를 쓴다.**
+
+```ts
+test('비용은 입력·출력 토큰 단가로 계산한다', () => {
+  expect(costUsd({ inputTokens: 1_000_000, outputTokens: 100_000, webSearches: 0 })).toBeCloseTo(6);
+});
+test('한도 80%를 넘으면 소식 글만 멈춘다', () => {
+  expect(canRun('news', 80, 100)).toBe(false);
+  expect(canRun('eventPost', 80, 100)).toBe(true);
+  expect(canRun('eventPost', 100, 100)).toBe(false);
+});
+test('이번 달은 서울 시간 기준이다', () => {
+  const logs = [makeUsage({ at: '2026-11-30T15:30:00Z', costUsd: 1 }), makeUsage({ at: '2026-11-30T14:00:00Z', costUsd: 2 })];
+  expect(monthSpentUsd(logs, new Date('2026-12-01T03:00:00Z'))).toBe(1);
+});
+test('거부 응답이면 ClaudeRefusalError를 던지고 사용량은 기록한다', async () => {
+  const fake = fakeAnthropic({ stop_reason: 'refusal', usage: { input_tokens: 10, output_tokens: 0 } });
+  const record = vi.fn();
+  const caller = createClaudeCaller({ anthropic: fake, recordUsage: record, getSpentAndCap: async () => ({ spentUsd: 0, capUsd: 100 }) });
+  await expect(caller.structured({ kind: 'news', system: 's', prompt: 'p', schema: z.object({}), effort: 'high' })).rejects.toBeInstanceOf(ClaudeRefusalError);
+  expect(record).toHaveBeenCalledOnce();
+});
+test('한도를 넘으면 API를 부르지 않는다', async () => {
+  const fake = fakeAnthropic({});
+  const caller = createClaudeCaller({ anthropic: fake, recordUsage: vi.fn(), getSpentAndCap: async () => ({ spentUsd: 85, capUsd: 100 }) });
+  await expect(caller.structured({ kind: 'news', system: 's', prompt: 'p', schema: z.object({}), effort: 'high' })).rejects.toBeInstanceOf(BudgetExceededError);
+  expect(fake.calls).toBe(0);
+});
+```
+
+- [ ] **Step 2: FAIL 확인**
+- [ ] **Step 3: `usage.ts`, `budget.ts`를 구현한다.** `webSearchPerRequest`는 Anthropic 공식 가격표에서 확인해 넣고 출처 URL을 주석으로 남긴다.
+- [ ] **Step 4: `client.server.ts`를 구현한다.** 설치된 SDK로 `client.beta.messages.parse`가 `output_config.format: zodOutputFormat(schema)`와 `fallbacks: "default"`(beta `server-side-fallback-2026-07-01`)를 함께 받는지 확인한다. 받지 않으면 `fallbacks`를 빼고 거부를 `ClaudeRefusalError`로 처리한다. `parsed_output`이 `null`이면 `ClaudeFormatError`다. `max_tokens: 16000`. 서버 도구를 쓸 때는 `stop_reason: 'pause_turn'`이면 응답을 이어 붙여 다시 요청한다. 사용량은 `usage.input_tokens`, `usage.output_tokens`, `usage.server_tool_use?.web_search_requests`로 기록한다.
+- [ ] **Step 5: `pnpm test src/shared/lib/claude` → PASS 확인**
+- [ ] **Step 6: 커밋** `feat(claude): Claude 호출과 월 사용 한도 추가`
+
+---
+
+### Task 6: 회의 정리(결정·할 일 추출)
+
+**Files:**
+- Create: `src/features/extract-meeting/`(`api/extract-meeting.server.ts`, `api/extract-client.ts`, `ui/extraction-panel.tsx`), `app/api/meetings/[id]/extract/route.ts`
+- Test: `src/features/extract-meeting/api/extract-meeting.server.test.ts`, `app/api/meetings/[id]/extract/route.test.ts`, `src/features/extract-meeting/ui/extraction-panel.test.tsx`
+
+**Interfaces:**
+- Consumes: `ClaudeCaller`(Task 5), `verifyOperator`(Task 2), `Block`, `PUBLIC_FIELD_KEYS`(Task 2), `createTasks`(Task 4), `saveEvent`(Task 3)
+- Produces:
+  - `Extraction = { decisions: string[]; tasks: { title: string; assigneeEmail: string|null; due: string|null }[]; undecided: string[]; eventFieldProposals: { key: PublicFieldKey; value: string; evidence: string }[] }`
+  - `extractMeeting(caller: ClaudeCaller, input: { blocks: Block[]; attendees: { email: string; name: string }[]; today: string }): Promise<Extraction>` — `kind: 'extract'`, `effort: 'medium'`. 상대 기한(「다음주 금요일」)은 `today` 기준 `YYYY-MM-DD`로 바꾼다. 담당자는 참석자 이메일 중에서만 고른다.
+  - `POST /api/meetings/[id]/extract` → `200 Extraction`. 저장하지 않는다.
+  - `useExtractMeeting(meetingId)` — TanStack Query `useMutation`, `getIdToken()`을 Bearer로 보낸다.
+  - `ExtractionPanel({ meetingId, eventId })` — 결과를 `fieldset`·`legend`로 묶은 체크박스 목록으로 보여주고 선택한 것만 저장한다.
+
+- [ ] **Step 1: 실패하는 테스트를 쓴다.** (a) 가짜 `ClaudeCaller`가 참석자에 없는 `assigneeEmail`을 주면 `null`로 바뀐다. (b) 라우트는 토큰 없이 401, 정상 요청이면 `Extraction`. (c) 패널은 「할 일」「결정 사항」「미정 항목」「행사 정보 제안」 `fieldset`(`getByRole('group', { name })`)을 갖고, 선택한 할 일만 `createTasks`로 넘긴다.
+- [ ] **Step 2: FAIL 확인 → 구현 → PASS 확인.** 스키마의 `key`는 `z.enum(PUBLIC_FIELD_KEYS)`다. 행사 정보 제안은 `saveEvent`로 값만 반영하고 `confirmed`는 바꾸지 않는다. 요청 중에는 버튼을 `aria-busy`로 표시하고 「정리하는 중」을 `role="status"`로 알린다.
+- [ ] **Step 3: 회의록 화면에 「회의 정리」 버튼과 패널을 붙인다.**
+- [ ] **Step 4: 커밋** `feat(meetings): Claude 회의 정리 추가`
+
+---
+
+### Task 7: 글 품질 검사와 생성 파이프라인
+
+**Files:**
+- Create: `src/features/generate-post/model/checks.ts`, `src/features/generate-post/model/prompts.ts`, `src/features/generate-post/api/pipeline.server.ts`
+- Test: `src/features/generate-post/model/checks.test.ts`, `src/features/generate-post/api/pipeline.server.test.ts`
+
+**Interfaces:**
+- Consumes: `ClaudeCaller`(Task 5), `PostContent`, `StyleSample`, `PublicFieldKey`(Task 2)
+- Produces:
+  - `DEFAULT_BANNED_PHRASES: string[]` — 최소 `결론적으로`, `이를 통해`, `정리하자면`, `시사하는 바가 크다`, `할 때입니다`, `중요한 것은`, `핵심은`, `에 있어서`, `게임 체인저`, `혁신적인`, `놀라운`
+  - `allText(c: PostContent): string` — 슬라이드 제목·본문, 캡션, 스레드 본문을 이은 문자열(`alt` 제외)
+  - `findBannedPhrases(text: string, phrases: string[]): string[]`
+  - `findFactMismatches(text: string, info: Partial<Record<PublicFieldKey,string>>, allowedUrls: string[]): string[]` — 본문의 `M월 D일`·`M/D`·`YYYY-MM-DD` 날짜가 `info.date`와 다르면 문제, 본문 URL이 `info.signupUrl`과 `allowedUrls` 어디에도 없으면 문제
+  - `findUnbackedFirstPerson(text: string, operatorMemo: string): string[]` — 메모가 비어 있는데 `해봤`, `써봤`, `만들어봤`, `직접 해`, `돌려봤`가 있으면 문제
+  - `findMissingAlt(c: PostContent): string[]` — `alt`가 슬라이드 제목과 똑같거나 10자 미만이면 문제
+  - `runChecks(c: PostContent, ctx: { info; sources: string[]; operatorMemo: string; bannedPhrases: string[] }): string[]` — 위 검사 결과를 모은 목록
+  - `GenerateInput = { kind: 'event'|'news'; stageOrTopic: string; material: string; info: Partial<Record<PublicFieldKey,string>>; sources: string[]; operatorMemo: string; styleSamples: StyleSample[]; bannedPhrases: string[] }`
+  - `generatePost(caller: ClaudeCaller, input: GenerateInput): Promise<{ content: PostContent; issues: string[] }>`
+
+- [ ] **Step 1: 실패하는 검사 테스트를 쓴다.**
+
+```ts
+test('확정 날짜와 다른 날짜를 찾는다', () => {
+  expect(findFactMismatches('11월 22일 엘리스랩에서 만나요', { date: '2026-11-21' }, [])).toHaveLength(1);
+  expect(findFactMismatches('11월 21일 엘리스랩에서 만나요', { date: '2026-11-21' }, [])).toEqual([]);
+});
+test('허용되지 않은 링크를 찾는다', () => {
+  const info = { signupUrl: 'https://ticketa.co/e/abc' };
+  expect(findFactMismatches('신청: https://ticketa.co/e/abc', info, [])).toEqual([]);
+  expect(findFactMismatches('자세히: https://example.com/x', info, [])).toHaveLength(1);
+});
+test('운영진 메모 없이 쓴 경험담을 찾는다', () => {
+  expect(findUnbackedFirstPerson('직접 써봤는데 빠릅니다', '')).toHaveLength(1);
+  expect(findUnbackedFirstPerson('직접 써봤는데 빠릅니다', '준호: 써봤더니 빠름')).toEqual([]);
+});
+test('금지 표현을 찾는다', () => {
+  expect(findBannedPhrases('결론적으로 좋습니다', DEFAULT_BANNED_PHRASES)).toEqual(['결론적으로']);
+});
+test('제목을 그대로 쓴 대체 텍스트를 찾는다', () => {
+  const c = sampleContent();
+  c.instagram.slides[0] = { title: 'Builder Day', body: '...', alt: 'Builder Day' };
+  expect(findMissingAlt(c)).toHaveLength(1);
+});
+```
+
+- [ ] **Step 2: FAIL 확인 → `checks.ts` 구현 → PASS 확인**
+- [ ] **Step 3: 실패하는 파이프라인 테스트를 쓴다.** 가짜 `ClaudeCaller`가 단계별 응답을 순서대로 돌려준다. (a) 초안 → 자체 검토 → 다시 쓰기로 3번 부르고 검사를 통과하면 `issues: []`. (b) 다시 쓰기 결과에 틀린 날짜가 있으면 문제 목록을 넣어 한 번 더 다시 쓰고, 그래도 남으면 `issues`에 남긴다(총 4번). (c) 프롬프트에 `styleSamples` 본문과 `bannedPhrases`가 들어간다.
+- [ ] **Step 4: FAIL 확인 → `prompts.ts`와 `generatePost` 구현 → PASS 확인.** 단계: 초안(`PostContent`) → 자체 검토(`{ problems: string[] }`, 문체 샘플·금지 표현·사실 근거·대체 텍스트 대조) → 다시 쓰기(`PostContent`) → `runChecks` → 필요하면 한 번 더 다시 쓰기. 모든 호출은 `effort: 'high'`. 시스템 프롬프트 규칙: 문체 샘플의 말투를 따른다, 재료에 없는 사실을 쓰지 않는다, 운영진 메모에 없는 1인칭 경험을 쓰지 않는다, 기술 소식은 「무엇이 바뀌었나 → 개발자에게 왜 중요한가 → 이번 주에 해볼 것 하나」 구조와 원문 링크를 지킨다, 카드 `alt`는 카드에 적힌 글과 시각 요소를 화면 낭독기 사용자가 이해하도록 한두 문장으로 쓴다.
+- [ ] **Step 5: 커밋** `feat(posts): 글 생성 파이프라인과 품질 검사 추가`
+
+---
+
+### Task 8: 행사 글 생성 작업
+
+**Files:**
+- Create: `src/features/generate-post/model/material.ts`, `src/features/generate-post/api/run-generation.server.ts`, `src/features/generate-post/api/request-generation.server.ts`, `src/features/generate-post/api/use-request-generation.ts`, `src/features/generate-post/ui/stage-posts.tsx`, `src/entities/post/api/post-repo.ts`, `app/api/posts/generate/route.ts`, `scripts/run-generation.ts`, `.github/workflows/generate.yml`
+- Test: `src/features/generate-post/model/material.test.ts`, `src/features/generate-post/api/run-generation.server.test.ts`, `app/api/posts/generate/route.test.ts`, `src/features/generate-post/ui/stage-posts.test.tsx`
+
+**Interfaces:**
+- Consumes: `confirmedPublicInfo`(Task 3), `generatePost`(Task 7), `defaultClaudeCaller`·에러 클래스(Task 5), `verifyOperator`(Task 2)
+- Produces:
+  - `buildEventMaterial(event: Event, stage: EventStage): { material: string; info: Partial<Record<PublicFieldKey,string>>; usedFields: PublicFieldKey[] }` — `info`는 `confirmedPublicInfo`, `material`은 단계 이름·`purpose`·(`review`일 때만) `retro`·`surveySummary`. `EventOps`는 인자로 받지 않는다.
+  - `post-repo.ts`: `subscribePosts(filter: { eventId?: string; month?: string })`, `subscribePost(id)`, `updatePost(id, patch)`
+  - `requestGeneration(input: { eventId: string; stage: EventStage; postId?: string; operatorMemo?: string }, deps): Promise<{ postId: string }>` — 글 문서를 `status: 'generating'`으로 만들거나 바꾸고 GitHub API `POST /repos/gdg-busan/newsroom/actions/workflows/generate.yml/dispatches`(`ref: 'main'`, `inputs.postId`)를 부른다.
+  - `POST /api/posts/generate` → `202 { postId }`
+  - `runGeneration(postId: string, deps): Promise<void>` — 성공하면 `content`·`issues`·`usedFields`를 쓰고 `status: 'draft'`, `error: null`. 실패하면 기존 `content`를 그대로 두고 `status: 'failed'`, `error`에 사유를 쓴다.
+  - `StagePosts({ event })` — 단계별 글 상태와 버튼
+
+- [ ] **Step 1: 실패하는 재료 테스트를 쓴다.**
+
+```ts
+test('미확정 값은 재료에 없다', () => {
+  const e = makeEvent({ date: { value: '2026-11-21', confirmed: true }, venue: { value: '엘리스랩', confirmed: false } }, { purpose: '빌더 경험 공유' });
+  const m = buildEventMaterial(e, 'recruitOpen');
+  expect(m.info).toEqual({ date: '2026-11-21' });
+  expect(m.usedFields).toEqual(['date']);
+  expect(m.material).not.toContain('엘리스랩');
+});
+test('회고와 만족도는 후기 단계에서만 쓴다', () => {
+  const e = makeEvent({}, { retro: '쉬는 시간 부족', surveySummary: '평균 4.7' });
+  expect(buildEventMaterial(e, 'recruitOpen').material).not.toContain('평균 4.7');
+  expect(buildEventMaterial(e, 'review').material).toContain('평균 4.7');
+});
+```
+
+- [ ] **Step 2: FAIL 확인 → 구현 → PASS 확인**
+- [ ] **Step 3: 실패하는 worker 테스트를 쓴다.** (a) 성공하면 `draft`와 `content` 저장. (b) `ClaudeRefusalError`면 기존 `content`가 남고 `status: 'failed'`, `error`가 채워진다. (c) `BudgetExceededError`면 `error`가 「이번 달 Claude 사용 한도에 도달했습니다」다.
+- [ ] **Step 4: FAIL 확인 → `runGeneration` 구현 → PASS 확인.** 문체 샘플은 `styleSamples` 컬렉션, 금지 표현은 `config/settings`에서 읽는다. `scripts/run-generation.ts`는 `--postId`를 받아 `runGeneration`을 부르고 실패하면 종료 코드 1을 낸다.
+- [ ] **Step 5: 라우트 테스트(401, 202, GitHub dispatch 요청 인자)를 쓰고 구현한 뒤 PASS를 확인한다.**
+- [ ] **Step 6: `StagePosts` 테스트를 쓴다.** 단계마다 `h3`(단계 이름)와 상태 글자(`STATUS_LABELS`), 「초안 만들기」 버튼(접근 이름에 단계 이름 포함, 예 「후기 초안 만들기」), 「운영진 메모(선택)」 입력이 있고, 상태가 `generating`으로 바뀌면 `role="status"`에 「후기 글을 만드는 중입니다」, `failed`면 `role="alert"`에 사유가 나타나는지 검사한다. → 구현 → PASS
+- [ ] **Step 7: `generate.yml`을 만든다.** `workflow_dispatch`(input `postId`), mise로 도구 설치, `pnpm install --frozen-lockfile`, `pnpm tsx scripts/run-generation.ts --postId "${{ inputs.postId }}"`. secret: `ANTHROPIC_API_KEY`, `FIREBASE_SERVICE_ACCOUNT_JSON`. `timeout-minutes: 30`.
+- [ ] **Step 8: 행사 상세의 「게시글」 섹션에 `StagePosts`를 붙인다.**
+- [ ] **Step 9: 커밋** `feat(posts): 행사 단계별 글 생성 작업 추가`
+
+---
+
+### Task 9: 주간 기술 소식 작업
+
+**Files:**
+- Create: `src/features/collect-news/model/skip-week.ts`, `src/features/collect-news/api/collect-news.server.ts`, `src/features/collect-news/api/run-weekly-news.server.ts`, `scripts/weekly-news.ts`, `.github/workflows/weekly-news.yml`
+- Test: `src/features/collect-news/model/skip-week.test.ts`, `src/features/collect-news/api/collect-news.server.test.ts`, `src/features/collect-news/api/run-weekly-news.server.test.ts`
+
+**Interfaces:**
+- Consumes: `seoulWeekRange`·`seoulDateTimeToIso`(Task 1), `ClaudeCaller`·`canRun`(Task 5), `generatePost`(Task 7), `Post`(Task 2)
+- Produces:
+  - `shouldSkipNewsWeek(posts: Post[], range: { start: string; end: string }): boolean` — 그 주에 `kind: 'event'`이고 `status`가 `rejected`가 아니며 `scheduledAt`이 그 주 안인 글이 있으면 참
+  - `DEFAULT_NEWS_DOMAINS = ['blog.google','developers.googleblog.com','android-developers.googleblog.com','firebase.blog','ai.google.dev','deepmind.google','openai.com','anthropic.com']`
+  - `NewsCandidate = { title: string; url: string; publishedAt: string; whatChanged: string; whyItMatters: string; tryThisWeek: string }`
+  - `collectNews(caller: ClaudeCaller, opts: { domains: string[]; since: string }): Promise<{ picked: NewsCandidate|null; candidates: NewsCandidate[] }>` — 도구는 `{ type: 'web_search_20260209', name: 'web_search', allowed_domains: domains }`, `{ type: 'web_fetch_20260209', name: 'web_fetch' }`. 고른 URL이 후보에 없거나 도메인 밖이면 `picked: null`
+  - `runWeeklyNews(deps, now: Date): Promise<'skipped-event-week'|'skipped-budget'|'skipped-no-topic'|'created'>` — 만들면 `kind: 'news'`, `status: 'draft'`, `scheduledAt`은 그 주 목요일 12:00(서울), `sources: [picked.url]`
+
+- [ ] **Step 1: 실패하는 테스트를 쓴다.**
+
+```ts
+test('행사 글이 잡힌 주는 건너뛴다', () => {
+  const posts = [makePost({ kind: 'event', status: 'approved', scheduledAt: '2026-12-02T03:00:00Z' })];
+  expect(shouldSkipNewsWeek(posts, { start: '2026-11-30', end: '2026-12-06' })).toBe(true);
+});
+test('반려된 행사 글은 건너뛰기 이유가 아니다', () => {
+  const posts = [makePost({ kind: 'event', status: 'rejected', scheduledAt: '2026-12-02T03:00:00Z' })];
+  expect(shouldSkipNewsWeek(posts, { start: '2026-11-30', end: '2026-12-06' })).toBe(false);
+});
+test('후보에 없는 URL을 고르면 버린다', async () => {
+  const caller = fakeCaller([{ candidates: [cand('https://blog.google/a')], pickedUrl: 'https://blog.google/zzz' }]);
+  expect((await collectNews(caller, { domains: ['blog.google'], since: '2026-11-23' })).picked).toBeNull();
+});
+test('한도 80%를 넘으면 소식 글을 만들지 않는다', async () => {
+  expect(await runWeeklyNews(fakeDeps({ spentUsd: 81, capUsd: 100 }), new Date('2026-11-30T00:00:00Z'))).toBe('skipped-budget');
+});
+test('만든 소식 글은 그 주 목요일 정오(서울)에 잡힌다', async () => {
+  const deps = fakeDeps({ spentUsd: 0, capUsd: 100, picked: cand('https://blog.google/a') });
+  await runWeeklyNews(deps, new Date('2026-11-30T00:00:00Z'));
+  expect(deps.saved[0].scheduledAt).toBe('2026-12-03T03:00:00.000Z');
+});
+```
+
+- [ ] **Step 2: FAIL 확인 → 구현 → PASS 확인.** `runWeeklyNews` 순서: 건너뛰기 판정 → 한도 확인 → 수집 → `generatePost`(`kind: 'news'`, `info: {}`, `sources: [picked.url]`) → 저장.
+- [ ] **Step 3: `weekly-news.yml`을 만든다.** `schedule: cron '0 0 * * 1'`(월요일 09:00 서울), `workflow_dispatch`, secret은 Task 8과 같다. `timeout-minutes: 30`. 스크립트는 결과 문자열을 출력한다.
+- [ ] **Step 4: 커밋** `feat(news): 주간 기술 소식 작업 추가`
+
+---
+
+### Task 10: 카드 이미지와 글 미리보기
+
+**Files:**
+- Create: `src/shared/lib/cards/sign.server.ts`, `src/entities/post/ui/card-template.tsx`, `src/widgets/post-preview/`, `app/api/cards/[postId]/[slide]/route.tsx`, `public/fonts/Pretendard-Regular.otf`, `public/fonts/Pretendard-Bold.otf`, `public/fonts/LICENSE.txt`
+- Test: `src/shared/lib/cards/sign.server.test.ts`, `app/api/cards/[postId]/[slide]/route.test.ts`, `src/widgets/post-preview/ui/post-preview.test.tsx`
+
+**Interfaces:**
+- Consumes: `Post`, `Slide`(Task 2), `adminDb()`(Task 2), `serverEnv`(Task 1)
+- Produces:
+  - `signCard(postId: string, slide: number, secret: string): string`, `verifyCard(postId: string, slide: number, sig: string, secret: string): boolean` — HMAC-SHA256, `timingSafeEqual`
+  - `cardUrl(postId: string, slide: number): string` — `${APP_BASE_URL}/api/cards/${postId}/${slide}?sig=...`
+  - `GET /api/cards/[postId]/[slide]?sig=` → 1080×1350 PNG(`next/og` `ImageResponse`). 서명이 틀리면 403, 슬라이드 번호가 범위 밖이면 404
+  - `CardTemplate({ slide, index, total })` — 고정 레이아웃: 「GDG Busan」 표기, 제목, 본문, `index/total`. 배경과 글자 대비 4.5:1 이상
+  - `PostPreview({ post, cardUrls }: { post: Post; cardUrls: string[] })` — 카드 목록(`ul`), 이미지 `alt`는 `slide.alt`, 카드마다 「N번 카드 이미지 받기」 링크(`download`), 「대체 텍스트 복사」, 캡션·스레드 본문 「복사」 버튼. 복사 결과는 `role="status"`로 알린다.
+
+- [ ] **Step 1: 실패하는 테스트를 쓴다.** 서명 왕복이 참, 다른 슬라이드 번호로 검증하면 거짓, 라우트가 서명 없이 403, 범위 밖 슬라이드 404, `PostPreview`의 모든 `img`가 `slide.alt`를 `alt`로 갖고 다운로드 링크 이름에 카드 번호가 있는지 검사한다.
+- [ ] **Step 2: FAIL 확인 → 구현 → PASS 확인.** `cardUrl`은 글 상세의 서버 컴포넌트에서 만들어 `PostPreview`에 넘긴다. 폰트는 Pretendard(SIL OFL)이고 라이선스 파일을 함께 커밋한다.
+- [ ] **Step 3: 한글 줄바꿈과 긴 제목이 카드 안에 들어가는지 브라우저로 확인한다.**
+- [ ] **Step 4: 커밋** `feat(posts): 카드 이미지와 글 미리보기 추가`
+
+---
+
+### Task 11: 발행 캘린더와 승인
+
+**Files:**
+- Create: `src/entities/post/model/transition.ts`, `src/entities/post/model/post-url.ts`, `src/features/review-post/`(`model/review-post.ts`, `ui/post-editor.tsx`, `ui/approval-actions.tsx`), `src/widgets/publish-calendar/`(`model/calendar-atoms.ts`, `model/month-grid.ts`, `ui/publish-calendar.tsx`), `src/views/calendar/`, `src/views/post-detail/`, `app/(operator)/calendar/page.tsx`, `app/(operator)/posts/[id]/page.tsx`
+- Test: `src/entities/post/model/transition.test.ts`, `src/widgets/publish-calendar/model/month-grid.test.ts`, `src/widgets/publish-calendar/ui/publish-calendar.test.tsx`, `src/features/review-post/ui/approval-actions.test.tsx`
+
+**Interfaces:**
+- Consumes: `Post`, `PostContent`(Task 2), `runChecks`(Task 7), `PostPreview`(Task 10), `subscribePosts`·`updatePost`(Task 8), `seoulDate`(Task 1)
+- Produces:
+  - `PostAction = { type: 'approve'; scheduledAt: string } | { type: 'unapprove' } | { type: 'reject' } | { type: 'markPosted'; urls: { instagram?: string; threads?: string } } | { type: 'edit'; content: PostContent; issues: string[] }`
+  - `transition(post: Post, action: PostAction): Post` — 허용되지 않은 전이는 `TransitionError`. `approve`는 `draft`·`needsRecheck`에서 `issues`가 비어 있을 때만. `unapprove`는 `approved`→`draft`. `reject`는 `posted`·`generating`이 아닐 때. `markPosted`는 `approved`에서, URL이 하나 이상이고 모두 `isValidPostUrl`일 때. `edit`은 `posted`·`generating`이 아닐 때이고 상태를 `draft`로 바꾼다.
+  - `isValidPostUrl(channel: 'instagram'|'threads', url: string): boolean` — 인스타는 `https://www.instagram.com/p/` 또는 `/reel/`, 스레드는 `https://www.threads.com/@` 또는 `https://www.threads.net/@`로 시작하고 `/post/`를 포함
+  - `monthGrid(month: string /* YYYY-MM */, posts: Post[]): { date: string; inMonth: boolean; posts: Post[] }[][]` — 월요일 시작 주 단위 행, 글은 `scheduledAt`(없으면 `createdAt`)의 서울 날짜에 놓는다.
+  - `calendarMonthAtom`(jotai, 기본 이번 달)
+
+- [ ] **Step 1: 실패하는 테스트를 쓴다.**
+
+```ts
+test('검사 문제가 남은 글은 승인할 수 없다', () => {
+  expect(() => transition(makePost({ status: 'draft', issues: ['날짜 불일치'] }), { type: 'approve', scheduledAt: '2026-12-03T03:00:00Z' })).toThrow(TransitionError);
+});
+test('승인한 글에 게시 URL을 남기면 게시 완료가 된다', () => {
+  const p = transition(makePost({ status: 'approved' }), { type: 'markPosted', urls: { instagram: 'https://www.instagram.com/p/abc/' } });
+  expect(p.status).toBe('posted');
+});
+test('잘못된 게시 URL은 거부한다', () => {
+  expect(() => transition(makePost({ status: 'approved' }), { type: 'markPosted', urls: { threads: 'https://example.com' } })).toThrow(TransitionError);
+});
+test('게시 완료된 글은 고칠 수 없다', () => {
+  expect(() => transition(makePost({ status: 'posted' }), { type: 'edit', content: sampleContent(), issues: [] })).toThrow(TransitionError);
+});
+test('2026년 12월 표는 11월 30일(월)에서 시작한다', () => {
+  expect(monthGrid('2026-12', [])[0][0]).toEqual({ date: '2026-11-30', inMonth: false, posts: [] });
+});
+```
+
+- [ ] **Step 2: FAIL 확인 → 구현 → PASS 확인**
+- [ ] **Step 3: 컴포넌트 테스트를 쓴다.** (a) `PublishCalendar`는 `table`과 `caption`(「2026년 12월 발행 일정」), 요일 `th`(`scope="col"`)를 갖고, 날짜 칸의 글 링크 이름에 상태 글자가 들어간다(예 「Builder Day 후기 — 승인」). 「이전 달」「다음 달」 버튼이 `calendarMonthAtom`을 바꾼다. (b) `ApprovalActions`는 `issues`가 있으면 「승인」 버튼이 `aria-disabled`이고 `aria-describedby`로 문제 목록에 연결된다.
+- [ ] **Step 4: FAIL 확인 → 구현 → PASS 확인**
+- [ ] **Step 5: 글 상세 화면을 만든다.** `h1`에 글 제목(행사명+단계 또는 소식 제목), `section`: 「미리보기」(`PostPreview`), 「편집」(슬라이드 제목·본문·대체 텍스트, 캡션, 스레드 본문. 저장 시 `runChecks`로 `issues`를 다시 계산해 `edit`), 「검사 결과」, 「출처」, 「승인」(예약 일시 입력과 「승인」「승인 취소」「반려」「다시 만들기」), 「게시 기록」(인스타·스레드 URL 입력과 「게시 완료로 기록」).
+- [ ] **Step 6: 커밋** `feat(posts): 발행 캘린더와 승인 흐름 추가`
+
+---
+
+### Task 12: 설정 화면
+
+**Files:**
+- Create: `src/entities/settings/model/allowlist.ts`, `src/entities/settings/api/settings-repo.ts`, `src/entities/style-sample/api/style-sample-repo.ts`, `src/features/manage-settings/ui/`(`allowlist-form.tsx`, `style-samples-form.tsx`, `phrases-form.tsx`, `domains-form.tsx`, `cap-form.tsx`), `src/widgets/settings-panel/`, `src/views/settings/`, `app/(operator)/settings/page.tsx`
+- Test: `src/entities/settings/model/allowlist.test.ts`, `src/features/manage-settings/ui/allowlist-form.test.tsx`
+
+**Interfaces:**
+- Consumes: `Settings`, `StyleSample`(Task 2), `UsageLog`·`monthSpentUsd`(Task 5)
+- Produces:
+  - `normalizeAllowlist(input: string): string[]` — 쉼표·줄바꿈으로 나누고 소문자로 바꾸고 공백·중복을 없앤다.
+  - `canRemoveFromAllowlist(allowlist: string[], email: string, selfEmail: string): boolean` — 자기 자신이거나 남는 사람이 0명이면 거짓
+
+- [ ] **Step 1: 실패하는 테스트를 쓴다.** `normalizeAllowlist(' A@x.com, a@x.com\nb@x.com ')` → `['a@x.com','b@x.com']`. 자기 자신 제거는 거짓, 마지막 한 명 제거는 거짓. `AllowlistForm`에서 자기 이메일의 「삭제」 버튼은 `aria-disabled`이고 이유(「본인 계정은 삭제할 수 없습니다」)가 연결된다.
+- [ ] **Step 2: FAIL 확인 → 구현 → PASS 확인**
+- [ ] **Step 3: 설정 화면을 만든다.** `h1`「설정」, `section`마다 `h2`: 「운영진」「문체 샘플」(채널 선택과 본문 붙여넣기, 삭제)「금지 표현」「소식 출처」「Claude 사용량」(월 한도 입력, 이번 달 사용 금액과 작업 종류별 합계 `table`). 폼은 react-hook-form + zod다.
+- [ ] **Step 4: 커밋** `feat(settings): 운영 설정 화면 추가`
+
+---
+
+### Task 13: E2E와 접근성 검사
+
+**Files:**
+- Create: `playwright.config.ts`(Task 1에서 만든 파일을 채움), `tests/e2e/fixtures.ts`, `tests/e2e/login.spec.ts`, `tests/e2e/event-to-approval.spec.ts`, `tests/e2e/a11y.spec.ts`, `scripts/seed-emulator.ts`
+- Modify: `package.json`(`test:e2e`)
+
+**Interfaces:**
+- Consumes: 모든 화면(Task 2~12)
+- Produces:
+  - `test:e2e` = `firebase emulators:exec --only auth,firestore "pnpm tsx scripts/seed-emulator.ts && playwright test"`. 앱은 `NEXT_PUBLIC_USE_EMULATORS=1`로 띄운다.
+  - `seed-emulator.ts` — 허용 목록(`op@test.dev`), Builder Day 예시 행사(가짜 데이터), 회의 1건, 초안 글 1건(`issues: []`)을 넣는다. 실제 운영 데이터는 쓰지 않는다.
+  - `loginAs(page, email)`(fixtures.ts) — Auth 에뮬레이터 로그인
+
+- [ ] **Step 1: 실패하는 E2E를 쓴다.** (a) `login.spec`: 허용 목록 밖 계정은 「운영진 계정으로 로그인해 주세요」를 본다. 허용 계정은 행사 목록으로 간다. (b) `event-to-approval.spec`: 키보드만으로(`Tab`·`Enter`·`Space`) 행사의 날짜를 바꾸고 공개 확정 → 기존 승인 글이 「재확인 필요」로 바뀐 것을 캘린더에서 확인 → 글 상세에서 승인 → 게시 URL 기록 → 「게시 완료」. (c) `a11y.spec`: 로그인, 행사 목록, 행사 상세, 회의록, 캘린더, 글 상세, 설정 화면마다 `new AxeBuilder({ page }).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa']).analyze()`의 `violations`가 `[]`이고, `h1`이 하나이며, `main` 랜드마크가 있고, 문서에 `<meta name="robots" content="noindex, nofollow">`가 있다.
+- [ ] **Step 2: `pnpm test:e2e` → 실패 확인.** 실패가 테스트 코드 문제인지 앱 문제인지 구분한다.
+- [ ] **Step 3: 드러난 문제를 해당 슬라이스에서 고친다.**
+- [ ] **Step 4: `pnpm test:e2e` → PASS 확인. CI에서도 통과하는지 확인한다.**
+- [ ] **Step 5: 커밋** `test(e2e): 주요 흐름과 접근성 검사 추가`
+
+---
+
+### Task 14: 배포와 MVP 실제 실행
+
+**Files:**
+- Create: `README.md`(설치·환경 변수·배포 절차, 실제 값 없이)
+
+1~3단계는 사용자 계정이 필요하다. 할 일을 사용자에게 알려 주고 결과를 받은 뒤 진행한다.
+
+- [ ] **Step 1 (사용자): Firebase 프로젝트를 만든다.** Spark 플랜, Firestore(`asia-northeast3`), Authentication에서 Google 로그인 사용, 승인된 도메인에 Vercel 도메인 추가, 웹 앱 설정값과 서비스 계정 키(JSON)를 받는다.
+- [ ] **Step 2 (사용자): Vercel에 `gdg-busan/newsroom`을 연결하고 환경 변수를 넣는다.** Task 1 `serverEnv`·`clientEnv`의 키 전부. `CARD_SIGNING_SECRET`은 임의 32바이트, `GITHUB_DISPATCH_TOKEN`은 이 저장소의 Actions 쓰기 권한만 가진 fine-grained token이다.
+- [ ] **Step 3 (사용자): GitHub 저장소 secret에 `ANTHROPIC_API_KEY`, `FIREBASE_SERVICE_ACCOUNT_JSON`을 넣는다.**
+- [ ] **Step 4: `firebase deploy --only firestore:rules,firestore:indexes`로 규칙을 올리고 `SEED_ALLOWLIST=<운영진 이메일> pnpm tsx scripts/seed-settings.ts`로 설정을 만든다.**
+- [ ] **Step 5: 배포된 앱에서 로그인하고, 허용 목록 밖 계정이 거부되는지, 응답 HTML에 `noindex`가 있고 `/robots.txt`가 전체를 막는지 확인한다.**
+- [ ] **Step 6: MVP 시나리오를 실제로 돌린다.** Builder Day 행사를 만들고 공개 정보·회고·만족도 요약을 입력한다 → 문체 샘플 10~20개를 등록한다 → 후기 글 초안을 만든다 → `weekly-news`를 수동 실행해 소식 초안을 만든다 → 두 글을 검토·수정·승인한다 → 운영진이 실제 계정에 손으로 올리고(인스타 대체 텍스트 포함) 게시 URL을 기록한다. 회의록은 다음 실제 회의에서 처음 쓴다.
+- [ ] **Step 7: 결과(만든 글, 검사 문제, 사용 금액)를 정리해 사용자에게 보고한다.**
+- [ ] **Step 8: 커밋** `docs(readme): 설치와 배포 절차 추가`
+
+---
+
+## Spec 대응표
+
+| Spec 항목 | Task |
+| --- | --- |
+| 6 사용자와 권한 | 2, 12 |
+| 8.1 회의록 | 4, 6 |
+| 8.2 행사 | 3 |
+| 8.3 행사 게시글(대체 텍스트 포함) | 7, 8, 10 |
+| 8.4 기술 소식 글 | 9 |
+| 8.5 글 품질과 문체 | 7, 12 |
+| 8.6 발행 캘린더와 승인 | 11 |
+| 8.7 Claude 사용량 | 5, 12 |
+| 9 제약 | Global Constraints, 14 |
+| 11.1 기술 스택·문서 구조·접근성·SEO | Global Constraints, 1, 13 |
+| 12 MVP | 14 |
+| Meta API 자동 게시 | MVP 범위 밖(Spec 12) |
