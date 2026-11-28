@@ -74,15 +74,14 @@ export async function replaceMetaAccountIf(
  * 입력한 계정 id를 직접 조회한다. 토큰이 틀리면 `MetaGraphError`.
  */
 export async function fetchMetaAccount(
-  platform: MetaPlatform,
+  target: { platform: 'threads' } | { platform: 'instagram'; accountId: string },
   token: string,
   fetch: typeof globalThis.fetch,
-  accountId?: string,
 ): Promise<{ userId: string; username: string }> {
-  const api = graphApi(platform, token, fetch);
+  const api = graphApi(target.platform, token, fetch);
   const me =
-    platform === 'instagram'
-      ? await api.get(`/${accountId}`, { fields: 'id,username' })
+    target.platform === 'instagram'
+      ? await api.get(`/${target.accountId}`, { fields: 'id,username' })
       : await api.get('/me', { fields: 'id,username' });
   return { userId: stringField(me, 'id'), username: stringField(me, 'username') };
 }

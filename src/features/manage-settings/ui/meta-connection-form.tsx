@@ -87,6 +87,9 @@ function PlatformConnection({
   const idHelpId = `meta-${platform}-account-id-help`;
   const needsId = platform === 'instagram';
   const idValid = !needsId || /^\d+$/.test(accountId.trim());
+  const idFormatError = needsId && accountId.trim() !== '' && !idValid;
+  const idFormatErrorId = `meta-${platform}-account-id-error`;
+  const idServerError = needsId && !!connect.error?.message.includes('계정 ID');
   const warning = account && metaWarning(account, now);
   const error = connect.error ?? disconnect.error;
   const busy = connect.isPending || disconnect.isPending;
@@ -148,10 +151,17 @@ function PlatformConnection({
             autoComplete="off"
             spellCheck={false}
             className="max-w-md"
+            required
             value={accountId}
-            aria-describedby={idHelpId}
+            aria-invalid={idFormatError || idServerError || undefined}
+            aria-describedby={[idHelpId, idFormatError && idFormatErrorId, idServerError && errorId]
+              .filter(Boolean)
+              .join(' ')}
             onChange={(e) => setAccountId(e.target.value)}
           />
+          <div role="alert">
+            {idFormatError && <ErrorText id={idFormatErrorId}>숫자만 입력해 주세요</ErrorText>}
+          </div>
           <p id={idHelpId} className="text-[13px] text-muted">
             Meta 앱 대시보드의 Instagram 계정 아래 숫자
           </p>
@@ -167,7 +177,7 @@ function PlatformConnection({
           className="max-w-md"
           value={token}
           aria-invalid={connect.isError || undefined}
-          aria-describedby={connect.isError ? errorId : undefined}
+          aria-describedby={connect.isError && !idServerError ? errorId : undefined}
           onChange={(e) => setToken(e.target.value)}
         />
         <Button type="button" disabled={!token.trim() || !idValid || busy} onClick={onConnect}>

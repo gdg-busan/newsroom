@@ -50,10 +50,12 @@ export async function POST(req: Request) {
     return fail(400, '플랫폼과 토큰을 입력해 주세요. Instagram은 숫자 계정 ID도 필요합니다');
   const { platform, token } = parsed.data;
   const accountId = parsed.data.platform === 'instagram' ? parsed.data.accountId : undefined;
+  const target =
+    parsed.data.platform === 'instagram' ? parsed.data : { platform: 'threads' as const };
 
   let me: { userId: string; username: string };
   try {
-    me = await fetchMetaAccount(platform, token, fetch, accountId);
+    me = await fetchMetaAccount(target, token, fetch);
     if (accountId && me.userId !== accountId)
       return fail(400, '입력한 계정 ID와 토큰의 계정이 다릅니다');
   } catch (e) {

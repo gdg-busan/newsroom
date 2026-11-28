@@ -100,5 +100,8 @@ test('인스타그램은 만료 없음으로 보이고 경고가 없다. 계정 
   await user.type(within(ig).getByLabelText('인스타그램 토큰'), 'EAAfake');
   await user.type(id, 'abc');
   expect(within(ig).getByRole('button', { name: '연결' })).toBeDisabled();
+  expect(id).toBeRequired();
+  expect(id).toBeInvalid();
+  expect(id).toHaveAccessibleDescription(/숫자만 입력해 주세요/);
   expect(screen.getByRole('region', { name: '스레드' })).not.toHaveTextContent('Instagram 계정 ID');
 });
