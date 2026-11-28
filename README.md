@@ -79,7 +79,7 @@ GDG 공용 계정으로 만든다. 새로 설정하는 순서는 다음과 같�
        --threads-token-file <파일>
      ```
 
-     두 계정의 username이 `--expect-username`(기본 `gdg_busan`, 대소문자 무시)과 다르면 아무것도 저장하지 않고 종료 코드 1로 끝난다. 하나만 넣어도 된다. 출력은 플랫폼·username·만료뿐이다. 끝나면 토큰 파일을 지운다.
+     두 계정의 username이 `--expect-username`(기본 `gdg_busan`, 대소문자 무시)과 다르면 아무것도 저장하지 않고 종료 코드 1로 끝난다. 하나만 넣어도 된다. 출력은 대상 프로젝트 id, 플랫폼·username·만료뿐이다. `FIRESTORE_EMULATOR_HOST`가 설정돼 있으면 `--emulator` 없이는 중단한다. 일부만 저장되고 실패하면 저장된 플랫폼과 실패한 플랫폼을 알려 주므로, 다시 실행해 실패한 쪽만 넣는다. 끝나면 토큰 파일을 지운다.
    - 이후 Threads는 주간 작업이 갱신하고 Instagram은 만료되지 않는다.
 
 알려진 제약: `pnpm-workspace.yaml`의 overrides로 `firebase-admin`의 `jwks-rsa`를 3.2.2에 고정했다. 4.x는 Vercel 함수에서 `ERR_REQUIRE_ESM`으로 서버 API가 모두 실패한다.
@@ -88,6 +88,6 @@ GDG 공용 계정으로 만든다. 새로 설정하는 순서는 다음과 같�
 
 - **Claude 월 한도**: 「설정」의 월 사용 한도(기본 100달러, `monthlyCapUsd`)에 가까워지면 기술 소식 글 생성부터 멈춘다. 모든 Claude 호출은 `@/shared/lib/claude`를 거쳐 사용량을 기록한다.
 - **Threads 토큰 갱신**: `refresh-meta-tokens` 워크플로가 매주 월요일 08:00(서울)에 장기 토큰을 갱신한다. 60일 안에 한 번도 갱신하지 못하면 만료되므로 실패 알림을 확인한다.
-- **Instagram 토큰 폐기**: Instagram 토큰은 만료일이 없어 폐기(테스터 제거, 비밀번호 변경)돼도 설정 화면에 만료 경고가 뜨지 않는다. 실패는 글의 게시 상태에 오류 190으로 나타나므로, 이 오류가 보이면 Instagram을 다시 연결한다.
+- **Instagram 토큰 폐기**: Instagram 토큰은 만료일이 없어 폐기(테스터 제거, 비밀번호 변경)돼도 설정 화면에 만료 경고가 뜨지 않는다. 실패는 글의 게시 상태에 오류 190으로 나타나므로, 이 오류가 보이면 개발 담당이 `scripts/connect-meta.ts`로 Instagram 토큰을 다시 넣는다.
 - **예약 작업**: 발행 15분마다(`publish`), 티켓타코 인원 동기화 매일 08:00(`sync-ticketa`), 기술 소식 매주 월요일 09:00(`weekly-news`). 시각은 서울 기준이다.
 - **웹훅 비밀값 교체**: 웹훅 주소에 비밀값이 들어 있어 Vercel 요청 로그에 남는다. 로그 열람 권한을 제한하고, 값이 새면 `TICKETA_WEBHOOK_SECRET`을 바꾼 뒤 티켓타코의 웹훅 주소도 함께 바꾼다.
