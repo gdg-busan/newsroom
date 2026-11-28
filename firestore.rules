@@ -13,8 +13,10 @@ service cloud.firestore {
     }
 
     // 규칙은 하나라도 허용하면 통과하므로 전체 허용에서 system을 뺀다.
+    // webhookDeliveries(웹훅 중복 방지 기록)는 서버만 쓴다. 운영진은 읽기만 한다.
     match /{collection}/{rest=**} {
-      allow read, write: if isOperator() && collection != 'system';
+      allow read: if isOperator() && collection != 'system';
+      allow write: if isOperator() && collection != 'system' && collection != 'webhookDeliveries';
     }
   }
 }

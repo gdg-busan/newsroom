@@ -1,9 +1,8 @@
 export const TICKETA_BASE = 'https://api.ticketa.co/v1';
 
 /**
- * API 응답 필드 이름. 문서(https://business.ticketa.co/developer/references/api)는 목록의
- * 페이지 필드를 `has_more`·`next_cursor`로 밝히지만 항목 배열의 키는 확인하지 못해 `data`로 가정했다(미확인).
- * 실제 응답과 다르면 여기만 고친다.
+ * API 응답 필드 이름. 목록 응답은 `{ data, has_more, next_cursor }`다
+ * (2026-11-28 실제 API로 확인). 실제 응답과 다르면 여기만 고친다.
  */
 const FIELDS = {
   items: 'data',

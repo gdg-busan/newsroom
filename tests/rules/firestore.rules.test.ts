@@ -70,3 +70,15 @@ test('운영진은 여전히 events를 읽고 쓰고 하위 문서에도 접근�
   await assertSucceeds(setDoc(doc(db, 'events/e2/private/ops'), { memo: 'm' }));
   await assertSucceeds(getDoc(doc(db, 'config/settings')));
 });
+
+test('webhookDeliveries는 운영진이 읽을 수만 있고 쓰지 못한다', async () => {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(doc(ctx.firestore(), 'webhookDeliveries/d1'), { receivedAt: 'x' });
+  });
+  const db = env
+    .authenticatedContext('u1', { email: 'a@gdg.dev', email_verified: true })
+    .firestore();
+  await assertSucceeds(getDoc(doc(db, 'webhookDeliveries/d1')));
+  await assertFails(setDoc(doc(db, 'webhookDeliveries/d2'), { receivedAt: 'x' }));
+  await assertFails(setDoc(doc(db, 'webhookDeliveries/d1'), { receivedAt: 'y' }));
+});

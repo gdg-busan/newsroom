@@ -8,6 +8,7 @@ const serverSchema = z.object({
   GITHUB_DISPATCH_TOKEN: z.string().min(1).optional(),
   APP_BASE_URL: z.url().optional(),
   TICKETA_API_KEY: z.string().min(1).optional(),
+  TICKETA_WEBHOOK_SECRET: z.string().min(1).optional(),
 });
 
 /** 서버·스크립트에서만 호출한다. */
@@ -38,3 +39,6 @@ export const appBaseUrl = required('APP_BASE_URL');
 /** 티켓타코 API 키. 없으면 `null`이고 연동 기능은 꺼진다. */
 // 다른 서버 변수가 없어도 읽는다. 키가 없는 실행에서 연동을 건너뛰기 위해서다.
 export const ticketaApiKey = (): string | null => process.env.TICKETA_API_KEY || null;
+
+/** 웹훅 수신 경로의 비밀값. 없으면 `null`이고 웹훅 경로는 404를 돌려준다. */
+export const ticketaWebhookSecret = (): string | null => process.env.TICKETA_WEBHOOK_SECRET || null;
