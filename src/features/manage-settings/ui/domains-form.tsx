@@ -15,7 +15,7 @@ export function DomainsForm(props: {
       id="sec-domains"
       title="소식 출처"
       label="소식 출처 도메인"
-      hint="한 줄에 하나씩 적습니다. 주간 소식은 이 도메인에서만 찾습니다. 예: blog.google"
+      hint="한 줄에 하나씩 적습니다. 주간 소식은 이 도메인에서만 찾습니다. 비워 두면 기본 도메인을 씁니다. 예: blog.google"
       maxItems={100}
       checkItem={checkHostname}
       {...props}

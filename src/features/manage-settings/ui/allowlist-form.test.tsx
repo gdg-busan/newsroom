@@ -17,14 +17,36 @@ test('본인 이메일의 삭제 버튼은 aria-disabled이고 이유가 연결�
       onRemove={onRemove}
     />,
   );
-  const [mine, other] = screen.getAllByRole('button', { name: /삭제/ });
+  const [mine] = screen.getAllByRole('button', { name: /삭제/ });
   expect(mine).toHaveAttribute('aria-disabled', 'true');
   expect(document.getElementById(mine.getAttribute('aria-describedby') ?? '')).toHaveTextContent(
     '본인 계정은 삭제할 수 없습니다',
   );
   await userEvent.setup().click(mine);
   expect(onRemove).not.toHaveBeenCalled();
-  await userEvent.setup().click(other);
+});
+
+test('운영진 삭제는 한 번 더 확인하고 Escape로 취소한다', async () => {
+  const user = userEvent.setup();
+  const onRemove = vi.fn().mockResolvedValue(undefined);
+  render(
+    <AllowlistForm
+      allowlist={list}
+      selfEmail="me@example.com"
+      onAdd={vi.fn()}
+      onRemove={onRemove}
+    />,
+  );
+  await user.click(screen.getByRole('button', { name: 'other@example.com 삭제' }));
+  expect(onRemove).not.toHaveBeenCalled();
+  expect(screen.getByRole('button', { name: '정말 삭제' })).toHaveFocus();
+  await user.keyboard('{Escape}');
+  expect(screen.queryByRole('button', { name: '정말 삭제' })).toBeNull();
+  await user.click(screen.getByRole('button', { name: 'other@example.com 삭제' }));
+  await user.click(screen.getByRole('button', { name: '취소' }));
+  expect(onRemove).not.toHaveBeenCalled();
+  await user.click(screen.getByRole('button', { name: 'other@example.com 삭제' }));
+  await user.click(screen.getByRole('button', { name: '정말 삭제' }));
   expect(onRemove).toHaveBeenCalledWith('other@example.com');
 });
 

@@ -44,3 +44,11 @@ test('금지 표현은 200개, 항목당 100자까지다', async () => {
   expect(onSave).not.toHaveBeenCalled();
   expect(await screen.findByRole('alert')).toHaveTextContent('100자');
 });
+
+test('비워 두면 기본 목록을 쓴다고 안내한다', () => {
+  render(<PhrasesForm values={[]} onSave={vi.fn()} />);
+  expect(screen.getByText(/비워 두면 기본 목록을 씁니다/)).toBeInTheDocument();
+  cleanup();
+  render(<DomainsForm values={[]} onSave={vi.fn()} />);
+  expect(screen.getByText(/비워 두면 기본 도메인을 씁니다/)).toBeInTheDocument();
+});

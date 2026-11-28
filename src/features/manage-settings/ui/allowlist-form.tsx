@@ -1,7 +1,7 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useId } from 'react';
+import { useId, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { canRemoveFromAllowlist, normalizeAllowlist } from '@/entities/settings';
@@ -33,6 +33,7 @@ type Props = {
 /** 설정의 「운영진」. 본인 계정과 마지막 한 명은 삭제할 수 없다. */
 export function AllowlistForm({ allowlist, selfEmail, onAdd, onRemove }: Props) {
   const uid = useId();
+  const [confirming, setConfirming] = useState<string | null>(null);
   const {
     register,
     handleSubmit,
@@ -52,6 +53,20 @@ export function AllowlistForm({ allowlist, selfEmail, onAdd, onRemove }: Props) 
     }
   }
 
+  function cancel(email: string) {
+    setConfirming(null);
+    // 「삭제」 버튼이 다시 그려진 뒤 포커스를 돌려준다.
+    setTimeout(() => document.getElementById(`${uid}-del-${email}`)?.focus(), 0);
+  }
+
+  async function remove(email: string) {
+    try {
+      await onRemove(email);
+    } finally {
+      setConfirming(null);
+    }
+  }
+
   return (
     <section aria-labelledby="sec-allowlist" className="grid gap-4">
       <h2 id="sec-allowlist" className="text-base">
@@ -66,19 +81,41 @@ export function AllowlistForm({ allowlist, selfEmail, onAdd, onRemove }: Props) 
               ? '본인 계정은 삭제할 수 없습니다'
               : '마지막 운영진은 삭제할 수 없습니다';
           return (
-            <li key={email} className="flex flex-wrap items-center gap-3 text-sm">
+            <li
+              key={email}
+              className="flex flex-wrap items-center gap-3 text-sm"
+              onKeyDown={(e) => e.key === 'Escape' && confirming === email && cancel(email)}
+            >
               <span className="font-mono text-[13px]">{email}</span>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                aria-label={`${email} 삭제`}
-                aria-disabled={!removable || undefined}
-                aria-describedby={removable ? undefined : reasonId}
-                onClick={() => removable && onRemove(email)}
-              >
-                삭제
-              </Button>
+              {confirming === email ? (
+                <>
+                  <Button
+                    type="button"
+                    variant="destructive"
+                    size="sm"
+                    autoFocus
+                    onClick={() => remove(email)}
+                  >
+                    정말 삭제
+                  </Button>
+                  <Button type="button" variant="outline" size="sm" onClick={() => cancel(email)}>
+                    취소
+                  </Button>
+                </>
+              ) : (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  id={`${uid}-del-${email}`}
+                  aria-label={`${email} 삭제`}
+                  aria-disabled={!removable || undefined}
+                  aria-describedby={removable ? undefined : reasonId}
+                  onClick={() => removable && setConfirming(email)}
+                >
+                  삭제
+                </Button>
+              )}
               {!removable && (
                 <span id={reasonId} className="text-[13px] text-muted">
                   {reason}
