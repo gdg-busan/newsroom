@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { makePost, type Post } from '@/entities/post';
 import type { ChannelPublish } from '@/shared/lib/meta';
-import { claimable, duePosts, finishPublish, planChannels } from './publish-plan';
+import { claimable, duePosts, finishPublish, ownsLock, planChannels } from './publish-plan';
 
 const published = (channel: 'instagram' | 'threads'): ChannelPublish => ({
   state: 'published',
@@ -26,6 +26,7 @@ const publish = (p: Partial<Post['publish']>): Post['publish'] => ({
   instagram: null,
   threads: null,
   lockedUntil: null,
+  lockedBy: null,
   ...p,
 });
 const NOW = new Date('2026-12-03T03:00:00Z');
@@ -82,7 +83,8 @@ test('예약 시각 전이거나 직접 올리기인 글은 대상이 아니다'
       publish: publish({ instagram: published('instagram'), threads: published('threads') }),
     }),
   ];
-  expect(duePosts(posts, NOW).map((p) => p.id)).toEqual(['a', 'd']);
+  // g는 두 채널을 마쳤지만 마무리 전에 멈춘 글이라 마무리만 하도록 고른다.
+  expect(duePosts(posts, NOW).map((p) => p.id)).toEqual(['a', 'd', 'g']);
 });
 
 test('잠금이 살아 있으면 잡지 않고, 만료됐거나 없으면 잡는다', () => {
@@ -154,4 +156,24 @@ test('작업 중에 운영진이 상태를 바꿨으면 채널 상태만 저장�
   expect(finishPublish(makePost({ status: 'draft' }), result)).toEqual({
     publish: { ...result, lockedUntil: null },
   });
+});
+
+test('직접 올리기로 바뀐 글은 채널 상태만 저장하고 게시 완료로 바꾸지 않는다', () => {
+  const result = publish({ instagram: published('instagram'), threads: published('threads') });
+  expect(finishPublish(makePost({ status: 'approved', publishMode: 'manual' }), result)).toEqual({
+    publish: { ...result, lockedUntil: null, lockedBy: null },
+  });
+});
+
+test('잠금을 가진 실행만, 잠금이 살아 있고 글이 여전히 자동 발행 승인일 때만 쓸 수 있다', () => {
+  const base = {
+    status: 'approved',
+    publishMode: 'auto',
+    publish: publish({ lockedBy: 'run-a', lockedUntil: '2026-12-03T03:30:00Z' }),
+  } as const;
+  expect(ownsLock(makePost(base), 'run-a', NOW)).toBe(true);
+  expect(ownsLock(makePost(base), 'run-b', NOW)).toBe(false);
+  expect(ownsLock(makePost(base), 'run-a', new Date('2026-12-03T03:31:00Z'))).toBe(false);
+  expect(ownsLock(makePost({ ...base, publishMode: 'manual' }), 'run-a', NOW)).toBe(false);
+  expect(ownsLock(makePost({ ...base, status: 'draft' }), 'run-a', NOW)).toBe(false);
 });

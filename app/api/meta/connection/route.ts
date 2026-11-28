@@ -30,7 +30,9 @@ async function guard(req: Request): Promise<Response | null> {
 export async function GET(req: Request) {
   const denied = await guard(req);
   if (denied) return denied;
-  return Response.json(toConnectionStatus(await readMetaConnection(adminDb())));
+  return Response.json(toConnectionStatus(await readMetaConnection(adminDb())), {
+    headers: { 'Cache-Control': 'no-store' },
+  });
 }
 
 export async function POST(req: Request) {

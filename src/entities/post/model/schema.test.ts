@@ -73,5 +73,6 @@ test('발행 상태가 없는 예전 글은 두 채널 모두 null로 읽는다'
     instagram: null,
     threads: null,
     lockedUntil: null,
+    lockedBy: null,
   });
 });

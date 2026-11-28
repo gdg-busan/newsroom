@@ -13,7 +13,7 @@ const FIELDS = {
   unapprove: ['status', 'publishMode'],
   reject: ['status'],
   markPosted: ['status', 'publishedUrls'],
-  edit: ['status', 'publishMode', 'content', 'issues'],
+  edit: ['status', 'publishMode', 'content', 'issues', 'publish'],
   revise: [
     'status',
     'publishMode',
@@ -22,8 +22,9 @@ const FIELDS = {
     'previousContent',
     'revisionLog',
     'checkContext',
+    'publish',
   ],
-  undoRevision: ['status', 'publishMode', 'content', 'issues', 'previousContent'],
+  undoRevision: ['status', 'publishMode', 'content', 'issues', 'previousContent', 'publish'],
   retryPublish: ['status', 'error'],
   switchToManual: ['status', 'publishMode', 'error'],
 } as const satisfies Record<PostAction['type'], (keyof Post)[]>;

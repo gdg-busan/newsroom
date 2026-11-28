@@ -1,4 +1,9 @@
-import { type ChannelPublish, META_EXPIRED_MESSAGE, type MetaPlatform } from './model';
+import {
+  type ChannelPublish,
+  META_ALREADY_PUBLISHED_MESSAGE,
+  META_EXPIRED_MESSAGE,
+  type MetaPlatform,
+} from './model';
 
 /**
  * Graph API 주소·버전·필드. 2026-11-28 공식 문서 기준(API를 호출해 보지는 않았다).
@@ -33,6 +38,14 @@ export class MetaGraphError extends Error {
   ) {
     super(`meta graph ${status}`);
     this.name = 'MetaGraphError';
+  }
+}
+
+/** 잠금을 잃었거나 글이 더는 자동 발행 대상이 아니다. 실패로 저장하지 않고 이 글의 처리를 멈춘다. */
+export class PublishAbortError extends Error {
+  constructor() {
+    super('publish aborted');
+    this.name = 'PublishAbortError';
   }
 }
 
@@ -106,6 +119,8 @@ export type PublishCall = {
   existing: ChannelPublish | null;
   /** 단계가 끝날 때마다 부른다. 저장이 끝나야 다음 단계로 간다. */
   onProgress?: (state: ChannelPublish) => Promise<void> | void;
+  /** 컨테이너 생성과 게시 직전에 부른다. `PublishAbortError`를 던지면 Graph에 쓰지 않고 멈춘다. */
+  checkpoint?: () => Promise<void>;
 };
 
 type Flow = PublishCall & {
@@ -122,8 +137,7 @@ type Flow = PublishCall & {
   describe?(e: MetaGraphError): string | null;
 };
 
-const ALREADY_PUBLISHED =
-  '이미 올라갔지만 게시물 주소를 받지 못했습니다. 직접 올리기로 바꾸고 주소를 기록하세요.';
+const ALREADY_PUBLISHED = META_ALREADY_PUBLISHED_MESSAGE;
 
 function reason(e: unknown, describe?: (e: MetaGraphError) => string | null): string {
   if (e instanceof PublishStepError) return e.message;
@@ -182,6 +196,7 @@ export async function runContainerFlow(f: Flow): Promise<ChannelPublish> {
       }
       if (!state.containerId) {
         step = 'create';
+        await f.checkpoint?.();
         await save({ state: 'container', containerId: await f.create() });
         if (f.waitAfterCreateMs) await f.sleep(f.waitAfterCreateMs);
       }
@@ -191,6 +206,7 @@ export async function runContainerFlow(f: Flow): Promise<ChannelPublish> {
       step = 'limit';
       await f.beforePublish?.();
       step = 'publish';
+      await f.checkpoint?.();
       await save({ mediaId: await f.publish(containerId) });
     }
     step = 'permalink';
@@ -199,6 +215,7 @@ export async function runContainerFlow(f: Flow): Promise<ChannelPublish> {
       permalink: await f.permalink(state.mediaId as string),
     });
   } catch (e) {
+    if (e instanceof PublishAbortError) throw e;
     f.log({
       step,
       status: e instanceof MetaGraphError ? e.status : null,

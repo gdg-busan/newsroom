@@ -11,6 +11,9 @@ import {
 
 const LIMIT_REACHED = '인스타그램 하루 게시 한도를 넘었습니다. 내일 다시 시도하세요.';
 const IMAGE_FETCH_FAILED = [2207003, 2207052];
+// 문서 충돌: 게시 가이드는 최대 20장, 오류 코드 문서(2207028)는 2~10장. 좁은 쪽을 쓴다.
+const CAROUSEL_MIN = 2;
+const CAROUSEL_MAX = 10;
 
 export function createInstagramClient({
   userId,
@@ -31,6 +34,9 @@ export function createInstagramClient({
         status: async (id) =>
           stringField(await api.get(`/${id}`, { fields: 'status_code' }), 'status_code'),
         create: async () => {
+          const n = input.imageUrls.length;
+          if (n < CAROUSEL_MIN || n > CAROUSEL_MAX)
+            throw new PublishStepError(`캐러셀은 카드가 2~10장이어야 합니다(지금 ${n}장).`);
           const children: string[] = [];
           for (const [i, image_url] of input.imageUrls.entries()) {
             const alt = input.alts[i];

@@ -1,9 +1,14 @@
-import type { Firestore } from 'firebase-admin/firestore';
+import { randomUUID } from 'node:crypto';
+import type { Firestore, Transaction } from 'firebase-admin/firestore';
 import { confirmedPublicInfo, type Event, eventSchema } from '@/entities/event';
 import { type Post, postSchema } from '@/entities/post';
 import { nowSeoulIso } from '@/shared/lib/date';
 import { type ChannelPublish, META_EXPIRED_MESSAGE, type MetaPlatform } from '@/shared/lib/meta';
-import type { PublishCall, PublishLog } from '@/shared/lib/meta/graph.server';
+import {
+  PublishAbortError,
+  type PublishCall,
+  type PublishLog,
+} from '@/shared/lib/meta/graph.server';
 import { createInstagramClient } from '@/shared/lib/meta/instagram.server';
 import { createThreadsClient } from '@/shared/lib/meta/threads.server';
 import {
@@ -12,21 +17,36 @@ import {
   readMetaConnection,
 } from '@/shared/lib/meta/tokens.server';
 import {
+  type ChannelStates,
   claimable,
   duePosts,
   finishPublish,
+  ownsLock,
   PUBLISH_LOCK_MS,
   planChannels,
 } from '../model/publish-plan';
 
 export type PublishRepo = {
-  /** 자동 발행으로 승인된 글. 예약 시각은 `duePosts`가 거른다. */
-  listCandidates(): Promise<Post[]>;
-  /** 트랜잭션으로 잠금을 잡는다. 이미 잡혔거나 대상이 아니면 `null`. */
-  claim(postId: string, now: Date): Promise<Post | null>;
-  saveChannel(postId: string, channel: MetaPlatform, state: ChannelPublish): Promise<void>;
-  /** `finishPublish` 결과를 트랜잭션으로 쓴다. */
-  finish(postId: string, result: Post['publish']): Promise<'posted' | 'failed' | 'skipped'>;
+  /** 자동 발행으로 승인된 글. 예약 시각은 `duePosts`가 거른다. 형식이 맞지 않는 문서는 `invalid`로 센다. */
+  listCandidates(): Promise<{ posts: Post[]; invalid: number }>;
+  /** 트랜잭션으로 `at`부터 `PUBLISH_LOCK_MS` 동안 `runId`의 잠금을 잡는다. 잡지 못하면 `null`. */
+  claim(postId: string, runId: string, at: Date): Promise<Post | null>;
+  /** `ownsLock`이 아니면 `PublishAbortError`. Graph에 쓰기 전에 부른다. */
+  assertOwned(postId: string, runId: string, at: Date): Promise<void>;
+  /** `ownsLock`일 때만 쓴다(트랜잭션). 아니면 `PublishAbortError`. */
+  saveChannel(
+    postId: string,
+    runId: string,
+    channel: MetaPlatform,
+    state: ChannelPublish,
+    at: Date,
+  ): Promise<void>;
+  /** 잠금이 아직 `runId`의 것일 때만 `finishPublish` 결과를 쓴다(트랜잭션). 아니면 `skipped`. */
+  finish(
+    postId: string,
+    runId: string,
+    result: ChannelStates,
+  ): Promise<'posted' | 'failed' | 'skipped'>;
   loadEvent(eventId: string): Promise<Event | null>;
   loadConnection(): Promise<MetaConnection>;
 };
@@ -54,6 +74,9 @@ export type PublishDeps = Clients & {
   repo: PublishRepo;
   cardUrl(postId: string, slide: number): string;
   appBaseUrl(): string;
+  /** 지금 시각. 잠금은 글을 잡는 순간부터 센다. */
+  clock(): Date;
+  newRunId(): string;
   /** 글 id·채널·단계·오류 코드만 받는다. */
   log(entry: {
     postId: string;
@@ -98,13 +121,19 @@ async function threadsLink(deps: PublishDeps, post: Post): Promise<string | null
 async function publishPost(
   deps: PublishDeps,
   post: Post,
+  runId: string,
   connection: MetaConnection,
   now: Date,
-): Promise<Post['publish']> {
-  const result = { ...post.publish };
+): Promise<ChannelStates> {
+  const result: ChannelStates = {
+    instagram: post.publish.instagram,
+    threads: post.publish.threads,
+  };
+  const checkpoint = () => deps.repo.assertOwned(post.id, runId, deps.clock());
   for (const channel of planChannels(post)) {
     const prev = post.publish[channel];
-    const save = (state: ChannelPublish) => deps.repo.saveChannel(post.id, channel, state);
+    const save = (state: ChannelPublish) =>
+      deps.repo.saveChannel(post.id, runId, channel, state, deps.clock());
     const log: PublishLog = (e) => deps.log({ postId: post.id, channel, ...e });
     const account = connection[channel];
     let blocked: string | null = null;
@@ -128,12 +157,14 @@ async function publishPost(
             caption: instagram.caption,
             existing: prev,
             onProgress: save,
+            checkpoint,
           })
         : await deps.threads(account, log).publishText({
             text: threads.text,
             link: await threadsLink(deps, post),
             existing: prev,
             onProgress: save,
+            checkpoint,
           });
   }
   return result;
@@ -147,19 +178,27 @@ export async function runPublish(
   deps: PublishDeps,
   now: Date,
 ): Promise<{ published: number; failed: number }> {
+  const { posts, invalid } = await deps.repo.listCandidates();
   let published = 0;
-  let failed = 0;
-  const due = duePosts(await deps.repo.listCandidates(), now);
+  let failed = invalid;
+  const due = duePosts(posts, now);
   if (due.length === 0) return { published, failed };
   const connection = await deps.repo.loadConnection();
+  const runId = deps.newRunId();
   for (const { id } of due) {
     try {
-      const post = await deps.repo.claim(id, now);
+      const post = await deps.repo.claim(id, runId, deps.clock());
       if (!post) continue;
-      const outcome = await deps.repo.finish(id, await publishPost(deps, post, connection, now));
+      const result = await publishPost(deps, post, runId, connection, now);
+      const outcome = await deps.repo.finish(id, runId, result);
       if (outcome === 'posted') published += 1;
       if (outcome === 'failed') failed += 1;
     } catch (e) {
+      if (e instanceof PublishAbortError) {
+        // 잠금을 잃었거나 운영진이 발행 방식·상태를 바꿨다. 이 글에는 더 쓰지 않는다.
+        deps.log({ postId: id, step: 'aborted' });
+        continue;
+      }
       // 잠금은 그대로 두면 만료 뒤 다음 실행이 저장된 상태부터 잇는다.
       deps.log({ postId: id, step: 'run', code: e instanceof Error ? e.name : 'unknown' });
       failed += 1;
@@ -173,6 +212,14 @@ const parsePost = (id: string, data: unknown) => postSchema.parse({ ...(data as 
 /** Firestore(Admin SDK) 저장소. 쓸 때마다 `updatedAt`을 바꿔 열어 둔 화면의 덮어쓰기를 막는다. */
 export function firestorePublishRepo(db: Firestore): PublishRepo {
   const ref = (id: string) => db.doc(`posts/${id}`);
+  const read = async (tx: Transaction, id: string) => {
+    const snap = await tx.get(ref(id));
+    return snap.exists ? parsePost(id, snap.data()) : null;
+  };
+  const owned = async (tx: Transaction, id: string, runId: string, at: Date) => {
+    const post = await read(tx, id);
+    if (!post || !ownsLock(post, runId, at)) throw new PublishAbortError();
+  };
   return {
     listCandidates: async () => {
       const snap = await db
@@ -180,26 +227,43 @@ export function firestorePublishRepo(db: Firestore): PublishRepo {
         .where('status', '==', 'approved')
         .where('publishMode', '==', 'auto')
         .get();
-      return snap.docs.map((d) => parsePost(d.id, d.data()));
+      let invalid = 0;
+      const posts = snap.docs.flatMap((d) => {
+        const parsed = postSchema.safeParse({ ...d.data(), id: d.id });
+        if (parsed.success) return [parsed.data];
+        invalid += 1;
+        console.error(`글 문서 형식 오류, 건너뜁니다: ${d.id}`);
+        return [];
+      });
+      return { posts, invalid };
     },
-    claim: (id, now) =>
+    claim: (id, runId, at) =>
       db.runTransaction(async (tx) => {
-        const snap = await tx.get(ref(id));
-        if (!snap.exists) return null;
-        const post = parsePost(id, snap.data());
-        if (!claimable(post, now)) return null;
-        const lockedUntil = new Date(now.getTime() + PUBLISH_LOCK_MS).toISOString();
-        tx.update(ref(id), { 'publish.lockedUntil': lockedUntil, updatedAt: nowSeoulIso() });
-        return { ...post, publish: { ...post.publish, lockedUntil } };
+        const post = await read(tx, id);
+        if (!post || !claimable(post, at)) return null;
+        const lock = {
+          lockedUntil: new Date(at.getTime() + PUBLISH_LOCK_MS).toISOString(),
+          lockedBy: runId,
+        };
+        tx.update(ref(id), {
+          'publish.lockedUntil': lock.lockedUntil,
+          'publish.lockedBy': lock.lockedBy,
+          updatedAt: nowSeoulIso(),
+        });
+        return { ...post, publish: { ...post.publish, ...lock } };
       }),
-    saveChannel: async (id, channel, state) => {
-      await ref(id).update({ [`publish.${channel}`]: state, updatedAt: nowSeoulIso() });
-    },
-    finish: (id, result) =>
+    assertOwned: (id, runId, at) => db.runTransaction((tx) => owned(tx, id, runId, at)),
+    saveChannel: (id, runId, channel, state, at) =>
       db.runTransaction(async (tx) => {
-        const snap = await tx.get(ref(id));
-        if (!snap.exists) return 'skipped';
-        const patch = finishPublish(parsePost(id, snap.data()), result);
+        await owned(tx, id, runId, at);
+        tx.update(ref(id), { [`publish.${channel}`]: state, updatedAt: nowSeoulIso() });
+      }),
+    finish: (id, runId, result) =>
+      db.runTransaction(async (tx) => {
+        const fresh = await read(tx, id);
+        // 잠금이 만료됐어도 다른 실행이 잡지 않았으면 마무리한다.
+        if (!fresh || fresh.publish.lockedBy !== runId) return 'skipped';
+        const patch = finishPublish(fresh, result);
         tx.update(ref(id), { ...patch, updatedAt: nowSeoulIso() });
         return patch.status === 'posted' || patch.status === 'failed' ? patch.status : 'skipped';
       }),
@@ -221,6 +285,8 @@ export function defaultPublishDeps(
     instagram: (a, log) => createInstagramClient({ userId: a.userId, token: a.token, fetch, log }),
     threads: (a, log) => createThreadsClient({ userId: a.userId, token: a.token, fetch, log }),
     ...env,
+    clock: () => new Date(),
+    newRunId: randomUUID,
     log: (e) => console.error('publish', e),
   };
 }

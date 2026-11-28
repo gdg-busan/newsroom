@@ -182,7 +182,7 @@ test('자동 발행에 실패한 글은 다시 시도하면 승인으로 돌아�
     status: 'failed',
     publishMode: 'auto',
     error: '스레드: 실패',
-    publish: { instagram: igPublished, threads: null, lockedUntil: null },
+    publish: { instagram: igPublished, threads: null, lockedUntil: null, lockedBy: null },
   });
   const p = transition(failed, { type: 'retryPublish' });
   expect(p).toMatchObject({ status: 'approved', publishMode: 'auto', error: null });
@@ -206,4 +206,31 @@ test('직접 올리기로 바꾸면 승인 상태로 남고 발행 방식만 바
   expect(() => transition(makePost({ status: 'failed' }), { type: 'switchToManual' })).toThrow(
     TransitionError,
   );
+});
+
+test('내용을 바꾸면 게시되지 않은 채널의 컨테이너를 버리고 게시된 채널은 남긴다', () => {
+  const thContainer = { ...igPublished, state: 'failed', mediaId: null, permalink: null } as const;
+  const post = makePost({
+    status: 'failed',
+    publishMode: 'auto',
+    previousContent: sampleContent(),
+    publish: { instagram: igPublished, threads: thContainer, lockedUntil: null, lockedBy: null },
+  });
+  const edited = transition(post, { type: 'edit', content: sampleContent(), issues: [] });
+  const revised = transition(post, {
+    type: 'revise',
+    content: sampleContent(),
+    issues: [],
+    previousContent: sampleContent(),
+    log: { at: 'x', by: 'a', scope: { kind: 'all' }, instruction: 'i' },
+  });
+  const undone = transition(post, { type: 'undoRevision' });
+  for (const p of [edited, revised, undone]) {
+    expect(p.publish).toEqual({
+      instagram: igPublished,
+      threads: null,
+      lockedUntil: null,
+      lockedBy: null,
+    });
+  }
 });

@@ -2,8 +2,9 @@ import { expect, test, vi } from 'vitest';
 import { type Event, makeEvent } from '@/entities/event';
 import { makePost, type Post } from '@/entities/post';
 import type { ChannelPublish, MetaPlatform } from '@/shared/lib/meta';
+import { PublishAbortError } from '@/shared/lib/meta/graph.server';
 import type { MetaAccount, MetaConnection } from '@/shared/lib/meta/tokens.server';
-import { claimable, finishPublish } from '../model/publish-plan';
+import { claimable, finishPublish, ownsLock, PUBLISH_LOCK_MS } from '../model/publish-plan';
 import { type PublishDeps, runPublish } from './run-publish.server';
 
 const NOW = new Date('2026-12-03T03:00:00Z');
@@ -41,31 +42,46 @@ function setup(o: {
   connection?: MetaConnection;
   events?: Event[];
   baseUrl?: string;
+  invalid?: number;
+  clock?: () => Date;
   ig?: (call: { existing: ChannelPublish | null }) => Promise<ChannelPublish>;
   th?: (call: { existing: ChannelPublish | null }) => Promise<ChannelPublish>;
 }) {
   const store = new Map(o.posts.map((p) => [p.id, structuredClone(p)]));
   const progress: [string, MetaPlatform, ChannelPublish['state']][] = [];
+  const claims: { id: string; runId: string; at: string }[] = [];
   const igCalls: Parameters<ReturnType<PublishDeps['instagram']>['publishCarousel']>[0][] = [];
   const thCalls: Parameters<ReturnType<PublishDeps['threads']>['publishText']>[0][] = [];
   const logs: unknown[] = [];
+  let runs = 0;
+  const assertOwned = (id: string, runId: string, at: Date) => {
+    const p = store.get(id);
+    if (!p || !ownsLock(p, runId, at)) throw new PublishAbortError();
+    return p;
+  };
   const deps: PublishDeps = {
     repo: {
-      listCandidates: async () => [...store.values()].map((p) => structuredClone(p)),
-      claim: async (id, now) => {
+      listCandidates: async () => ({
+        posts: [...store.values()].map((p) => structuredClone(p)),
+        invalid: o.invalid ?? 0,
+      }),
+      claim: async (id, runId, at) => {
+        claims.push({ id, runId, at: at.toISOString() });
         const p = store.get(id);
-        if (!p || !claimable(p, now)) return null;
-        p.publish.lockedUntil = new Date(now.getTime() + 600_000).toISOString();
+        if (!p || !claimable(p, at)) return null;
+        p.publish.lockedUntil = new Date(at.getTime() + PUBLISH_LOCK_MS).toISOString();
+        p.publish.lockedBy = runId;
         return structuredClone(p);
       },
-      saveChannel: async (id, channel, state) => {
+      assertOwned: async (id, runId, at) => void assertOwned(id, runId, at),
+      saveChannel: async (id, runId, channel, state, at) => {
+        const p = assertOwned(id, runId, at);
         progress.push([id, channel, state.state]);
-        const p = store.get(id);
-        if (p) p.publish[channel] = state;
+        p.publish[channel] = state;
       },
-      finish: async (id, result) => {
+      finish: async (id, runId, result) => {
         const p = store.get(id);
-        if (!p) return 'skipped';
+        if (!p || p.publish.lockedBy !== runId) return 'skipped';
         const patch = finishPublish(p, result);
         Object.assign(p, patch);
         return patch.status === 'posted'
@@ -81,9 +97,11 @@ function setup(o: {
           threads: account({ userId: 'th1' }),
         },
     },
+    // 실제 클라이언트처럼 Graph에 쓰기 전에 checkpoint를 부른다.
     instagram: () => ({
       publishCarousel: async (call) => {
         igCalls.push(call);
+        await call.checkpoint?.();
         const r = await (o.ig?.(call) ?? Promise.resolve(done(IG_URL)));
         await call.onProgress?.(r);
         return r;
@@ -92,6 +110,7 @@ function setup(o: {
     threads: () => ({
       publishText: async (call) => {
         thCalls.push(call);
+        await call.checkpoint?.();
         const r = await (o.th?.(call) ?? Promise.resolve(done(TH_URL)));
         await call.onProgress?.(r);
         return r;
@@ -100,8 +119,10 @@ function setup(o: {
     cardUrl: (id, slide) => `https://newsroom.test/api/cards/${id}/${slide}?sig=s`,
     appBaseUrl: () => o.baseUrl ?? 'https://newsroom.test',
     log: (e) => void logs.push(e),
+    clock: o.clock ?? (() => NOW),
+    newRunId: () => `run-${++runs}`,
   };
-  return { deps, store, progress, igCalls, thCalls, logs };
+  return { deps, store, progress, claims, igCalls, thCalls, logs };
 }
 
 test('예약 시각이 지난 글을 두 채널에 올리고 게시 완료와 주소를 기록한다', async () => {
@@ -112,7 +133,7 @@ test('예약 시각이 지난 글을 두 채널에 올리고 게시 완료와 �
   expect(post).toMatchObject({
     status: 'posted',
     publishedUrls: { instagram: IG_URL, threads: TH_URL },
-    publish: { lockedUntil: null },
+    publish: { lockedUntil: null, lockedBy: null },
   });
   expect(t.igCalls[0]).toMatchObject({
     imageUrls: [0, 1, 2].map((i) => `https://newsroom.test/api/cards/p1/${i}?sig=s`),
@@ -206,4 +227,60 @@ test('대상이 아닌 글은 손대지 않고, 로그에는 글 id·채널·단
   await runPublish(t.deps, NOW);
   expect(t.store.get('p2')?.status).toBe('approved');
   expect(JSON.stringify(t.logs)).not.toMatch(/secret-token|캡션|스레드 글/);
+});
+
+test('두 채널을 다 올리고 마무리 전에 멈춘 글은 Graph를 부르지 않고 마무리만 한다', async () => {
+  const t = setup({
+    posts: [
+      due({
+        publish: {
+          instagram: done(IG_URL),
+          threads: done(TH_URL),
+          lockedUntil: '2026-12-03T02:40:00Z',
+          lockedBy: 'old-run',
+        },
+      }),
+    ],
+  });
+  expect(await runPublish(t.deps, NOW)).toEqual({ published: 1, failed: 0 });
+  expect(t.igCalls).toEqual([]);
+  expect(t.thCalls).toEqual([]);
+  expect(t.store.get('p1')).toMatchObject({
+    status: 'posted',
+    publishedUrls: { instagram: IG_URL, threads: TH_URL },
+  });
+});
+
+test('잠금은 그 글을 잡는 순간의 시각으로 잡는다', async () => {
+  const times = [NOW, new Date('2026-12-03T03:20:00Z'), new Date('2026-12-03T03:40:00Z')];
+  let i = 0;
+  const t = setup({
+    posts: [due({ id: 'p1' }), due({ id: 'p2' })],
+    clock: () => times[Math.min(i++, times.length - 1)],
+  });
+  await runPublish(t.deps, NOW);
+  const second = t.claims.find((c) => c.id === 'p2');
+  expect(second && Date.parse(second.at)).toBeGreaterThan(NOW.getTime());
+});
+
+test('잠금을 잃거나 직접 올리기로 바뀌면 그 글의 처리를 멈추고 아무것도 쓰지 않는다', async () => {
+  const t = setup({
+    posts: [due()],
+    ig: async () => {
+      // 인스타그램을 올리는 사이 운영진이 직접 올리기로 바꿨다.
+      const p = t.store.get('p1') as Post;
+      p.publishMode = 'manual';
+      return done(IG_URL);
+    },
+  });
+  expect(await runPublish(t.deps, NOW)).toEqual({ published: 0, failed: 0 });
+  expect(t.thCalls).toEqual([]);
+  expect(t.progress).toEqual([]);
+  expect(t.store.get('p1')).toMatchObject({ status: 'approved', publishMode: 'manual' });
+  expect(t.logs).toContainEqual(expect.objectContaining({ postId: 'p1', step: 'aborted' }));
+});
+
+test('형식이 맞지 않는 글은 건너뛰고 실패로 센다', async () => {
+  const t = setup({ posts: [due()], invalid: 1 });
+  expect(await runPublish(t.deps, NOW)).toEqual({ published: 1, failed: 1 });
 });

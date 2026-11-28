@@ -5,10 +5,21 @@ import { type Firestore, getFirestore } from 'firebase-admin/firestore';
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest';
 import { makePost } from '@/entities/post';
 import { firestorePublishRepo } from '@/features/publish-post/api/run-publish.server';
+import { PublishAbortError } from '@/shared/lib/meta/graph.server';
 
 const app = initializeApp({ projectId: 'gdg-rules-test' }, 'publish-lock');
 let db: Firestore;
 const NOW = new Date('2026-12-03T03:00:00Z');
+const later = (min: number) => new Date(NOW.getTime() + min * 60_000);
+const ig = {
+  state: 'published',
+  containerId: 'c',
+  mediaId: 'm',
+  permalink: 'https://www.instagram.com/p/abc/',
+  error: null,
+  attemptedAt: null,
+} as const;
+const th = { ...ig, permalink: 'https://www.threads.com/@gdgbusan/post/abc' };
 
 beforeAll(() => {
   db = getFirestore(app);
@@ -25,39 +36,56 @@ beforeEach(async () => {
   await db.doc(`posts/${id}`).set(post);
 });
 
-test('동시에 잡으면 하나만 잡고, 잠금이 만료되면 다시 잡는다', async () => {
+test('동시에 잡으면 하나만 잡고, 잠금은 30분 뒤에야 다시 잡힌다', async () => {
   const repo = firestorePublishRepo(db);
-  const results = await Promise.all([repo.claim('lock1', NOW), repo.claim('lock1', NOW)]);
+  const results = await Promise.all([
+    repo.claim('lock1', 'run-a', NOW),
+    repo.claim('lock1', 'run-b', NOW),
+  ]);
   expect(results.filter(Boolean)).toHaveLength(1);
-  expect(await repo.claim('lock1', new Date(NOW.getTime() + 5 * 60_000))).toBeNull();
-  expect(await repo.claim('lock1', new Date(NOW.getTime() + 11 * 60_000))).not.toBeNull();
+  expect(await repo.claim('lock1', 'run-c', later(25))).toBeNull();
+  expect(await repo.claim('lock1', 'run-c', later(31))).not.toBeNull();
+});
+
+test('잠금을 잃은 실행의 저장·확인은 거부되고 마무리도 쓰지 않는다', async () => {
+  const repo = firestorePublishRepo(db);
+  expect(await repo.claim('lock1', 'run-a', NOW)).not.toBeNull();
+  expect(await repo.claim('lock1', 'run-b', later(31))).not.toBeNull();
+  await expect(
+    repo.saveChannel('lock1', 'run-a', 'instagram', ig, later(32)),
+  ).rejects.toBeInstanceOf(PublishAbortError);
+  await expect(repo.assertOwned('lock1', 'run-a', later(32))).rejects.toBeInstanceOf(
+    PublishAbortError,
+  );
+  expect(await repo.finish('lock1', 'run-a', { instagram: ig, threads: th })).toBe('skipped');
+  const saved = (await db.doc('posts/lock1').get()).data();
+  expect(saved?.publish).toMatchObject({ instagram: null, lockedBy: 'run-b' });
+  expect(saved?.status).toBe('approved');
+});
+
+test('운영진이 직접 올리기로 바꾸면 잠금을 가진 실행도 더 쓰지 못한다', async () => {
+  const repo = firestorePublishRepo(db);
+  await repo.claim('lock1', 'run-a', NOW);
+  await db.doc('posts/lock1').update({ publishMode: 'manual' });
+  await expect(
+    repo.saveChannel('lock1', 'run-a', 'instagram', ig, later(1)),
+  ).rejects.toBeInstanceOf(PublishAbortError);
 });
 
 test('채널 진행 상태를 저장하고 마무리하면 게시 완료와 주소를 쓰고 잠금을 푼다', async () => {
   const repo = firestorePublishRepo(db);
-  expect(await repo.claim('lock1', NOW)).not.toBeNull();
-  const ig = {
-    state: 'published',
-    containerId: 'c',
-    mediaId: 'm',
-    permalink: 'https://www.instagram.com/p/abc/',
-    error: null,
-    attemptedAt: null,
-  } as const;
-  const th = { ...ig, permalink: 'https://www.threads.com/@gdgbusan/post/abc' };
-  await repo.saveChannel('lock1', 'instagram', ig);
+  expect(await repo.claim('lock1', 'run-a', NOW)).not.toBeNull();
+  await repo.saveChannel('lock1', 'run-a', 'instagram', ig, later(1));
   expect((await db.doc('posts/lock1').get()).data()?.publish).toMatchObject({
     instagram: ig,
     threads: null,
   });
-  expect(await repo.finish('lock1', { instagram: ig, threads: th, lockedUntil: null })).toBe(
-    'posted',
-  );
+  expect(await repo.finish('lock1', 'run-a', { instagram: ig, threads: th })).toBe('posted');
   const saved = (await db.doc('posts/lock1').get()).data();
   expect(saved).toMatchObject({
     status: 'posted',
     publishedUrls: { instagram: ig.permalink, threads: th.permalink },
-    publish: { lockedUntil: null },
+    publish: { lockedUntil: null, lockedBy: null },
   });
   expect(saved?.updatedAt).toEqual(expect.any(String));
 });

@@ -81,3 +81,12 @@ test('이미 만료된 토큰은 갱신할 수 없어 실패로 남긴다', asyn
   expect(await refreshTokens(t.deps, NOW)).toEqual({ refreshed: 0, failed: 1 });
   expect(t.saved[0][2].token).toBe('old');
 });
+
+test('갱신 중에 운영진이 다시 연결해 저장하지 않았으면 갱신한 것으로 세지 않는다', async () => {
+  const t = setup({ instagram: account(), threads: null }, async () => ({
+    token: 'new',
+    expiresInSec: 5_184_000,
+  }));
+  t.deps.replace = async () => false;
+  expect(await refreshTokens(t.deps, NOW)).toEqual({ refreshed: 0, failed: 0 });
+});

@@ -49,6 +49,7 @@ beforeEach(() => {
 test('토큰은 응답에 담기지 않는다', async () => {
   Object.assign(mocks.doc, { instagram: stored, threads: null });
   const res = await GET(authedRequest('/api/meta/connection'));
+  expect(res.headers.get('cache-control')).toBe('no-store');
   const body = await res.json();
   expect(JSON.stringify(body)).not.toContain('token');
   expect(body).toEqual({

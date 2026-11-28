@@ -26,6 +26,16 @@ export class TransitionError extends Error {
   }
 }
 
+/**
+ * 내용이 바뀌면 아직 게시되지 않은 채널의 컨테이너는 고치기 전 내용이라 버린다. 게시된 채널은 남긴다.
+ * (`PUBLISHED`가 아닌 컨테이너는 버려도 올라가지 않는다.)
+ */
+const dropUnpublished = (publish: Post['publish']): Post['publish'] => ({
+  ...publish,
+  instagram: publish.instagram?.state === 'published' ? publish.instagram : null,
+  threads: publish.threads?.state === 'published' ? publish.threads : null,
+});
+
 /** 허용된 전이만 새 글을 돌려주고, 아니면 `TransitionError`를 던진다. */
 export function transition(post: Post, action: PostAction): Post {
   const { status } = post;
@@ -72,6 +82,7 @@ export function transition(post: Post, action: PostAction): Post {
         publishMode: null,
         content: action.content,
         issues: action.issues,
+        publish: dropUnpublished(post.publish),
       };
     case 'revise':
       if (status === 'posted' || status === 'generating')
@@ -82,6 +93,7 @@ export function transition(post: Post, action: PostAction): Post {
         publishMode: null,
         content: action.content,
         issues: action.issues,
+        publish: dropUnpublished(post.publish),
         previousContent: action.previousContent,
         revisionLog: [...post.revisionLog, action.log].slice(-REVISION_LOG_MAX),
       };
@@ -107,6 +119,7 @@ export function transition(post: Post, action: PostAction): Post {
         publishMode: null,
         content: post.previousContent,
         previousContent: null,
+        publish: dropUnpublished(post.publish),
         issues: runChecks(post.previousContent, {
           ...ctx,
           operatorMemo: post.operatorMemo,

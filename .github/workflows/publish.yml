@@ -14,7 +14,8 @@ concurrency: publish
 jobs:
   publish:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # 글 잠금(30분)보다 짧게 둔다. 작업이 끝나기 전에 잠금이 풀리지 않게 하기 위해서다.
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: jdx/mise-action@v2

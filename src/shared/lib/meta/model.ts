@@ -19,6 +19,9 @@ export const channelPublishSchema = z.object({
 export type ChannelPublish = z.infer<typeof channelPublishSchema>;
 
 export const META_EXPIRED_MESSAGE = 'Meta 연결이 만료됐습니다. 설정에서 다시 연결하세요.';
+/** 게시 응답을 잃어 Meta에는 올라갔지만 주소를 모르는 채널. 다시 시도해도 같으므로 직접 기록하게 한다. */
+export const META_ALREADY_PUBLISHED_MESSAGE =
+  '이미 올라갔지만 게시물 주소를 받지 못했습니다. 직접 올리기로 바꾸고 주소를 기록하세요.';
 
 /** 설정 화면에 보이는 연결 정보. 토큰은 담지 않는다. */
 export type MetaAccountStatus = {

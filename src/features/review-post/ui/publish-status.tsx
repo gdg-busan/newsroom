@@ -2,7 +2,12 @@
 
 import { useState } from 'react';
 import type { Post, PostAction } from '@/entities/post';
-import { type ChannelPublish, META_PLATFORM_LABELS, META_PLATFORMS } from '@/shared/lib/meta';
+import {
+  type ChannelPublish,
+  META_ALREADY_PUBLISHED_MESSAGE,
+  META_PLATFORM_LABELS,
+  META_PLATFORMS,
+} from '@/shared/lib/meta';
 import { Button } from '@/shared/ui/button';
 import { ErrorText } from '@/shared/ui/error-text';
 import { StatusTag } from '@/shared/ui/status-tag';
@@ -31,6 +36,14 @@ export function PublishStatus({
   const [error, setError] = useState('');
   const locked = !!post.publish.lockedUntil && Date.parse(post.publish.lockedUntil) > now.getTime();
   const failed = post.status === 'failed';
+  // 작업이 잡고 있거나 컨테이너를 만든 채널이 있으면 직접 올리기와 겹쳐 두 번 올라갈 수 있다.
+  const publishing =
+    (locked && post.status === 'approved') ||
+    META_PLATFORMS.some((p) => post.publish[p]?.state === 'container');
+  // 올라갔지만 주소를 모르는 채널은 다시 시도해도 같은 결과다.
+  const retryable = !META_PLATFORMS.some(
+    (p) => post.publish[p]?.error === META_ALREADY_PUBLISHED_MESSAGE,
+  );
 
   async function run(action: PostAction) {
     setError('');
@@ -63,17 +76,23 @@ export function PublishStatus({
           );
         })}
       </ul>
-      {(failed || post.status === 'approved') && (
-        <div className="flex flex-wrap gap-2">
-          {failed && (
-            <Button type="button" variant="outline" onClick={() => run({ type: 'retryPublish' })}>
-              다시 시도
+      {publishing ? (
+        <p className="text-[13px] text-muted">
+          게시하는 중에는 직접 올리기로 바꿀 수 없습니다. 작업이 끝나면 결과가 여기에 보입니다.
+        </p>
+      ) : (
+        (failed || post.status === 'approved') && (
+          <div className="flex flex-wrap gap-2">
+            {failed && retryable && (
+              <Button type="button" variant="outline" onClick={() => run({ type: 'retryPublish' })}>
+                다시 시도
+              </Button>
+            )}
+            <Button type="button" variant="outline" onClick={() => run({ type: 'switchToManual' })}>
+              직접 올리기로 바꾸기
             </Button>
-          )}
-          <Button type="button" variant="outline" onClick={() => run({ type: 'switchToManual' })}>
-            직접 올리기로 바꾸기
-          </Button>
-        </div>
+          </div>
+        )
       )}
       <div role="alert">{error && <ErrorText>{error}</ErrorText>}</div>
     </div>

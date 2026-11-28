@@ -36,7 +36,7 @@ export function makePost(overrides: Partial<Post> = {}): Post {
     checkContext: null,
     previousContent: null,
     revisionLog: [],
-    publish: { instagram: null, threads: null, lockedUntil: null },
+    publish: { instagram: null, threads: null, lockedUntil: null, lockedBy: null },
     ...overrides,
   };
 }

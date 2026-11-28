@@ -34,14 +34,15 @@ export async function refreshTokens(
     try {
       if (Date.parse(account.expiresAt) <= now.getTime()) throw new Error('expired');
       const next = await deps.refresh(platform, account.token);
-      await deps.replace(platform, account.token, {
+      const replaced = await deps.replace(platform, account.token, {
         ...account,
         token: next.token,
         expiresAt: new Date(now.getTime() + next.expiresInSec * 1000).toISOString(),
         refreshedAt: now.toISOString(),
         refreshFailedAt: null,
       });
-      refreshed += 1;
+      // 그사이 다시 연결했으면 새 연결을 그대로 두고 세지 않는다.
+      if (replaced) refreshed += 1;
     } catch (e) {
       console.error('meta token refresh failed', platform, e instanceof Error ? e.name : 'unknown');
       await deps.replace(platform, account.token, {
