@@ -16,14 +16,15 @@ import { BlockEditor, TaskFollowUp } from '@/features/edit-meeting';
 import { seoulDate } from '@/shared/lib/date';
 import { useFirestoreQuery } from '@/shared/lib/query';
 import { Button } from '@/shared/ui/button';
+import { ErrorText } from '@/shared/ui/error-text';
 
 function FollowUp({ meeting }: { meeting: Meeting }) {
   const tasks = useFirestoreQuery<Task[]>(
     ['tasks', { eventId: meeting.eventId }],
     (onData, onError) => subscribeTasks(meeting.eventId, onData, onError),
   );
-  if (tasks.isError) return <p role="alert">할 일을 불러오지 못했습니다.</p>;
-  if (tasks.isPending) return <p>불러오는 중입니다.</p>;
+  if (tasks.isError) return <ErrorText role="alert">할 일을 불러오지 못했습니다.</ErrorText>;
+  if (tasks.isPending) return <p className="text-sm text-muted">불러오는 중입니다.</p>;
   // 이 회의에서 만든 할 일은 지난 회의의 것이 아니다.
   const past = carryOverTasks(tasks.data, meeting.eventId).filter(
     (t) => t.meetingId !== meeting.id,
@@ -43,9 +44,13 @@ export function MeetingBoard({ id }: { id: string }) {
   const [addError, setAddError] = useState('');
 
   const status = (message: string, alert = false) => (
-    <div className="grid gap-4">
+    <div className="grid max-w-3xl gap-4">
       <h1>회의</h1>
-      <p role={alert ? 'alert' : undefined}>{message}</p>
+      {alert ? (
+        <ErrorText role="alert">{message}</ErrorText>
+      ) : (
+        <p className="text-muted">{message}</p>
+      )}
     </div>
   );
   if (meeting.isError || blocks.isError) return status('회의를 불러오지 못했습니다.', true);
@@ -56,14 +61,20 @@ export function MeetingBoard({ id }: { id: string }) {
   const { email } = operator;
 
   return (
-    <div className="grid gap-8">
-      <h1>{current.title}</h1>
-      <p>
-        <time dateTime={current.heldAt}>{seoulDate(current.heldAt)}</time>
-      </p>
-      {addError && <p role="alert">{addError}</p>}
+    <div className="grid max-w-3xl gap-10">
+      <div className="grid gap-1">
+        <p className="font-mono text-[13px] text-muted">
+          <time dateTime={current.heldAt}>{seoulDate(current.heldAt)}</time>
+        </p>
+        <h1>{current.title}</h1>
+      </div>
+      {addError && <ErrorText role="alert">{addError}</ErrorText>}
       {SECTION_KEYS.map((key) => (
-        <section key={key} aria-labelledby={`sec-${key}`}>
+        <section
+          key={key}
+          aria-labelledby={`sec-${key}`}
+          className="grid gap-3 border-t border-line pt-6"
+        >
           <h2 id={`sec-${key}`}>{SECTION_LABELS[key]}</h2>
           {key === 'followUp' && <FollowUp meeting={current} />}
           {blocks.data
@@ -73,6 +84,9 @@ export function MeetingBoard({ id }: { id: string }) {
             ))}
           <Button
             type="button"
+            variant="outline"
+            size="sm"
+            className="w-fit"
             aria-label={`${SECTION_LABELS[key]} 항목 추가`}
             onClick={() => {
               setAddError('');

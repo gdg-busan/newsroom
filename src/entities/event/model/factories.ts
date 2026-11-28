@@ -12,6 +12,7 @@ export function makeEvent(
     id: 'e1',
     title: '테스트 행사',
     status: 'planning',
+    color: 'blue',
     public: pub,
     purpose: '',
     retro: '',

@@ -9,7 +9,10 @@ import { getSettings } from '@/entities/settings';
 import { seoulDateTimeToIso } from '@/shared/lib/date';
 import { useFirestoreQuery } from '@/shared/lib/query';
 import { Button } from '@/shared/ui/button';
+import { ErrorText } from '@/shared/ui/error-text';
 import { Input } from '@/shared/ui/input';
+
+const LABEL = 'text-[13px] font-semibold';
 
 export function MeetingNewPage() {
   const router = useRouter();
@@ -36,13 +39,20 @@ export function MeetingNewPage() {
   }
 
   return (
-    <div className="grid gap-4">
+    <div className="grid max-w-2xl gap-6">
       <h1>새 회의</h1>
-      {error && <p role="alert">{error}</p>}
-      <form onSubmit={onSubmit} className="grid gap-4">
-        <div className="grid gap-1">
-          <label htmlFor="meeting-event">행사</label>
-          <select id="meeting-event" name="eventId" defaultValue="">
+      {error && <ErrorText role="alert">{error}</ErrorText>}
+      <form onSubmit={onSubmit} className="grid gap-6">
+        <div className="grid gap-2">
+          <label htmlFor="meeting-event" className={LABEL}>
+            행사
+          </label>
+          <select
+            id="meeting-event"
+            name="eventId"
+            defaultValue=""
+            className="h-9 rounded-[4px] border border-border bg-sheet px-3 text-[15px]"
+          >
             <option value="">일반 회의</option>
             {events.data?.map((ev) => (
               <option key={ev.id} value={ev.id}>
@@ -51,25 +61,42 @@ export function MeetingNewPage() {
             ))}
           </select>
         </div>
-        <div className="grid gap-1">
-          <label htmlFor="meeting-title">제목</label>
+        <div className="grid gap-2">
+          <label htmlFor="meeting-title" className={LABEL}>
+            제목
+          </label>
           <Input id="meeting-title" name="title" required />
         </div>
-        <div className="grid gap-1">
-          <label htmlFor="meeting-held-at">일시</label>
-          <Input id="meeting-held-at" name="heldAt" type="datetime-local" required />
+        <div className="grid gap-2">
+          <label htmlFor="meeting-held-at" className={LABEL}>
+            일시
+          </label>
+          <Input
+            id="meeting-held-at"
+            name="heldAt"
+            type="datetime-local"
+            required
+            className="w-fit font-mono"
+          />
         </div>
-        <fieldset>
-          <legend>참석자</legend>
-          {settings.isError && <p role="alert">참석자 목록을 불러오지 못했습니다.</p>}
+        <fieldset className="grid gap-2 border-t border-line pt-6">
+          <legend className={`${LABEL} float-left mb-2 w-full`}>참석자</legend>
+          {settings.isError && (
+            <ErrorText role="alert">참석자 목록을 불러오지 못했습니다.</ErrorText>
+          )}
           {settings.data?.allowlist.map((email) => (
-            <label key={email} className="flex gap-2">
-              <input type="checkbox" name="attendees" value={email} />
+            <label key={email} className="flex cursor-pointer items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                name="attendees"
+                value={email}
+                className="size-[18px] accent-ink"
+              />
               {email}
             </label>
           ))}
         </fieldset>
-        <div>
+        <div className="border-t border-line pt-5">
           <Button type="submit">회의 만들기</Button>
         </div>
       </form>

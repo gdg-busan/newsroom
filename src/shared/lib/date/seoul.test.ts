@@ -1,5 +1,11 @@
 import { describe, expect, test } from 'vitest';
-import { seoulDate, seoulDateTimeToIso, seoulMonthKey, seoulWeekRange } from './seoul';
+import {
+  seoulDate,
+  seoulDateLine,
+  seoulDateTimeToIso,
+  seoulMonthKey,
+  seoulWeekRange,
+} from './seoul';
 
 describe('seoul', () => {
   test('서울 기준 주는 월요일에 시작한다', () => {
@@ -28,4 +34,8 @@ describe('seoul', () => {
   test('서울 날짜와 시각을 ISO 8601로 바꾼다', () => {
     expect(seoulDateTimeToIso('2026-12-01', '09:30')).toBe('2026-12-01T09:30:00+09:00');
   });
+});
+
+test('날짜줄은 서울 기준 `YYYY.MM.DD (요일)`이다', () => {
+  expect(seoulDateLine(new Date('2026-11-27T15:30:00Z'))).toBe('2026.11.28 (토)');
 });

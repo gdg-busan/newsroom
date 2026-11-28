@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { EVENT_COLORS } from '@/shared/ui/event-color';
 
 export const PUBLIC_FIELD_KEYS = [
   'name',
@@ -37,6 +38,8 @@ export const eventSchema = z.object({
   id: z.string(),
   title: z.string(),
   status: z.enum(['planning', 'open', 'done']),
+  /** 행사 색. 색을 정하기 전에 만든 문서는 Blue로 읽는다. */
+  color: z.enum(EVENT_COLORS).default('blue'),
   public: z.object(
     Object.fromEntries(PUBLIC_FIELD_KEYS.map((k) => [k, publicFieldSchema])) as Record<
       PublicFieldKey,

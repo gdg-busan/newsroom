@@ -1,5 +1,6 @@
 import { TZDate } from '@date-fns/tz';
 import { endOfWeek, format, startOfWeek } from 'date-fns';
+import { ko } from 'date-fns/locale';
 
 export const SEOUL = 'Asia/Seoul';
 
@@ -7,6 +8,11 @@ const DAY = 'yyyy-MM-dd';
 
 export function seoulDate(iso: string): string {
   return format(new TZDate(iso, SEOUL), DAY);
+}
+
+/** 헤더 날짜줄. 예: `2026.11.28 (토)` */
+export function seoulDateLine(now: Date): string {
+  return format(new TZDate(now, SEOUL), 'yyyy.MM.dd (EEE)', { locale: ko });
 }
 
 export function seoulMonthKey(iso: string): string {

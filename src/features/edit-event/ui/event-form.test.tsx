@@ -45,3 +45,17 @@ test('입력한 값과 확정 여부로 저장한다', async () => {
   const [next] = onSave.mock.calls[0];
   expect(next.public.venue).toEqual({ value: '엘리스랩', confirmed: true });
 });
+
+test('행사 색을 글자 라벨이 있는 라디오로 고르고 저장한다', async () => {
+  const onSave = vi.fn();
+  render(<EventForm event={makeEvent()} ops={ops} onSave={onSave} />);
+  const group = screen.getByRole('group', { name: '행사 색' });
+  expect(group).toBeInTheDocument();
+  expect(screen.getByRole('radio', { name: 'Blue' })).toBeChecked();
+  for (const name of ['Green', 'Yellow', 'Red'])
+    expect(screen.getByRole('radio', { name })).not.toBeChecked();
+  await userEvent.click(screen.getByRole('radio', { name: 'Yellow' }));
+  await userEvent.click(screen.getByRole('button', { name: '저장' }));
+  await waitFor(() => expect(onSave).toHaveBeenCalledOnce());
+  expect(onSave.mock.calls[0][0].color).toBe('yellow');
+});

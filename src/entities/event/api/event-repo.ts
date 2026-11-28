@@ -54,6 +54,7 @@ export async function createEvent(title: string): Promise<string> {
   const event: Omit<Event, 'id'> = {
     title,
     status: 'planning',
+    color: 'blue',
     public: Object.fromEntries(
       PUBLIC_FIELD_KEYS.map((k) => [k, { value: '', confirmed: false }]),
     ) as Event['public'],

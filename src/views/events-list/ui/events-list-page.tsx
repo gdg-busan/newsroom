@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { createEvent, type Event, subscribeEvents } from '@/entities/event';
 import { useFirestoreQuery } from '@/shared/lib/query';
 import { Button } from '@/shared/ui/button';
+import { ErrorText } from '@/shared/ui/error-text';
 
 export function EventsListPage() {
   const router = useRouter();
@@ -22,26 +23,28 @@ export function EventsListPage() {
   }
 
   return (
-    <div className="grid gap-4">
+    <div className="grid max-w-3xl gap-6">
       <h1>행사</h1>
-      <div>
+      <div className="flex items-center gap-4">
         <Button type="button" onClick={onCreate}>
           새 행사
-        </Button>{' '}
+        </Button>
         <Link href="/meetings/new">새 회의</Link>
       </div>
-      {error && <p role="alert">{error}</p>}
+      {error && <ErrorText role="alert">{error}</ErrorText>}
       {events.isError ? (
-        <p role="alert">행사 목록을 불러오지 못했습니다.</p>
+        <ErrorText role="alert">행사 목록을 불러오지 못했습니다.</ErrorText>
       ) : events.isPending ? (
-        <p>불러오는 중입니다.</p>
+        <p className="text-muted">불러오는 중입니다.</p>
       ) : events.data.length === 0 ? (
-        <p>행사가 없습니다.</p>
+        <p className="text-muted">행사가 없습니다.</p>
       ) : (
-        <ul>
+        <ul className="border-b border-line">
           {events.data.map((e) => (
-            <li key={e.id}>
-              <Link href={`/events/${e.id}`}>{e.title}</Link>
+            <li key={e.id} className="border-t border-line py-3">
+              <Link href={`/events/${e.id}`} data-plain className="font-semibold hover:underline">
+                {e.title}
+              </Link>
             </li>
           ))}
         </ul>
