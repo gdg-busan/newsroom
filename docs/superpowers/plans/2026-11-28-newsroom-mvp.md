@@ -583,6 +583,8 @@ test('2026년 12월 표는 11월 30일(월)에서 시작한다', () => {
   - `normalizeAllowlist(input: string): string[]` — 쉼표·줄바꿈으로 나누고 소문자로 바꾸고 공백·중복을 없앤다.
   - `subscribeSettings`·`saveSettingsSection(patch)`(섹션 필드만 병합)·`addToAllowlist`·`removeFromAllowlist`(arrayUnion·arrayRemove라 동시 편집에 안전)·`subscribeStyleSamples`·`addStyleSample`·`deleteStyleSample`
   - `canRemoveFromAllowlist(allowlist: string[], email: string, selfEmail: string): boolean` — 자기 자신이거나 남는 사람이 0명이면 거짓
+  - 제한: 문체 샘플 본문 4000자(`STYLE_SAMPLE_MAX_CHARS`), 생성 컨텍스트는 채널마다 `createdAt` 최신 5개. 월 한도 0 초과 1000 이하. 금지 표현 200개·항목당 100자, 소식 출처 100개·호스트명 형식. 두 목록은 섹션 전체 저장(나중 저장이 이김).
+  - `firestore.rules`: `config/{doc}`을 별도로 매칭하고 `config/settings` 쓰기는 `allowlist`가 1명 이상이며 작성자 본인(소문자)을 포함해야 한다. 문체 샘플·운영진 삭제는 2단계 확인(「삭제」 → 「정말 삭제」/「취소」, Escape 취소).
 
 - [ ] **Step 1: 실패하는 테스트를 쓴다.** `normalizeAllowlist(' A@x.com, a@x.com\nb@x.com ')` → `['a@x.com','b@x.com']`. 자기 자신 제거는 거짓, 마지막 한 명 제거는 거짓. `AllowlistForm`에서 자기 이메일의 「삭제」 버튼은 `aria-disabled`이고 이유(「본인 계정은 삭제할 수 없습니다」)가 연결된다.
 - [ ] **Step 2: FAIL 확인 → 구현 → PASS 확인**
