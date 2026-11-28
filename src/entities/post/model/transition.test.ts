@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest';
+import { type ChannelPublish, META_ALREADY_PUBLISHED_MESSAGE } from '@/shared/lib/meta';
 import {
   isValidPostUrl,
   makePost,
@@ -166,4 +167,100 @@ test('되돌리면 이전 내용으로 돌아가고 이전 내용은 비우며 �
 
 test('되돌릴 내용이 없으면 되돌릴 수 없다', () => {
   expect(() => transition(makePost(), { type: 'undoRevision' })).toThrow(TransitionError);
+});
+
+const igPublished = {
+  state: 'published',
+  containerId: 'c1',
+  mediaId: 'm1',
+  permalink: 'https://www.instagram.com/p/abc/',
+  error: null,
+  attemptedAt: null,
+  stale: false,
+} as const;
+
+test('자동 발행에 실패한 글은 다시 시도하면 승인으로 돌아가고 성공한 채널 상태는 그대로다', () => {
+  const failed = makePost({
+    status: 'failed',
+    publishMode: 'auto',
+    error: '스레드: 실패',
+    publish: { instagram: igPublished, threads: null, lockedUntil: null, lockedBy: null },
+  });
+  const p = transition(failed, { type: 'retryPublish' });
+  expect(p).toMatchObject({ status: 'approved', publishMode: 'auto', error: null });
+  expect(p.publish.instagram).toEqual(igPublished);
+  // 생성에 실패한 글(발행 방식 없음)은 다시 발행할 수 없다.
+  expect(() => transition(makePost({ status: 'failed' }), { type: 'retryPublish' })).toThrow(
+    TransitionError,
+  );
+});
+
+test('직접 올리기로 바꾸면 승인 상태로 남고 발행 방식만 바뀐다', () => {
+  for (const status of ['failed', 'approved'] as const) {
+    const p = transition(makePost({ status, publishMode: 'auto', error: 'x' }), {
+      type: 'switchToManual',
+    });
+    expect(p).toMatchObject({ status: 'approved', publishMode: 'manual', error: null });
+  }
+  expect(() => transition(makePost({ status: 'draft' }), { type: 'switchToManual' })).toThrow(
+    TransitionError,
+  );
+  expect(() => transition(makePost({ status: 'failed' }), { type: 'switchToManual' })).toThrow(
+    TransitionError,
+  );
+});
+
+const editAll = (post: ReturnType<typeof makePost>) => [
+  transition(post, { type: 'edit', content: sampleContent(), issues: [] }),
+  transition(post, {
+    type: 'revise',
+    content: sampleContent(),
+    issues: [],
+    previousContent: sampleContent(),
+    log: { at: 'x', by: 'a', scope: { kind: 'all' }, instruction: 'i' },
+  }),
+  transition({ ...post, previousContent: sampleContent() }, { type: 'undoRevision' }),
+];
+const channel = (o: Partial<ChannelPublish>): ChannelPublish => ({
+  state: 'failed',
+  containerId: null,
+  mediaId: null,
+  permalink: null,
+  error: 'x',
+  attemptedAt: null,
+  stale: false,
+  ...o,
+});
+
+test('내용을 바꾸면 Meta에 닿지 않은 채널만 비우고, 게시된 채널은 그대로 둔다', () => {
+  for (const never of [channel({ state: 'pending', error: null }), channel({})]) {
+    const post = makePost({
+      status: 'failed',
+      publishMode: 'auto',
+      publish: { instagram: igPublished, threads: never, lockedUntil: null, lockedBy: null },
+    });
+    for (const p of editAll(post)) {
+      expect(p.publish).toEqual({
+        instagram: igPublished,
+        threads: null,
+        lockedUntil: null,
+        lockedBy: null,
+      });
+    }
+  }
+});
+
+test('내용을 바꿔도 Meta에 닿았을 수 있는 채널은 지우지 않고 예전 내용 표시만 단다', () => {
+  for (const reached of [
+    channel({ containerId: 'c9', error: META_ALREADY_PUBLISHED_MESSAGE }),
+    channel({ containerId: 'c9', mediaId: 'm9' }),
+    channel({ state: 'container', containerId: 'c9', error: null }),
+  ]) {
+    const post = makePost({
+      status: 'failed',
+      publishMode: 'auto',
+      publish: { instagram: null, threads: reached, lockedUntil: null, lockedBy: null },
+    });
+    for (const p of editAll(post)) expect(p.publish.threads).toEqual({ ...reached, stale: true });
+  }
 });

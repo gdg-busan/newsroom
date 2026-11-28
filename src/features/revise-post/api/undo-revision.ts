@@ -16,6 +16,7 @@ export async function undoRevision(post: Post, bannedPhrases: string[] = []): Pr
       content: next.content,
       issues: next.issues,
       previousContent: next.previousContent,
+      publish: next.publish,
     };
   });
 }

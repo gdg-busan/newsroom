@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { PUBLIC_FIELD_KEYS } from '@/entities/event/@x/post';
+import { channelPublishSchema } from '@/shared/lib/meta';
 
 export const EVENT_STAGES = [
   'recruitOpen',
@@ -135,6 +136,18 @@ export const postSchema = z.object({
   /** AI 수정 직전의 내용. 한 단계만 남기고, 되돌리면 비운다. */
   previousContent: postContentSchema.nullable().default(null),
   revisionLog: z.array(revisionLogEntrySchema).default([]),
+  /**
+   * 자동 발행의 채널별 진행 상태. 게시 작업이 쓴다. `lockedBy`(실행 id)가 `lockedUntil`(ISO)까지 이 글을 잡고,
+   * 그동안 다른 실행은 잡지도 쓰지도 않는다.
+   */
+  publish: z
+    .object({
+      instagram: channelPublishSchema.nullable().default(null),
+      threads: channelPublishSchema.nullable().default(null),
+      lockedUntil: z.string().nullable().default(null),
+      lockedBy: z.string().nullable().default(null),
+    })
+    .default({ instagram: null, threads: null, lockedUntil: null, lockedBy: null }),
 });
 export type Post = z.infer<typeof postSchema>;
 

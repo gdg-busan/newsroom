@@ -15,7 +15,9 @@ export type PostAction =
       previousContent: PostContent;
       log: RevisionLogEntry;
     }
-  | { type: 'undoRevision'; bannedPhrases?: string[] };
+  | { type: 'undoRevision'; bannedPhrases?: string[] }
+  | { type: 'retryPublish' }
+  | { type: 'switchToManual' };
 
 export class TransitionError extends Error {
   constructor(message: string) {
@@ -23,6 +25,24 @@ export class TransitionError extends Error {
     this.name = 'TransitionError';
   }
 }
+
+type Channel = Post['publish']['instagram'];
+
+/**
+ * 내용이 바뀌었을 때 채널 상태. Meta에 닿지 않은 것이 확실한 채널(`pending`, 또는 컨테이너·미디어 id 없는 실패)만 비운다.
+ * 닿았을 수 있는 채널은 지우면 이미 올라간 게시물을 모른 채 다시 올리게 되므로 남기고 `stale`로 표시한다.
+ * 게시 작업이 `stale` 채널을 확인해 예전 내용을 올리지 않는다. 게시된 채널은 그대로 둔다.
+ */
+const markChannel = (c: Channel): Channel => {
+  if (!c || c.state === 'published') return c;
+  if (c.state === 'pending' || (c.state === 'failed' && !c.containerId && !c.mediaId)) return null;
+  return { ...c, stale: true };
+};
+const dropUnpublished = (publish: Post['publish']): Post['publish'] => ({
+  ...publish,
+  instagram: markChannel(publish.instagram),
+  threads: markChannel(publish.threads),
+});
 
 /** 허용된 전이만 새 글을 돌려주고, 아니면 `TransitionError`를 던진다. */
 export function transition(post: Post, action: PostAction): Post {
@@ -70,6 +90,7 @@ export function transition(post: Post, action: PostAction): Post {
         publishMode: null,
         content: action.content,
         issues: action.issues,
+        publish: dropUnpublished(post.publish),
       };
     case 'revise':
       if (status === 'posted' || status === 'generating')
@@ -80,9 +101,21 @@ export function transition(post: Post, action: PostAction): Post {
         publishMode: null,
         content: action.content,
         issues: action.issues,
+        publish: dropUnpublished(post.publish),
         previousContent: action.previousContent,
         revisionLog: [...post.revisionLog, action.log].slice(-REVISION_LOG_MAX),
       };
+    case 'retryPublish':
+      if (status !== 'failed' || post.publishMode !== 'auto')
+        throw new TransitionError('자동 발행에 실패한 글만 다시 시도할 수 있습니다');
+      // 채널별 상태(`publish`)는 그대로 둔다. 성공한 채널은 건너뛰고 실패한 채널은 저장된 컨테이너부터 잇는다.
+      return { ...post, status: 'approved', error: null };
+    case 'switchToManual':
+      if (status !== 'approved' && !(status === 'failed' && post.publishMode === 'auto'))
+        throw new TransitionError(
+          '승인한 글이나 자동 발행에 실패한 글만 직접 올리기로 바꿀 수 있습니다',
+        );
+      return { ...post, status: 'approved', publishMode: 'manual', error: null };
     case 'undoRevision': {
       if (status === 'posted' || status === 'generating')
         throw new TransitionError('게시 완료됐거나 만드는 중인 글은 고칠 수 없습니다');
@@ -94,6 +127,7 @@ export function transition(post: Post, action: PostAction): Post {
         publishMode: null,
         content: post.previousContent,
         previousContent: null,
+        publish: dropUnpublished(post.publish),
         issues: runChecks(post.previousContent, {
           ...ctx,
           operatorMemo: post.operatorMemo,

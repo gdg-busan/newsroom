@@ -15,8 +15,9 @@ export function PublishRecord({
   post: Post;
   onAction: (action: PostAction) => Promise<void> | void;
 }) {
-  const [instagram, setInstagram] = useState('');
-  const [threads, setThreads] = useState('');
+  // 자동 발행에서 한 채널만 올라갔으면 받은 주소를 채워 둔다.
+  const [instagram, setInstagram] = useState(post.publish.instagram?.permalink ?? '');
+  const [threads, setThreads] = useState(post.publish.threads?.permalink ?? '');
   const [error, setError] = useState('');
 
   if (post.status === 'posted') {

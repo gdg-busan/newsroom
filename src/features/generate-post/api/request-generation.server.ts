@@ -11,7 +11,7 @@ export class GenerationTargetError extends Error {}
 export class GenerationDispatchError extends Error {}
 
 type Input = { eventId: string; stage: EventStage; postId?: string; operatorMemo?: string };
-type Deps = { db: Firestore; token: string };
+type Deps = { db: Firestore; token: string; signal?: AbortSignal };
 
 /**
  * 글을 `generating`으로 만들거나 바꾼다. 기존 `content`는 지우지 않는다.
@@ -79,7 +79,7 @@ export async function markGenerating(
  */
 export async function requestGeneration(
   input: Input,
-  { db, token }: Deps,
+  { db, token, signal }: Deps,
 ): Promise<{ postId: string }> {
   const { id, ref, previous } = await markGenerating(input, db);
   try {
@@ -91,6 +91,7 @@ export async function requestGeneration(
         'X-GitHub-Api-Version': '2022-11-28',
       },
       body: JSON.stringify({ ref: 'main', inputs: { postId: id } }),
+      signal,
     });
     if (!res.ok) throw new Error(`dispatch ${res.status}`);
   } catch {

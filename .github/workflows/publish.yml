@@ -1,0 +1,28 @@
+name: Publish
+
+on:
+  schedule:
+    - cron: "*/15 * * * *" # 15분마다. 예약 일시 뒤 첫 실행에 올린다
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# 동시에 하나만 돈다. 진행 중인 실행은 취소하지 않는다(게시 도중 멈추지 않게).
+concurrency: publish
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    # 글 잠금(30분)보다 짧게 둔다. 작업이 끝나기 전에 잠금이 풀리지 않게 하기 위해서다.
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: jdx/mise-action@v2
+      - run: pnpm install --frozen-lockfile
+      # Meta 토큰은 secret이 아니라 Firestore `system/meta`에서 읽는다(갱신 결과를 저장해야 해서).
+      - run: pnpm tsx scripts/publish-due.ts
+        env:
+          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
+          APP_BASE_URL: ${{ secrets.APP_BASE_URL }}
+          CARD_SIGNING_SECRET: ${{ secrets.CARD_SIGNING_SECRET }}

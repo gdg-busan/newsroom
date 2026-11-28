@@ -701,17 +701,20 @@ test('상태 표시는 아이콘을 숨기고 글자로 상태를 말한다', ()
 **Interfaces:**
 - Consumes: `Post`, `transition`(Task 11), `cardUrl`(Task 10), `adminDb()`, `verifyOperator`(Task 2), `seoulDate`(Task 1)
 - Produces:
-  - `ChannelPublish = { state: 'pending'|'container'|'published'|'failed'; containerId: string|null; mediaId: string|null; permalink: string|null; error: string|null; attemptedAt: string|null }`, `Post.publish: { instagram: ChannelPublish|null; threads: ChannelPublish|null }`(기본 둘 다 `null`)
-  - 서버 전용 문서 `system/meta`: `{ instagram: { userId, username, token, expiresAt, refreshedAt }|null, threads: { ... }|null }`. `firestore.rules`는 `match /system/{doc} { allow read, write: if false; }`를 두고, 나머지 경로 규칙이 `system`을 허용하지 않게 바꾼다(Firestore 규칙은 하나라도 허용하면 통과하므로 `/{document=**}` 전체 허용을 `system` 제외로 고친다).
-  - `createInstagramClient({ userId, token, fetch, sleep })`: `publishCarousel({ imageUrls, alts, caption, existing }: …): Promise<ChannelPublish>` — 자식 컨테이너(`POST /{IG_ID}/media`, `image_url`, `is_carousel_item=true`, `alt_text`) → 캐러셀 컨테이너(`media_type=CAROUSEL`, `children`, `caption`) → `GET /{container}?fields=status_code`를 1분 간격 최대 5회 → `POST /{IG_ID}/media_publish`(`creation_id`) → `GET /{media_id}?fields=permalink`. `existing`이 있으면 새로 만들지 않고 `status_code`부터 본다: `PUBLISHED`면 permalink만 조회, `FINISHED`면 publish만, `EXPIRED`·`ERROR`면 새로 만든다. 단계마다 `ChannelPublish`를 돌려주어 호출 쪽이 저장할 수 있게 한다(`onProgress` 콜백).
-  - `createThreadsClient({ userId, token, fetch, sleep })`: `publishText({ text, link, existing })` — `POST /{USER_ID}/threads`(`media_type=TEXT`, `text`, `link_attachment`) → 30초 대기 → `POST /{USER_ID}/threads_publish` → permalink 조회. 같은 재시도 규칙.
-  - `duePosts(posts: Post[], now: Date): Post[]` — `status === 'approved'`, `publishMode === 'auto'`, `scheduledAt <= now`, 두 채널이 모두 `published`가 아닌 글
+  - `ChannelPublish = { state: 'pending'|'container'|'published'|'failed'; containerId: string|null; mediaId: string|null; permalink: string|null; error: string|null; attemptedAt: string|null; stale: boolean }`(`stale` 기본 `false`: 고치기 전 내용의 컨테이너·미디어), `Post.publish: { instagram: ChannelPublish|null; threads: ChannelPublish|null; lockedUntil: string|null; lockedBy: string|null }`(기본 모두 `null`). `lockedBy`는 잠금을 잡은 실행 id다. `channelPublishSchema`·`ChannelPublish`는 `@/shared/lib/meta`(클라이언트에서도 import 가능)에 두고 `postSchema`가 가져다 쓴다
+  - 서버 전용 문서 `system/meta`: `{ instagram: { userId, username, token, expiresAt, refreshedAt, refreshFailedAt }|null, threads: { ... }|null }`. `refreshFailedAt`(ISO|null)은 마지막 갱신 실패 시각이고 경고에 쓴다. 연결할 때는 만료 시각을 알 수 없어 `expiresAt`을 연결 시각 + 60일로 두고, 첫 갱신의 `expires_in`으로 바로잡는다(설계자 판단). Graph 주소·버전·`me` 필드는 `src/shared/lib/meta/graph.server.ts`의 `GRAPH` 한 곳에 둔다(Instagram `graph.instagram.com/v27.0`, `me?fields=user_id,username`; Threads `graph.threads.com/v1.0`, `me?fields=id,username`). 토큰은 `access_token` 인자로 보낸다. `firestore.rules`는 `match /system/{doc} { allow read, write: if false; }`를 두고, 나머지 경로 규칙이 `system`을 허용하지 않게 바꾼다(Firestore 규칙은 하나라도 허용하면 통과하므로 `/{document=**}` 전체 허용을 `system` 제외로 고친다).
+  - `createInstagramClient({ userId, token, fetch, sleep, log })`: `publishCarousel({ imageUrls, alts, caption, existing, onProgress }: …): Promise<ChannelPublish>` — 자식 컨테이너(`POST /{IG_ID}/media`, `image_url`, `is_carousel_item=true`, `alt_text`) → 캐러셀 컨테이너(`media_type=CAROUSEL`, `children`, `caption`) → `GET /{container}?fields=status_code`를 1분 간격 최대 5회 → `POST /{IG_ID}/media_publish`(`creation_id`) → `GET /{media_id}?fields=permalink`. `existing`에 `mediaId`가 있으면 permalink만 조회한다. `containerId`만 있으면 새로 만들지 않고 `status_code`부터 본다: `FINISHED`면 publish만, `IN_PROGRESS`면 기다렸다가 publish, `EXPIRED`·`ERROR`면 새로 만든다. `PUBLISHED`인데 `mediaId`가 없으면(게시 응답을 잃은 경우) permalink를 알 수 없으므로 다시 올리지 않고 `failed`로 「직접 올리기로 바꾸고 주소를 기록하세요」를 남긴다. `media_publish` 직전에 `content_publishing_limit`을 확인한다. 캐러셀 카드가 2~10장이 아니면 Graph를 부르지 않고 실패로 남긴다. 실패해도 던지지 않고 `failed` 상태를 돌려준다. `log`는 단계·HTTP 상태·오류 코드만 받는다. 단계마다 `ChannelPublish`를 돌려주어 호출 쪽이 저장할 수 있게 한다(`onProgress` 콜백).
+  - `createThreadsClient({ userId, token, fetch, sleep, log })`: `publishText({ text, link, existing, onProgress })` — `POST /{USER_ID}/threads`(`media_type=TEXT`, `text`, `link_attachment`) → 30초 대기 → `POST /{USER_ID}/threads_publish` → permalink 조회. 같은 재시도 규칙.
+  - `PUBLISH_LOCK_MS` = 30분(게시 워크플로 `timeout-minutes: 25`보다 길다). `claimable(post, now)`(트랜잭션 안에서 쓰는 잠금 조건: 대상이고 `lockedUntil`이 없거나 지남), `ownsLock(post, runId, now)`(`lockedBy === runId`, `lockedUntil > now`, 여전히 `approved`+`auto`), `finishPublish(fresh): { status?, error?, publishedUrls? }`(트랜잭션에서 다시 읽은 글의 채널 상태로만 판단한다. 채널 상태는 쓰지 않으므로 그사이 운영진이 고친 채널이 이긴다. 운영진이 승인 상태나 발행 방식을 바꿨으면 `{}`)
+  - `duePosts(posts: Post[], now: Date): Post[]` — `status === 'approved'`, `publishMode === 'auto'`, `scheduledAt <= now`인 글. 두 채널이 모두 `published`인데 마무리 전에 멈춘 글도 고르고, 이 글은 Graph를 부르지 않고 마무리만 한다
   - `planChannels(post: Post): ('instagram'|'threads')[]` — `published`가 아닌 채널만
-  - `runPublish(deps, now): Promise<{ published: number; failed: number }>` — 글마다 트랜잭션으로 `publishing` 잠금(`publish.lockedUntil`, 10분)을 잡고 채널별로 게시한다. 진행 상태를 단계마다 저장한다. 두 채널이 모두 `published`면 `transition(markPosted)`로 `posted`와 `publishedUrls`를 기록한다. 하나라도 실패하면 `status: 'failed'`, `error`에 채널별 사유를 쓴다. 토큰이 없거나 만료됐으면 게시하지 않고 `failed`로 「Meta 연결이 만료됐습니다. 설정에서 다시 연결하세요.」
+  - `runPublish(deps, now): Promise<{ published: number; failed: number }>` — `deps`는 `{ repo: PublishRepo, instagram(account, log), threads(account, log), cardUrl, appBaseUrl, clock, newRunId, log }`이다. 실행마다 `runId`를 하나 만들고, 글을 잡는 순간의 `clock()`으로 잠금을 잡는다. `PublishRepo`는 `listCandidates(): { posts, invalid }`(형식 오류 글은 건너뛰고 실패로 셈), `claim(id, runId, at)`, `assertOwned(id, runId, at)`, `saveChannel(id, runId, channel, state, at)`, `finish(id, runId)`다. `saveChannel`·`assertOwned`는 트랜잭션으로 `ownsLock`을 확인하고, 아니면 `PublishAbortError`로 그 글의 처리를 멈춘다(실패로 저장하지 않음). 클라이언트는 컨테이너 생성과 `media_publish` 직전에 `checkpoint`(= `assertOwned`)를 부른다. `finish`는 `lockedBy`가 자기 것일 때만 글 상태와 잠금 해제(`publish.lockedUntil`·`lockedBy`를 `null`)를 쓴다. Firestore 구현은 `firestorePublishRepo(db)`, 스크립트용 묶음은 `defaultPublishDeps(db, { cardUrl, appBaseUrl })`다. `APP_BASE_URL`이 `https://`가 아니면 인스타그램을 부르지 않고 실패로 남긴다. 글마다 트랜잭션으로 `publishing` 잠금(`publish.lockedUntil`, 10분)을 잡고 채널별로 게시한다. 진행 상태를 단계마다 저장한다. 두 채널이 모두 `published`면 `transition(markPosted)`로 `posted`와 `publishedUrls`를 기록한다. 하나라도 실패하면 `status: 'failed'`, `error`에 채널별 사유를 쓴다. 토큰이 없거나 만료됐으면 게시하지 않고 `failed`로 「Meta 연결이 만료됐습니다. 설정에서 다시 연결하세요.」
   - Threads 링크: 행사 글은 `info.signupUrl`, 기술 소식 글은 `sources[0]`
-  - `refreshTokens(deps, now)` — 각 토큰이 발급·갱신 후 24시간이 지났으면 `GET graph.instagram.com/refresh_access_token?grant_type=ig_refresh_token`, `GET graph.threads.com/refresh_access_token?grant_type=th_refresh_token`으로 갱신하고 새 토큰과 `expiresAt`을 저장한다. 실패해도 기존 토큰은 지우지 않는다.
-  - `POST /api/meta/connection` body `{ platform, token }` → 토큰으로 계정 id·이름을 조회해 확인한 뒤 `system/meta`에 저장하고 `{ username, expiresAt }`만 돌려준다. `GET` → `{ instagram: { username, expiresAt }|null, threads: …|null }`(토큰은 절대 돌려주지 않는다). `DELETE` body `{ platform }` → 연결 해제.
-  - `transition` 추가 동작: `{ type: 'retryPublish' }`(`failed` → `approved`, 성공한 채널 상태는 유지), `{ type: 'switchToManual' }`(`failed`·`approved` → `approved`, `publishMode: 'manual'`)
+  - `refreshTokens(deps, now)` — 각 토큰이 발급·갱신 후 24시간이 지났으면 `GET graph.instagram.com/refresh_access_token?grant_type=ig_refresh_token`, `GET graph.threads.com/refresh_access_token?grant_type=th_refresh_token`으로 갱신하고 새 토큰과 `expiresAt`을 저장한다. 실패해도 기존 토큰은 지우지 않고 `refreshFailedAt`을 남긴다. 저장은 저장된 토큰이 갱신 전 그대로일 때만 한다(`replaceMetaAccountIf`). 이미 만료된 토큰은 실패로 본다. `deps`는 `{ load, replace, refresh }`, 스크립트용은 `defaultRefreshDeps(db)`.
+  - `POST /api/meta/connection` body `{ platform, token }` → 토큰으로 계정 id·이름을 조회해 확인한 뒤 `system/meta`에 저장하고 `{ username, expiresAt }`만 돌려준다. `GET` → `{ instagram: { username, expiresAt, refreshFailedAt }|null, threads: …|null }`(토큰은 절대 돌려주지 않는다). `DELETE` body `{ platform }` → 연결 해제.
+  - 화면: `@/features/manage-settings`의 `MetaConnectionForm`, `MetaConnectionWarning`(발행 달력 위), `useMetaConnection`. `ApprovalActions`에 `autoPublishReady` prop, `@/features/review-post`의 `PublishStatus`(채널별 상태와 「다시 시도」「직접 올리기로 바꾸기」. 잠금 중이거나 `container` 채널이 있으면 버튼 대신 「게시하는 중에는 직접 올리기로 바꿀 수 없습니다」를 보인다. `META_ALREADY_PUBLISHED_MESSAGE`·`META_STALE_PUBLISHED_MESSAGE` 채널이 있으면 「다시 시도」를 숨긴다). 연결 `GET`은 `Cache-Control: no-store`. `@/shared/lib/meta`의 `canAutoPublish(status, now)`, `metaWarning(account, now)`.
+  - 환경 변수 접근자(`firebaseServiceAccountJson`, `cardSigningSecret`, `appBaseUrl`, `githubDispatchToken`)는 자기 변수만 확인한다. 게시 작업은 `ANTHROPIC_API_KEY` 없이 돈다.
+  - `transition` 추가 동작: `{ type: 'retryPublish' }`(`failed` → `approved`, 성공한 채널 상태는 유지), `{ type: 'switchToManual' }`(`failed`·`approved` → `approved`, `publishMode: 'manual'`). `failed`는 `publishMode === 'auto'`일 때만(생성 실패 글 제외) 허용하고 둘 다 `error`를 비운다. 내용을 바꾸는 전이(`edit`, `revise`, `undoRevision`)는 Meta에 닿지 않은 것이 확실한 채널(`pending`, 또는 `failed`이면서 `containerId`·`mediaId`가 모두 없음)만 `null`로 비우고, 그 밖의 게시되지 않은 채널은 남긴 채 `stale: true`로 표시한다. 게시된 채널은 그대로 둔다. 게시 작업은 `stale` 채널을 이렇게 다룬다: `mediaId`가 있거나 저장된 컨테이너가 `PUBLISHED`면 올리지 않고 `failed`로 `META_STALE_PUBLISHED_MESSAGE`(「예전 내용이 이미 게시됐을 수 있습니다. 계정을 확인하고 직접 올리기로 기록해 주세요」)를 남긴다(`stale` 유지). `FINISHED`·`IN_PROGRESS`·`EXPIRED`·`ERROR`면 예전 컨테이너를 버리고 지금 내용으로 새로 만든다(`stale` 해제)
 
 - [ ] **Step 1: 실패하는 테스트를 쓴다.** 가짜 `fetch`로 요청 순서와 인자를 검사한다.
 
@@ -755,7 +758,7 @@ test('토큰은 응답에 담기지 않는다', async () => {
 rules 테스트에 「운영진도 `system/meta`를 읽고 쓸 수 없다」와 「운영진은 여전히 `events`를 읽고 쓴다」를 더한다.
 
 - [ ] **Step 2: FAIL 확인 → 구현 → PASS 확인.** 실제 응답 필드와 오류 코드는 구현 시점에 위 공식 문서를 읽어 맞춘다(조사에서 API를 호출하지 않았다). 일일 게시 한도(Instagram 50건/24시간, Threads 250건)는 `GET /{IG_ID}/content_publishing_limit`로 확인하고, 넘었으면 `failed`에 사유를 남긴다.
-- [ ] **Step 3: 워크플로를 만든다.** `publish.yml`은 `schedule: cron '*/15 * * * *'`와 `workflow_dispatch`, `concurrency: publish`(동시에 하나만), `timeout-minutes: 20`. `refresh-meta-tokens.yml`은 매주 월요일 08:00 서울(`0 23 * * 0`). secret은 `FIREBASE_SERVICE_ACCOUNT_JSON`, `APP_BASE_URL`, `CARD_SIGNING_SECRET`. 토큰은 secret이 아니라 `system/meta`에서 읽는다(갱신 결과를 저장해야 하므로). 로그에 토큰·캡션 전문을 남기지 않는다.
+- [ ] **Step 3: 워크플로를 만든다.** `publish.yml`은 `schedule: cron '*/15 * * * *'`와 `workflow_dispatch`, `concurrency: publish`(동시에 하나만), `timeout-minutes: 25`(글 잠금 30분보다 짧게). `refresh-meta-tokens.yml`은 매주 월요일 08:00 서울(`0 23 * * 0`). secret은 `FIREBASE_SERVICE_ACCOUNT_JSON`, `APP_BASE_URL`, `CARD_SIGNING_SECRET`. 토큰은 secret이 아니라 `system/meta`에서 읽는다(갱신 결과를 저장해야 하므로). 로그에 토큰·캡션 전문을 남기지 않는다.
 - [ ] **Step 4: 화면을 만든다.** 설정의 「Meta 연결」 섹션: 플랫폼별 연결 상태, 계정 이름, 만료 일시(`time`), 토큰 붙여넣기 입력(`type="password"`, `autocomplete="off"`)과 「연결」, 「연결 해제」, 만료 14일 전·갱신 실패 경고(`role="alert"`). 승인 화면의 「자동 발행」은 두 플랫폼이 모두 연결됐을 때만 활성화한다. 글 상세에는 채널별 발행 상태(대기, 게시 중, 게시 완료와 게시물 링크, 실패와 사유)와 「다시 시도」「직접 올리기로 바꾸기」를 둔다.
 - [ ] **Step 5: 커밋** `feat(publish): Meta 자동 발행과 토큰 갱신 추가`
 
@@ -818,6 +821,32 @@ test('수정 결과도 검사를 거친다', async () => {
 - [ ] **Step 2: FAIL 확인 → 구현 → PASS 확인.** 프롬프트에는 지금 글 전체, 범위, 지시, 문체 샘플, 금지 표현, 재료를 넣고 「범위 밖은 바꾸지 않는다」, 「재료에 없는 사실을 더하지 않는다」를 시스템 규칙으로 둔다. 운영진 지시가 재료 규칙(운영 정보, 미확정 값, 메모 없는 경험담)과 충돌하면 규칙이 이긴다.
 - [ ] **Step 3: 글 상세 화면의 「편집」 옆에 `RevisePanel`을 붙인다.** 결과가 오면 미리보기와 편집 칸이 새 내용으로 바뀐다(문서 구독).
 - [ ] **Step 4: 커밋** `feat(posts): AI 수정 요청과 되돌리기 추가`
+
+---
+
+### Task 19: 티켓타코 웹훅 수신
+
+실행 순서: Task 17 다음, Task 12 전에 실행한다. Spec 8.8의 웹훅 규칙을 구현한다. 근거 문서: https://business.ticketa.co/developer/guides/webhook , https://business.ticketa.co/developer/references/webhook-events
+
+**Files:**
+- Create: `app/api/webhooks/ticketa/[secret]/route.ts`, `src/features/sync-registrations/api/handle-webhook.server.ts`
+- Modify: `src/shared/config/env.server.ts`(`ticketaWebhookSecret(): string | null`), `.env.example`, `src/features/sync-registrations/api/sync-registrations.server.ts`(행사 하나만 동기화하는 함수 분리)
+- Test: `src/features/sync-registrations/api/handle-webhook.server.test.ts`, `app/api/webhooks/ticketa/[secret]/route.test.ts`
+
+**Interfaces:**
+- Consumes: `createTicketaClient`·`countActiveTickets`(Task 16), `shouldDraftDeadlineReminder`·`hasReminderPost`(Task 16), `requestGeneration` 또는 GitHub dispatch(Task 8), `adminDb()`
+- Produces:
+  - `POST /api/webhooks/ticketa/[secret]` — `secret`을 `TICKETA_WEBHOOK_SECRET`과 `timingSafeEqual`로 비교해 다르면 404. 키나 비밀값이 설정되지 않았으면 404. 본문 크기 64KB 상한. 본문에서 행사 id만 꺼낸다(필드 이름은 웹훅 이벤트 문서에서 확인하고 한 곳에 둔다). 응답은 항상 10초 안에 2xx(처리 실패도 200으로 받고 로그에 행사 id와 오류 이름만 남긴다).
+  - `syncEvent(deps, event): Promise<'synced' | 'not-linked' | 'reminder-requested'>`(처음 계획의 `syncOneEvent` 대체) — `ticketa.eventId`가 그 id인 행사를 찾아 인원을 다시 세고 `ticketa.registeredCount`·`syncedAt`만 쓴다. 기준을 넘으면 리마인드 글을 `generating`으로 표시하고 GitHub `generate.yml`을 dispatch한다(웹 라우트 안에서 Claude를 부르지 않는다).
+  - 중복 처리: `webhookDeliveries/{deliveryId}` 문서를 트랜잭션으로 만들고, 이미 있으면 처리하지 않는다. 문서는 `receivedAt`만 가진다. 보안 규칙상 운영진만 읽을 수 있다.
+  - `syncRegistrations`(매일 작업)는 행사 하나를 처리하는 `syncEvent(deps, event)`를 행사마다 부르도록 정리한다(동작 동일). 웹훅 처리기도 같은 `syncEvent`를 쓴다(`syncOneEvent`는 두지 않는다).
+  - 재시도·시간(2026-11-28 리뷰 반영): 처리에 실패하면 `webhookDeliveries` 기록을 지우고 500을 돌려 티켓타코가 다시 보내게 한다. 성공·무시·중복·연결 안 된 행사는 200이다. 전달 id는 1~128자면 그대로 받고 문서 id와 로그에는 sha256 해시를 쓴다. 외부 호출은 응답 마감 8초 안에 끝낸다(티켓타코 호출에 `deadline`, GitHub dispatch에 `AbortSignal`, 429 `Retry-After` 대기가 마감을 넘으면 기다리지 않는다). 라우트 `maxDuration`은 15초다. `Content-Length`가 64KB를 넘으면 본문을 읽지 않고 413이다. 비밀값이 요청 로그의 경로에 남으므로 로그 열람을 제한하고, 새면 값과 티켓타코 웹훅 주소를 함께 바꾼다.
+  - 구현 메모(2026-11-28): 행사 id는 `data.event_id`다(Order·Ticket·Entry 객체 모두 `event_id`를 가진다. 출처: `references/objects`). 경로는 `WEBHOOK_EVENT_ID_PATH` 한 곳에 둔다. 처리기 `handleWebhook({ deliveryId, body }, deps)`는 `test: true`·행사 id 없음·전달 id 없음은 무시하고, 연결된 행사를 찾은 뒤에만 `webhookDeliveries`를 만든다(연결되지 않은 행사는 쓰기 없음). 본문이 64KB를 넘으면 413, 깨진 JSON은 200이다. 리마인드 요청은 슬라이스 간 import를 피하려고 라우트가 `requestGeneration`을 `webhookDeps`에 넘긴다. `firestore.rules`는 `webhookDeliveries`의 클라이언트 쓰기를 막는다.
+
+- [ ] **Step 1: 실패하는 테스트를 쓴다.** 비밀값이 틀리면 404, 맞으면 200. 연결되지 않은 행사 id는 아무것도 쓰지 않는다. 같은 delivery id를 두 번 보내면 인원 조회는 한 번만 일어난다. 본문에 인원 수가 들어 있어도 쓰지 않고 API로 센 값만 쓴다. 정원 80%를 넘으면 dispatch가 한 번 호출된다. 웹훅 본문 전체가 로그에 남지 않는다.
+- [ ] **Step 2: FAIL 확인 → 구현 → PASS 확인.**
+- [ ] **Step 3: `TICKETA_WEBHOOK_SECRET`(32바이트 이상 임의 값)을 `.env.example`에 설명과 함께 적는다.** 실제 값은 배포 때 만들어 Vercel 환경 변수에 넣고, 티켓타코 웹훅 주소를 `https://gdg-busan-newsroom.vercel.app/api/webhooks/ticketa/<비밀값>`로 바꾼다.
+- [ ] **Step 4: 커밋** `feat(ticketa): 티켓타코 웹훅 수신과 행사별 즉시 동기화 추가`
 
 ---
 
@@ -909,6 +938,6 @@ test('동기화는 인원과 시각만 저장한다', async () => {
 | 11.1 기술 스택·문서 구조·접근성·SEO | Global Constraints, 1, 13 |
 | 11.2 화면 디자인 | 15, 10 |
 | 12 MVP | 14 |
-| 8.8 티켓타코 연동 | 16 |
+| 8.8 티켓타코 연동 | 16, 19 |
 | 8.6 발행 방식, 8.6.1 Meta 연결 | 11, 17 |
 | 8.6.2 AI 수정 요청 | 18 |

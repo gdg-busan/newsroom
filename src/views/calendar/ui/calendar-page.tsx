@@ -1,5 +1,11 @@
+import { MetaConnectionWarning } from '@/features/manage-settings';
 import { PublishCalendar } from '@/widgets/publish-calendar';
 
 export function CalendarPage() {
-  return <PublishCalendar />;
+  return (
+    <>
+      <MetaConnectionWarning />
+      <PublishCalendar />
+    </>
+  );
 }

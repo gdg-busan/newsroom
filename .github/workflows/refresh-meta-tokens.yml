@@ -1,0 +1,23 @@
+name: Refresh Meta tokens
+
+on:
+  schedule:
+    - cron: "0 23 * * 0" # 매주 월요일 08:00 서울
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: refresh-meta-tokens
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: jdx/mise-action@v2
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm tsx scripts/refresh-meta-tokens.ts
+        env:
+          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}

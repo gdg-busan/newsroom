@@ -1,9 +1,8 @@
 export const TICKETA_BASE = 'https://api.ticketa.co/v1';
 
 /**
- * API 응답 필드 이름. 문서(https://business.ticketa.co/developer/references/api)는 목록의
- * 페이지 필드를 `has_more`·`next_cursor`로 밝히지만 항목 배열의 키는 확인하지 못해 `data`로 가정했다(미확인).
- * 실제 응답과 다르면 여기만 고친다.
+ * API 응답 필드 이름. 목록 응답은 `{ data, has_more, next_cursor }`다
+ * (2026-11-28 실제 API로 확인). 실제 응답과 다르면 여기만 고친다.
  */
 const FIELDS = {
   items: 'data',
@@ -31,12 +30,15 @@ type Deps = {
   fetch: typeof fetch;
   /** 429 대기. 테스트에서 바꾼다. */
   sleep?: (ms: number) => Promise<void>;
+  /** 전체 마감 시각(epoch ms). 넘으면 요청을 끊고 429 대기도 하지 않는다. 웹훅처럼 응답 시간이 정해진 호출에서 쓴다. */
+  deadline?: number;
 };
 
 export function createTicketaClient({
   apiKey,
   fetch,
   sleep = (ms) => new Promise((r) => setTimeout(r, ms)),
+  deadline,
 }: Deps) {
   async function get(
     path: string,
@@ -44,14 +46,20 @@ export function createTicketaClient({
   ): Promise<Record<string, unknown>> {
     const url = `${TICKETA_BASE}${path}?${new URLSearchParams(params)}`;
     const request = () =>
-      fetch(url, { headers: { Authorization: `Bearer ${apiKey}`, Accept: 'application/json' } });
+      fetch(url, {
+        headers: { Authorization: `Bearer ${apiKey}`, Accept: 'application/json' },
+        ...(deadline !== undefined && {
+          signal: AbortSignal.timeout(Math.max(1, deadline - Date.now())),
+        }),
+      });
     let res = await request();
     if (res.status === 429) {
       const seconds = Number(res.headers.get('Retry-After'));
-      await sleep(
+      const waitMs =
         (Number.isFinite(seconds) && seconds > 0 ? Math.min(seconds, MAX_RETRY_AFTER_SECONDS) : 1) *
-          1000,
-      );
+        1000;
+      if (deadline !== undefined && Date.now() + waitMs >= deadline) throw new TicketaError(429);
+      await sleep(waitMs);
       res = await request();
     }
     if (!res.ok) throw new TicketaError(res.status);

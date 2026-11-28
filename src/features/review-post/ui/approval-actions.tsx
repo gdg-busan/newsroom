@@ -15,6 +15,8 @@ type Props = {
   /** 없으면 「다시 만들기」를 숨긴다. */
   onRegenerate?: () => void;
   issuesId?: string;
+  /** 두 플랫폼이 모두 Meta에 연결돼 있으면 「자동 발행」을 고를 수 있다. */
+  autoPublishReady?: boolean;
 };
 
 /** 예약 일시, 발행 방식, 승인·승인 취소·반려·다시 만들기. */
@@ -23,11 +25,14 @@ export function ApprovalActions({
   onAction,
   onRegenerate,
   issuesId = POST_ISSUES_ID,
+  autoPublishReady = false,
 }: Props) {
   const [when, setWhen] = useState(
     post.scheduledAt ? `${seoulDate(post.scheduledAt)}T${seoulTime(post.scheduledAt)}` : '',
   );
   const [error, setError] = useState('');
+  const [mode, setMode] = useState<'manual' | 'auto'>('manual');
+  const publishMode = autoPublishReady ? mode : 'manual';
   const { status } = post;
   const canApprove = status === 'draft' || status === 'needsRecheck';
   const blocked = post.issues.length > 0;
@@ -48,7 +53,7 @@ export function ApprovalActions({
     void run({
       type: 'approve',
       scheduledAt: seoulDateTimeToIso(date, time),
-      publishMode: 'manual',
+      publishMode,
     });
   }
 
@@ -66,7 +71,13 @@ export function ApprovalActions({
           <fieldset className="grid gap-1.5">
             <legend className="mb-1 text-[13px] font-semibold">발행 방식</legend>
             <label className="flex items-center gap-2 text-sm">
-              <input type="radio" name="publish-mode" value="manual" defaultChecked />
+              <input
+                type="radio"
+                name="publish-mode"
+                value="manual"
+                checked={publishMode === 'manual'}
+                onChange={() => setMode('manual')}
+              />
               직접 올리기
             </label>
             <label className="flex items-center gap-2 text-sm">
@@ -74,13 +85,17 @@ export function ApprovalActions({
                 type="radio"
                 name="publish-mode"
                 value="auto"
-                disabled
+                checked={publishMode === 'auto'}
+                disabled={!autoPublishReady}
                 aria-describedby="publish-auto-help"
+                onChange={() => setMode('auto')}
               />
               자동 발행
             </label>
             <span id="publish-auto-help" className="text-[13px] text-muted">
-              설정에서 Meta 연결 후 쓸 수 있습니다
+              {autoPublishReady
+                ? '예약 일시가 지나면 15분 안에 인스타그램과 스레드에 올립니다'
+                : '설정에서 Meta 연결 후 쓸 수 있습니다'}
             </span>
           </fieldset>
         </>

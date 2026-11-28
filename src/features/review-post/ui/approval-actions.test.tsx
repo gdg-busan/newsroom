@@ -68,3 +68,17 @@ test('다시 만들기는 onRegenerate가 있을 때만 보인다', async () => 
   await userEvent.setup().click(screen.getByRole('button', { name: '다시 만들기' }));
   expect(onRegenerate).toHaveBeenCalled();
 });
+
+test('두 플랫폼이 연결되면 자동 발행을 골라 승인할 수 있다', async () => {
+  const user = userEvent.setup();
+  const onAction = vi.fn().mockResolvedValue(undefined);
+  render(<ApprovalActions post={makePost()} onAction={onAction} autoPublishReady />);
+  const auto = screen.getByRole('radio', { name: '자동 발행' });
+  expect(auto).toBeEnabled();
+  await user.click(auto);
+  await user.type(screen.getByLabelText('예약 일시'), '2026-12-03T12:00');
+  await user.click(screen.getByRole('button', { name: '승인' }));
+  expect(onAction).toHaveBeenCalledWith(
+    expect.objectContaining({ type: 'approve', publishMode: 'auto' }),
+  );
+});

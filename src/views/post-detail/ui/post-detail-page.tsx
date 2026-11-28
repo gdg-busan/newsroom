@@ -13,16 +13,19 @@ import {
 } from '@/entities/post';
 import { getSettings } from '@/entities/settings';
 import { useRequestGeneration } from '@/features/generate-post';
+import { useMetaConnection } from '@/features/manage-settings';
 import {
   ApprovalActions,
   applyPostAction,
   PostChecks,
   PostEditor,
   PublishRecord,
+  PublishStatus,
   savePostEdit,
 } from '@/features/review-post';
 import { RevisePanel } from '@/features/revise-post';
 import { seoulDate, seoulTime } from '@/shared/lib/date';
+import { canAutoPublish } from '@/shared/lib/meta';
 import { useFirestoreQuery } from '@/shared/lib/query';
 import { ErrorText } from '@/shared/ui/error-text';
 import { EVENT_TONES, NEWS_COLOR } from '@/shared/ui/event-color';
@@ -52,6 +55,7 @@ function PostDetail({ post, cardUrls }: { post: Post; cardUrls: string[] }) {
   });
   const settings = useQuery({ queryKey: ['settings'], queryFn: getSettings });
   const request = useRequestGeneration();
+  const meta = useMetaConnection();
   const [memo, setMemo] = useState(post.operatorMemo);
 
   const isNews = post.kind === 'news';
@@ -62,6 +66,7 @@ function PostDetail({ post, cardUrls }: { post: Post; cardUrls: string[] }) {
   const tone = EVENT_TONES[event.data?.color ?? NEWS_COLOR];
   const act = (action: PostAction) => applyPostAction(post, action);
   const editable = post.status !== 'posted' && post.status !== 'generating';
+  const autoInProgress = post.publishMode === 'auto' && post.status !== 'posted';
 
   return (
     <div className="grid gap-8">
@@ -156,6 +161,7 @@ function PostDetail({ post, cardUrls }: { post: Post; cardUrls: string[] }) {
             <ApprovalActions
               post={post}
               onAction={act}
+              autoPublishReady={canAutoPublish(meta.data, new Date())}
               onRegenerate={
                 post.kind === 'event' && post.eventId && post.stage
                   ? () =>
@@ -177,9 +183,13 @@ function PostDetail({ post, cardUrls }: { post: Post; cardUrls: string[] }) {
 
           <section aria-labelledby="sec-record" className="grid gap-2.5">
             <h2 id="sec-record" className="text-base">
-              게시 기록
+              {autoInProgress ? '자동 발행' : '게시 기록'}
             </h2>
-            <PublishRecord post={post} onAction={act} />
+            {autoInProgress ? (
+              <PublishStatus post={post} onAction={act} />
+            ) : (
+              <PublishRecord post={post} onAction={act} />
+            )}
           </section>
         </aside>
       </div>
