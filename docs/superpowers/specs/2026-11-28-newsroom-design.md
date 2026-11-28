@@ -134,8 +134,8 @@ GDG 부산 운영진(6명)이 쓰는 내부 도구다. 두 가지 일을 한 서
 2026-11-28 조사 기준(출처: https://developers.facebook.com/docs/instagram-platform , https://developers.facebook.com/docs/threads ).
 
 - Instagram은 Meta 앱의 「통합 로그인(Unified login)」 방식으로 연결한다. 2026-11-28 실제 앱을 만들어 보니 새 앱에서는 「Instagram 로그인」 방식을 고를 수 없었다. 앱은 비즈니스 포트폴리오(`GDG Busan`, 무료, 인증 없음)에 연결하고, 로그인 구성 「Instagram API(통합 로그인)」으로 `gdg_busan`(앱의 Instagram 테스터)의 토큰을 대시보드에서 발급한다. 이 토큰은 `graph.facebook.com`에서만 통하고 만료되지 않는다(구성 설명 「만료되지 않음」, 2026-11-28 확인). 권한은 `instagram_basic`, `instagram_content_publish`를 쓴다(구성 템플릿이 광고·댓글·메시지 권한도 포함하지만 앱은 쓰지 않는다).
-- Instagram 토큰으로는 계정 id를 찾을 수 없어(`/me`가 빈 응답) 연결할 때 토큰과 Instagram 계정 id(대시보드에 표시)를 함께 넣고, `GET /{id}?fields=id,username`으로 확인한다. 만료가 없으므로 Instagram은 주간 갱신과 만료 경고 대상에서 뺀다(설계자 판단).
-- Threads는 `threads_basic`, `threads_content_publish` 권한이 필요하고 GDG 부산 Threads 계정을 앱 테스터로 등록한다. 자기 계정만 쓰므로 두 플랫폼 모두 앱 심사가 필요 없다.
+- Instagram 토큰으로는 계정 id를 찾을 수 없어(`/me`가 빈 응답) 토큰과 Instagram 계정 id(대시보드에 표시)를 함께 저장하고, `GET /{id}?fields=id,username`으로 확인한다. 만료가 없으므로 Instagram은 주간 갱신과 만료 경고 대상에서 뺀다(설계자 판단).
+- 운영진은 Meta 연결에 아무것도 하지 않는다(2026-11-28 사용자 결정: 「유저가 뭘 할 필요 없이 서비스 내부에서 자동으로 처리」). 토큰은 개발 담당이 `scripts/connect-meta.ts`로 한 번 서버 전용 문서에 넣고, 이 스크립트는 두 계정이 모두 `gdg_busan`인지 확인한 뒤에만 저장한다. 이후 Threads는 주간 작업이 자동 갱신하고 Instagram은 만료되지 않는다. 설정 화면의 「Meta 연결」은 상태(계정 이름, 만료 여부, 마지막 갱신·실패 시각)만 보여 주고 입력칸·버튼을 두지 않는다. 갱신이 실패하면 경고를 띄우고, 그동안은 직접 올리기로 운영한다.
 - Threads 토큰은 60일짜리다. 발급 24시간 뒤부터 갱신할 수 있고 60일 안에 갱신하지 않으면 다시 발급해야 한다. 갱신 작업이 매주 돌며 새 토큰과 만료 시각을 저장한다. 만료 14일 전이거나 갱신이 실패하면 설정 화면과 발행 달력에 경고를 띄운다.
 - 토큰은 운영진 화면에서도 읽을 수 없는 서버 전용 문서에 둔다. 설정 화면에는 연결 여부, 계정 이름, 만료 일시만 보인다.
 - Threads는 연결할 때 토큰의 만료 시각을 알 수 없어 연결 시각 + 60일로 보이고, 첫 갱신에서 실제 만료 시각으로 바로잡는다(설계자 판단).

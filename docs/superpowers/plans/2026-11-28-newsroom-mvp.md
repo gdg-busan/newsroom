@@ -830,6 +830,25 @@ test('수정 결과도 검사를 거친다', async () => {
 
 ---
 
+### Task 21: Meta 연결을 서비스 내부에서 자동 처리
+
+실행 순서: 최종 검토 수정 다음, PR 전. Spec 8.6.1의 2026-11-28 사용자 결정(운영진은 Meta 연결에 아무것도 하지 않는다)을 구현한다.
+
+**Files:**
+- Create: `scripts/connect-meta.ts`
+- Modify: `src/features/manage-settings/ui/meta-connection-form.tsx`(상태만 보이는 `MetaConnectionStatus` 화면으로), `src/features/manage-settings/api/use-meta-connection.ts`(조회만), `app/api/meta/connection/route.ts`(GET만 남기고 POST·DELETE 제거), `README.md`(토큰 다시 넣는 방법), 관련 테스트(E2E 설정 화면 포함)
+
+**Interfaces:**
+- `scripts/connect-meta.ts` — 서비스 계정(`FIREBASE_SERVICE_ACCOUNT_JSON`)으로 실행. 입력은 파일 경로 인자 `--instagram-token-file`, `--instagram-account-id`, `--threads-token-file`(토큰 값을 명령줄에 쓰지 않는다). 각 토큰으로 `fetchMetaAccount`를 호출해 username이 `--expect-username`(기본 `gdg_busan`)과 다르면 저장하지 않고 종료 코드 1. 맞으면 기존 `writeMetaAccount`로 저장(Instagram `expiresAt: null`, Threads는 연결 시각+60일). 출력은 플랫폼·username·만료만. 둘 중 하나만 넣을 수도 있다.
+- 설정 화면: 플랫폼마다 「`@gdg_busan` 연결됨」·「만료 없음」 또는 만료 일시·마지막 갱신(또는 실패) 시각·경고(`metaWarning`). 연결이 없으면 「아직 연결되지 않았습니다. 개발 담당에게 알려 주세요」. 입력칸·버튼 없음.
+- `GET /api/meta/connection`은 그대로(운영진 확인, `no-store`). POST·DELETE와 클라이언트 훅의 쓰기 함수는 지운다.
+
+- [ ] **Step 1: 실패하는 테스트.** 설정 화면에 토큰 입력칸·「연결」·「연결 해제」가 없다. 연결 상태와 경고가 보인다. POST·DELETE `/api/meta/connection`은 405. `connect-meta`는 username이 다르면 저장하지 않는다(가짜 fetch·가짜 db).
+- [ ] **Step 2: FAIL → 구현 → PASS.**
+- [ ] **Step 3: 커밋** `feat(settings): Meta 연결을 서버 내부 설정으로 바꾸고 상태만 표시`
+
+---
+
 ### Task 20: Instagram 통합 로그인 토큰으로 게시
 
 실행 순서: Task 13 다음, Task 14 전. Spec 8.6.1의 2026-11-28 변경(통합 로그인 토큰)을 반영한다. Task 17의 Instagram 경로만 바꾼다. Threads는 그대로다.
