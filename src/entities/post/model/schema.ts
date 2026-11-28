@@ -48,12 +48,9 @@ export const SLIDE_BODY_MAX_PARAGRAPHS = 2;
 /** 본문 문단 수. 문단은 빈 줄로 나눈다. */
 export const bodyParagraphCount = (body: string) => body.split(/\n\s*\n/).filter(Boolean).length;
 
-// 저장된 글은 구조만 본다. 길이는 `findLengthIssues`가 알리고, 넘어도 읽을 수 있어야 한다.
-export const slideSchema = z.object({
-  title: z.string().min(1),
-  body: z.string().min(1),
-  alt: z.string().min(1),
-});
+// 저장된 글은 구조만 본다. 운영진이 고친 글이 읽히지 않으면 안 되므로 빈 값·긴 값도 읽고,
+// 내용 규칙은 `runChecks`가 문제로 알린다.
+export const slideSchema = z.object({ title: z.string(), body: z.string(), alt: z.string() });
 export type Slide = z.infer<typeof slideSchema>;
 
 export const postContentSchema = z.object({
@@ -67,6 +64,7 @@ export const generatedContentSchema = postContentSchema.extend({
     slides: z
       .array(
         slideSchema.extend({
+          alt: z.string().min(1),
           title: z.string().min(1).max(SLIDE_TITLE_MAX),
           body: z
             .string()

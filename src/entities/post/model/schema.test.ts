@@ -25,10 +25,14 @@ test('슬라이드는 3~5장만 허용한다', () => {
   expect(postContentSchema.safeParse(withSlides(6)).success).toBe(false);
 });
 
-test('alt가 빈 문자열이면 거부한다', () => {
+test('저장된 글은 빈 문자열도 읽고, 생성 결과는 거부한다', () => {
   const c = sampleContent();
-  c.instagram.slides[0].alt = '';
-  expect(postContentSchema.safeParse(c).success).toBe(false);
+  c.instagram.slides[0] = { title: '', body: '', alt: '' };
+  c.instagram.caption = '';
+  c.threads.text = '';
+  expect(postContentSchema.safeParse(c).success).toBe(true);
+  expect(postSchema.safeParse(makePost({ content: c })).success).toBe(true);
+  expect(generatedContentSchema.safeParse(c).success).toBe(false);
 });
 
 test('makePost 기본값이 스키마를 통과한다', () => {

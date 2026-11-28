@@ -242,3 +242,18 @@ test('카드 글자 수 제한을 넘으면 문제로 알린다', () => {
     expect.arrayContaining(findLengthIssues(c)),
   );
 });
+
+test('비어 있는 제목·본문·대체 텍스트는 runChecks가 문제로 알린다', () => {
+  const c = sampleContent();
+  c.instagram.slides[0] = { title: '', body: '', alt: '' };
+  const issues = runChecks(c, {
+    info: {},
+    sources: [],
+    operatorMemo: '',
+    material: '',
+    bannedPhrases: [],
+  });
+  expect(issues.some((i) => i.includes('카드 1') && i.includes('제목'))).toBe(true);
+  expect(issues.some((i) => i.includes('카드 1') && i.includes('본문'))).toBe(true);
+  expect(issues.some((i) => i.includes('카드 1') && i.includes('대체 텍스트'))).toBe(true);
+});

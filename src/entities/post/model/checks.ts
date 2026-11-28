@@ -112,6 +112,14 @@ export function findUnbackedFirstPerson(text: string, operatorMemo: string): str
     : [];
 }
 
+/** 비어 있는 카드 제목·본문을 찾는다. 대체 텍스트는 `findMissingAlt`가 본다. */
+export function findEmptyFields(c: PostContent): string[] {
+  return c.instagram.slides.flatMap((s, i) => [
+    ...(s.title.trim() ? [] : [`카드 ${i + 1}의 제목이 비어 있습니다`]),
+    ...(s.body.trim() ? [] : [`카드 ${i + 1}의 본문이 비어 있습니다`]),
+  ]);
+}
+
 export function findMissingAlt(c: PostContent): string[] {
   return c.instagram.slides.flatMap((s, i) => {
     const alt = s.alt.trim();
@@ -155,6 +163,7 @@ export function runChecks(
     ...findBannedPhrases(text, ctx.bannedPhrases).map((p) => `금지 표현 「${p}」를 썼습니다`),
     ...findFactMismatches(text, ctx.info, ctx.sources, ctx.material),
     ...findUnbackedFirstPerson(text, ctx.operatorMemo),
+    ...findEmptyFields(c),
     ...findMissingAlt(c),
     ...findLengthIssues(c),
     ...(missingSource ? ['원문 링크가 없습니다'] : []),
