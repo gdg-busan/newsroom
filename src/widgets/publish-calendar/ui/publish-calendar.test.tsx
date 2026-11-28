@@ -215,3 +215,45 @@ test('아무것도 없는 달은 빈 상태를 보이고, 행사만 있어도 �
   setup();
   expect(screen.queryByText(/이 달에 행사/)).not.toBeInTheDocument();
 });
+
+test('좁은 화면에서는 표 대신 일정이 있는 날만 날짜별 목록으로 보인다', () => {
+  const original = window.matchMedia;
+  window.matchMedia = ((q: string) => ({
+    matches: true,
+    media: q,
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+  })) as unknown as typeof window.matchMedia;
+  try {
+    data.events = [
+      makeEvent({ date: { value: '2026-12-10', confirmed: true } }, { id: 'e1', title: 'DevFest' }),
+    ];
+    data.posts = [];
+    data.meetings = [
+      {
+        id: 'm1',
+        title: '준비 회의',
+        heldAt: '2026-12-10T19:30:00+09:00',
+        eventId: null,
+        attendees: [],
+        status: 'open',
+      },
+    ];
+    setup();
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    const agenda = screen.getByRole('list', { name: '12월 일정' });
+    const days = within(agenda).getAllByRole('listitem', { name: '' });
+    expect(days).toHaveLength(1);
+    expect(within(agenda).getByText('12.10')).toBeInTheDocument();
+    expect(within(agenda).getByRole('link', { name: '행사 DevFest' })).toBeInTheDocument();
+    expect(within(agenda).getByRole('link', { name: /19:30 준비 회의/ })).toBeInTheDocument();
+    cleanup();
+    data.events = [];
+    data.meetings = [];
+    setup();
+    expect(screen.getByText('이 달에 행사·회의·글이 없습니다.')).toBeInTheDocument();
+    expect(screen.queryByRole('list', { name: '12월 일정' })).not.toBeInTheDocument();
+  } finally {
+    window.matchMedia = original;
+  }
+});

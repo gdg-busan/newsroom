@@ -8,6 +8,10 @@ const SCREENS = '.superpowers/sdd/2026-11-28-editorial-redesign/task-27-screens'
 async function capture(page: Page, name: string) {
   for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 900 });
+    // 크기가 바뀐 뒤 배치가 끝나기를 두 프레임 기다린다. 기다리지 않으면 전체 캡처에 머리글이 겹쳐 찍힌다.
+    await page.evaluate(
+      () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+    );
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
       width,
     );
@@ -76,6 +80,12 @@ test('달력에 행사 띠와 회의가 보이고 범례 색이 같다', async (
     await swatch.evaluate((el) => getComputedStyle(el).backgroundColor),
   );
   await capture(page, 'calendar-event');
+  // 좁은 화면은 표 대신 일정이 있는 날만 목록으로 보인다.
+  await page.setViewportSize({ width: 390, height: 900 });
+  await expect(page.getByRole('table')).toHaveCount(0);
+  await expect(page.getByRole('list', { name: '12월 일정' })).toBeVisible();
+  await expect(band).toBeVisible();
+  await page.setViewportSize({ width: 1280, height: 720 });
   await expectNoViolations(page);
   await band.click();
   await expect(page).toHaveURL(new RegExp(`/events/${SEED.eventId}$`));

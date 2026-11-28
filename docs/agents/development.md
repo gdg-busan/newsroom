@@ -107,6 +107,7 @@ Task 1~20 검토와 배포에서 나온 규칙이다. 새 교훈은 「규칙 �
 - 가로로 넘치는 표는 `overflow-x-auto` 영역에 `relative`를 함께 준다. 안의 `sr-only`(absolute)가 스크롤 영역 밖 기준으로 놓여 화면 전체를 넓힌다. 화면 캡처 E2E에서 `document.documentElement.scrollWidth`가 화면 폭 이하인지 확인한다(Task 26).
 - 막힌 단추를 `aria-disabled`로 두는 곳은 따로 스타일을 주지 않는다. 공용 `Button`이 `aria-disabled:` 스타일을 가지고 있어 `disabled`와 똑같이 보인다(Task 27).
 - 범례와 칠하는 쪽이 같은 색을 써야 하면 상수 하나를 함께 읽고, 범례 스워치와 칠한 요소의 색이 같은지 테스트로 비교한다(Task 27, 달력 범례 불일치).
+- 스타일 금지 규칙은 임의 값(`rounded-[50%]`)으로 피하지 않는다. 필요하면 예외를 `src/shared/ui`의 이름 있는 컴포넌트(`Dot`)로 만들고 `no-generic-styles.test.ts`에 이유와 함께 적는다(Task 27 검토).
 - 같은 저장소에서 다른 세션의 개발 서버(:8000)가 돌 수 있다. 끄거나 `.next`를 지우지 않는다. E2E는 `.next/e2e`에 빌드한다(Task 13).
 
 ## 검증

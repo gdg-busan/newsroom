@@ -18,13 +18,15 @@ import {
 import { seoulTime } from '@/shared/lib/date';
 import { useFirestoreQuery } from '@/shared/lib/query';
 import { Button } from '@/shared/ui/button';
+import { Dot } from '@/shared/ui/dot';
 import { EmptyState } from '@/shared/ui/empty-state';
 import { ErrorState } from '@/shared/ui/error-state';
 import { EVENT_TONES, NEWS_COLOR } from '@/shared/ui/event-color';
 import { Skeleton } from '@/shared/ui/skeleton';
 import { STATUS_STYLE, TOKENS } from '@/shared/ui/tokens';
 import { calendarMonthAtom } from '../model/calendar-atoms';
-import { monthGrid, monthQueryRange, shiftMonth } from '../model/month-grid';
+import { type Cell, monthGrid, monthQueryRange, shiftMonth } from '../model/month-grid';
+import { useNarrowScreen } from '../model/use-narrow-screen';
 
 const DAYS = ['월', '화', '수', '목', '금', '토', '일'];
 
@@ -39,6 +41,7 @@ function postTitle(post: Post, eventName: string) {
 
 export function PublishCalendar() {
   const [month, setMonth] = useAtom(calendarMonthAtom);
+  const narrow = useNarrowScreen();
   const range = monthQueryRange(month);
   const posts = useFirestoreQuery<Post[]>(['posts', { range }], (onData, onError) =>
     subscribePosts({ range }, onData, onError),
@@ -81,6 +84,63 @@ export function PublishCalendar() {
     ]).entries(),
   ].map(([id, l]) => ({ id, ...l }));
 
+  const items = (cell: Cell) => (
+    <>
+      {cell.events.map((e) => {
+        const tone = EVENT_TONES[e.color];
+        return (
+          <Link
+            key={e.id}
+            href={`/events/${e.id}`}
+            className="flex items-center gap-1 rounded-[4px] border border-l-4 px-2 py-1 text-[13px] leading-snug font-semibold text-ink no-underline"
+            style={{ backgroundColor: tone.pastel, borderColor: tone.core }}
+          >
+            <CalendarDays aria-hidden="true" className="size-3 shrink-0" />
+            {/* 보이는 글자가 곧 링크 이름이다(WCAG 2.5.3). */}
+            <span>행사 {e.title}</span>
+          </Link>
+        );
+      })}
+      {cell.meetings.map((m) => (
+        <Link
+          key={m.id}
+          href={`/meetings/${m.id}`}
+          className="flex items-start gap-1.5 text-[13px] leading-snug text-ink no-underline hover:underline"
+        >
+          <Dot color={MEETING_DOT} className="mt-1.5 size-2 shrink-0" />
+          <span>
+            {seoulTime(m.heldAt)} {m.title}
+            <span className="sr-only"> (회의)</span>
+          </span>
+        </Link>
+      ))}
+      {cell.posts.map((p) => {
+        const event = p.eventId ? eventById.get(p.eventId) : undefined;
+        const tone = EVENT_TONES[postColor(p.kind, event?.color, NEWS_COLOR)];
+        const title = postTitle(p, eventName(p, event));
+        return (
+          <Link
+            key={p.id}
+            href={`/posts/${p.id}`}
+            className="grid gap-0.5 rounded-[4px] border px-2 py-1.5 text-ink no-underline"
+            style={{ backgroundColor: tone.pastel, borderColor: tone.core }}
+          >
+            {/* 링크 이름은 보이는 글자에서 온다(WCAG 2.5.3). 공백으로 제목과 상태를 띄운다. */}
+            <span className="text-[13px] leading-snug font-semibold">{title}</span>{' '}
+            <span
+              className="text-xs font-semibold"
+              style={{
+                color: p.status === 'failed' ? TOKENS.error : STATUS_STYLE[p.status].fg,
+              }}
+            >
+              {STATUS_LABELS[p.status]}
+            </span>
+          </Link>
+        );
+      })}
+    </>
+  );
+
   return (
     <div className="grid gap-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -117,109 +177,66 @@ export function PublishCalendar() {
           ))}
           {hasMeeting && (
             <li className="inline-flex items-center gap-1.5">
-              <span
-                aria-hidden="true"
-                className="size-2.5 rounded-[50%]"
-                style={{ backgroundColor: MEETING_DOT }}
-              />
+              <Dot color={MEETING_DOT} className="size-2.5" />
               회의
             </li>
           )}
         </ul>
       )}
-      <div className="relative overflow-x-auto">
-        <table className="w-full min-w-[44rem] table-fixed border-collapse">
-          <caption className="sr-only">{`${year}년 ${mm}월 일정`}</caption>
-          <thead>
-            <tr>
-              {DAYS.map((d) => (
-                <th
-                  key={d}
-                  scope="col"
-                  className="border-b border-border px-2 py-1.5 text-left text-[13px] font-semibold text-muted"
-                >
-                  {d}
-                </th>
+      {narrow ? (
+        !empty && (
+          <ul aria-label={`${mm}월 일정`} className="grid gap-3">
+            {cells
+              .filter((c) => c.posts.length + c.events.length + c.meetings.length > 0)
+              .map((cell) => (
+                <li key={cell.date} className="grid gap-1.5 border-t border-line pt-2">
+                  <time dateTime={cell.date} className="font-mono text-[13px] tabular-nums">
+                    {cell.date.slice(5, 7)}.{cell.date.slice(8)}
+                  </time>
+                  {items(cell)}
+                </li>
               ))}
-            </tr>
-          </thead>
-          <tbody>
-            {grid.map((week) => (
-              <tr key={week[0].date}>
-                {week.map((cell) => (
-                  <td key={cell.date} className="h-28 border-b border-line p-2 align-top">
-                    <div className="grid gap-1.5">
-                      <time
-                        dateTime={cell.date}
-                        className={`font-mono text-[13px] tabular-nums ${cell.inMonth ? '' : 'text-muted'}`}
-                      >
-                        {Number(cell.date.slice(5, 7))}.{cell.date.slice(8)}
-                      </time>
-                      {cell.events.map((e) => {
-                        const tone = EVENT_TONES[e.color];
-                        return (
-                          <Link
-                            key={e.id}
-                            href={`/events/${e.id}`}
-                            className="flex items-center gap-1 rounded-[4px] border border-l-4 px-2 py-1 text-[13px] leading-snug font-semibold text-ink no-underline"
-                            style={{ backgroundColor: tone.pastel, borderColor: tone.core }}
-                          >
-                            <CalendarDays aria-hidden="true" className="size-3 shrink-0" />
-                            {/* 보이는 글자가 곧 링크 이름이다(WCAG 2.5.3). */}
-                            <span>행사 {e.title}</span>
-                          </Link>
-                        );
-                      })}
-                      {cell.meetings.map((m) => (
-                        <Link
-                          key={m.id}
-                          href={`/meetings/${m.id}`}
-                          className="flex items-start gap-1.5 text-[13px] leading-snug text-ink no-underline hover:underline"
-                        >
-                          <span
-                            aria-hidden="true"
-                            className="mt-1.5 size-2 shrink-0 rounded-[50%]"
-                            style={{ backgroundColor: MEETING_DOT }}
-                          />
-                          <span>
-                            {seoulTime(m.heldAt)} {m.title}
-                            <span className="sr-only"> (회의)</span>
-                          </span>
-                        </Link>
-                      ))}
-                      {cell.posts.map((p) => {
-                        const event = p.eventId ? eventById.get(p.eventId) : undefined;
-                        const tone = EVENT_TONES[postColor(p.kind, event?.color, NEWS_COLOR)];
-                        const title = postTitle(p, eventName(p, event));
-                        return (
-                          <Link
-                            key={p.id}
-                            href={`/posts/${p.id}`}
-                            className="grid gap-0.5 rounded-[4px] border px-2 py-1.5 text-ink no-underline"
-                            style={{ backgroundColor: tone.pastel, borderColor: tone.core }}
-                          >
-                            {/* 링크 이름은 보이는 글자에서 온다(WCAG 2.5.3). 공백으로 제목과 상태를 띄운다. */}
-                            <span className="text-[13px] leading-snug font-semibold">{title}</span>{' '}
-                            <span
-                              className="text-xs font-semibold"
-                              style={{
-                                color:
-                                  p.status === 'failed' ? TOKENS.error : STATUS_STYLE[p.status].fg,
-                              }}
-                            >
-                              {STATUS_LABELS[p.status]}
-                            </span>
-                          </Link>
-                        );
-                      })}
-                    </div>
-                  </td>
+          </ul>
+        )
+      ) : (
+        <div className="relative overflow-x-auto">
+          <table className="w-full table-fixed border-collapse">
+            <caption className="sr-only">{`${year}년 ${mm}월 일정`}</caption>
+            <thead>
+              <tr>
+                {DAYS.map((d) => (
+                  <th
+                    key={d}
+                    scope="col"
+                    className="border-b border-border px-2 py-1.5 text-left text-[13px] font-semibold text-muted"
+                  >
+                    {d}
+                  </th>
                 ))}
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody>
+              {grid.map((week) => (
+                <tr key={week[0].date}>
+                  {week.map((cell) => (
+                    <td key={cell.date} className="h-28 border-b border-line p-2 align-top">
+                      <div className="grid gap-1.5">
+                        <time
+                          dateTime={cell.date}
+                          className={`font-mono text-[13px] tabular-nums ${cell.inMonth ? '' : 'text-muted'}`}
+                        >
+                          {Number(cell.date.slice(5, 7))}.{cell.date.slice(8)}
+                        </time>
+                        {items(cell)}
+                      </div>
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   );
 }

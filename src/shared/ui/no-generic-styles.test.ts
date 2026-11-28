@@ -26,6 +26,8 @@ test('그림자·둥근 알약·그라데이션·블러·다크 테마 클래스
   const hits = ROOTS.flatMap(sources)
     // 이 검사 파일은 금지 목록 자체를 담고 있다.
     .filter((path) => !path.endsWith('no-generic-styles.test.ts'))
+    // 색 점 `Dot`만 `rounded-full`을 쓸 수 있다. 다른 파일은 우회하지 않고 이 예외를 쓴다.
+    .filter((path) => !path.endsWith('shared/ui/dot.tsx'))
     .flatMap((path) =>
       readFileSync(path, 'utf8')
         .split('\n')
