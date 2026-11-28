@@ -128,6 +128,10 @@ batch.set(
   db.doc(`posts/${SEED.draftPostId}`),
   post({ stage: 'dayBefore', status: 'draft', usedFields: ['topic'], scheduledAt: null }),
 );
+batch.set(
+  db.doc(`posts/${SEED.countdownPostId}`),
+  post({ stage: 'countdown', countdownDay: 7, status: 'draft', usedFields: [], scheduledAt: null }),
+);
 // 삭제 흐름 전용 행사. 다른 흐름 테스트와 데이터를 나누려고 따로 둔다.
 batch.set(db.doc(`events/${SEED.deleteEventId}`), {
   title: '삭제 시험 행사 (예시)',

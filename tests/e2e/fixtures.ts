@@ -1,16 +1,17 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 
-/** `scripts/seed-emulator.ts`가 넣는 가상 데이터의 id. */
+/** `scripts/seed-emulator.ts`가 넣는 가상 데이터의 id. 행사 글은 운영과 같은 고정 id(`stagePostId`)를 쓴다. */
 export const SEED = {
   operator: 'op@test.dev',
   eventId: 'e2e-builder-day',
   meetingId: 'e2e-meeting',
-  approvedPostId: 'e2e-approved',
-  draftPostId: 'e2e-draft',
+  approvedPostId: 'e2e-builder-day__recruitOpen',
+  countdownPostId: 'e2e-builder-day__countdown_d7',
+  draftPostId: 'e2e-builder-day__dayBefore',
   deleteEventId: 'e2e-delete-event',
   deleteMeetingId: 'e2e-delete-meeting',
-  deleteDraftPostId: 'e2e-delete-draft',
-  deletePostedPostId: 'e2e-delete-posted',
+  deleteDraftPostId: 'e2e-delete-event__speakerCall',
+  deletePostedPostId: 'e2e-delete-event__review',
 } as const;
 
 /**
