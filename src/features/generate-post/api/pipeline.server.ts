@@ -29,6 +29,7 @@ export async function generatePost(
       info: input.info,
       sources: input.sources,
       operatorMemo: input.operatorMemo,
+      material: input.material,
       bannedPhrases: input.bannedPhrases,
     });
 

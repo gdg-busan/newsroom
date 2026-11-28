@@ -31,7 +31,14 @@ test('여러 날짜 표기를 확정 날짜와 비교한다', () => {
   ]) {
     expect(findFactMismatches(ok, info, []), ok).toEqual([]);
   }
-  for (const bad of ['2025년 11월 21일', '11/22', '2026-11-22', '2026.12.21', '12월 1일']) {
+  for (const bad of [
+    '2025년 11월 21일',
+    '11/22(토)',
+    '11/22에',
+    '2026-11-22',
+    '2026.12.21',
+    '12월 1일',
+  ]) {
     expect(findFactMismatches(bad, info, []), bad).toHaveLength(1);
   }
 });
@@ -124,6 +131,7 @@ test('runChecks는 모든 검사 결과를 모은다', () => {
       info: {},
       sources: [],
       operatorMemo: '',
+      material: '',
       bannedPhrases: DEFAULT_BANNED_PHRASES,
     }),
   ).toEqual([]);
@@ -133,7 +141,65 @@ test('runChecks는 모든 검사 결과를 모은다', () => {
     info: { date: '2026-11-21' },
     sources: [],
     operatorMemo: '',
+    material: '',
     bannedPhrases: DEFAULT_BANNED_PHRASES,
   });
   expect(issues).toHaveLength(5);
+});
+
+test('재료와 확정 정보에 있는 날짜(신청 마감 등)는 허용하고, 어디에도 없는 날짜는 찾는다', () => {
+  const info = { date: '2026-11-21', program: '19시 시작' };
+  const material = '신청 마감은 11월 19일까지';
+  const c = sampleContent();
+  const ctx = { info, sources: [], operatorMemo: '', material, bannedPhrases: [] };
+  c.threads.text = '신청 마감 11월 19일까지, 행사는 11/21(토)';
+  expect(runChecks(c, ctx)).toEqual([]);
+  c.threads.text = '신청 마감 11월 18일까지';
+  expect(runChecks(c, ctx)).toHaveLength(1);
+});
+
+test('분수·쪽 번호 같은 M/D는 날짜로 읽지 않는다', () => {
+  const info = { date: '2026-11-21' };
+  for (const text of ['카드 1/5', '3/4 정도 찼어요', '1/2']) {
+    expect(findFactMismatches(text, info, []), text).toEqual([]);
+  }
+  expect(findFactMismatches('11/22 토요일', info, [])).toHaveLength(1);
+});
+
+test('경험을 주장하는 과거형만 찾고, 권유·질문은 넘긴다', () => {
+  for (const claim of [
+    '직접 써 봤는데 빠릅니다',
+    '만들어봤더니 됩니다',
+    '돌려 봤습니다',
+    '해봤고',
+  ]) {
+    expect(findUnbackedFirstPerson(claim, ''), claim).toHaveLength(1);
+  }
+  for (const ok of [
+    '이번 주에 직접 해 보세요',
+    '다들 해봤나요?',
+    '써 봤어요?',
+    '같이 만들어 봐요',
+  ]) {
+    expect(findUnbackedFirstPerson(ok, ''), ok).toEqual([]);
+  }
+});
+
+test('홑낫표·화살표로 끝나는 링크와 www 링크도 허용 목록과 비교한다', () => {
+  const info = { signupUrl: 'https://ticketa.co/e/abc' };
+  for (const ok of [
+    '「https://ticketa.co/e/abc」에서',
+    'https://ticketa.co/e/abc→신청',
+    'www.ticketa.co/e/abc',
+  ]) {
+    expect(
+      findFactMismatches(
+        ok,
+        { signupUrl: ok.startsWith('www') ? 'https://www.ticketa.co/e/abc' : info.signupUrl },
+        [],
+      ),
+      ok,
+    ).toEqual([]);
+  }
+  expect(findFactMismatches('신청은 www.evil.co/x', info, [])).toHaveLength(1);
 });

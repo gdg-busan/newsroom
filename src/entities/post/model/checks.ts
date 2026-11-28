@@ -17,13 +17,31 @@ export const DEFAULT_BANNED_PHRASES = [
   '놀라운',
 ];
 
-const FIRST_PERSON_MARKERS = ['해봤', '써봤', '만들어봤', '직접 해', '돌려봤'];
+// 경험을 주장하는 과거형만 본다. 권유(`해 보세요`)·질문(`해봤나요?`)은 넘긴다.
+const FIRST_PERSON_RE = /(?:해|써|만들어|돌려)\s?봤(?:는데|더니|고|어요|습니다|다)(?!\s*\?)/g;
 const MIN_ALT_LENGTH = 10;
 
-// 한글이 오면 링크가 끝난 것으로 본다(`…/abc에서`). 끝의 문장부호도 뗀다.
-const URL_RE = /https?:\/\/[^\s<>"'`()[\]{}ㄱ-ㆎ가-힣]+/gi;
+// 한글·CJK 문장부호(「」→ 등)가 오면 링크가 끝난 것으로 본다(`…/abc에서`). 끝의 문장부호도 뗀다.
+const URL_RE = /(?:https?:\/\/|www\.)[^\s<>"'`()[\]{}ㄱ-ㆎ가-힣←-⇿　-〿＀-￯]+/gi;
+// 맨 `M/D`는 분수·쪽 번호와 섞이므로 요일·조사·시각이 뒤따를 때만 날짜로 본다.
 const DATE_RE =
-  /(\d{4})[-.](\d{1,2})[-.](\d{1,2})|(?:(\d{4})년\s*)?(\d{1,2})월\s*(\d{1,2})일|(?<![\d./-])(\d{1,2})\/(\d{1,2})(?![\d/])/g;
+  /(\d{4})[-.](\d{1,2})[-.](\d{1,2})|(?:(\d{4})년\s*)?(\d{1,2})월\s*(\d{1,2})일|(?<![\d./-])(\d{1,2})\/(\d{1,2})(?![\d/])(?=\s*(?:\(|[월화수목금토일]요일|에|까지|부터|\d{1,2}시))/g;
+
+type FoundDate = { text: string; y?: number; m: number; d: number };
+
+function findDates(text: string): FoundDate[] {
+  // 링크 경로의 숫자(`/2026/11/22/`)를 날짜로 읽지 않도록 링크를 먼저 지운다.
+  return [...text.replace(URL_RE, ' ').matchAll(DATE_RE)].flatMap((m) => {
+    const y = m[1] ?? m[4];
+    const mo = Number(m[2] ?? m[5] ?? m[7]);
+    const d = Number(m[3] ?? m[6] ?? m[8]);
+    if (mo < 1 || mo > 12 || d < 1 || d > 31) return [];
+    return [{ text: m[0].trim(), y: y ? Number(y) : undefined, m: mo, d }];
+  });
+}
+
+const sameDate = (a: FoundDate, b: FoundDate) =>
+  a.m === b.m && a.d === b.d && (a.y === undefined || b.y === undefined || a.y === b.y);
 
 /** 슬라이드 제목·본문, 캡션, 스레드 본문을 잇는다. `alt`는 뺀다. */
 export function allText(c: PostContent): string {
@@ -42,21 +60,26 @@ export function findBannedPhrases(text: string, phrases: string[]): string[] {
 
 const extractUrls = (text: string) =>
   [...text.matchAll(URL_RE)].map((m) => m[0].replace(/[.,!?;:]+$/, ''));
-const normalizeUrl = (url: string) => url.replace(/^http:\/\//i, 'https://').replace(/\/+$/, '');
+const normalizeUrl = (url: string) =>
+  url
+    .replace(/^www\./i, 'https://www.')
+    .replace(/^http:\/\//i, 'https://')
+    .replace(/\/+$/, '');
 
-export function findFactMismatches(text: string, info: EventInfo, allowedUrls: string[]): string[] {
+/** `info.date`가 있으면 확정 정보·재료(`material`)에 없는 날짜를, 그리고 신청 링크·출처에 없는 링크를 찾는다. */
+export function findFactMismatches(
+  text: string,
+  info: EventInfo,
+  allowedUrls: string[],
+  material = '',
+): string[] {
   const issues: string[] = [];
 
   if (info.date) {
-    const [year, month, day] = info.date.split('-').map(Number);
-    // 링크 경로의 숫자(`/2026/11/22/`)를 날짜로 읽지 않도록 링크를 먼저 지운다.
-    for (const m of text.replace(URL_RE, ' ').matchAll(DATE_RE)) {
-      const y = m[1] ?? m[4];
-      const mo = Number(m[2] ?? m[5] ?? m[7]);
-      const d = Number(m[3] ?? m[6] ?? m[8]);
-      if (mo < 1 || mo > 12 || d < 1 || d > 31) continue;
-      if ((y && Number(y) !== year) || mo !== month || d !== day) {
-        issues.push(`날짜 「${m[0].trim()}」가 확정 날짜 ${info.date}와 다릅니다`);
+    const allowedDates = findDates([...Object.values(info), material].join('\n'));
+    for (const found of findDates(text)) {
+      if (!allowedDates.some((a) => sameDate(a, found))) {
+        issues.push(`날짜 「${found.text}」가 확정 날짜 ${info.date}나 재료에 없습니다`);
       }
     }
   }
@@ -74,7 +97,7 @@ export function findFactMismatches(text: string, info: EventInfo, allowedUrls: s
 
 export function findUnbackedFirstPerson(text: string, operatorMemo: string): string[] {
   if (operatorMemo.trim()) return [];
-  const found = FIRST_PERSON_MARKERS.filter((m) => text.includes(m));
+  const found = [...new Set(text.match(FIRST_PERSON_RE))];
   return found.length
     ? [`운영진 메모 없이 1인칭 경험을 썼습니다: ${found.map((m) => `「${m}」`).join(', ')}`]
     : [];
@@ -92,7 +115,13 @@ export function findMissingAlt(c: PostContent): string[] {
 
 export function runChecks(
   c: PostContent,
-  ctx: { info: EventInfo; sources: string[]; operatorMemo: string; bannedPhrases: string[] },
+  ctx: {
+    info: EventInfo;
+    sources: string[];
+    operatorMemo: string;
+    material: string;
+    bannedPhrases: string[];
+  },
 ): string[] {
   const text = allText(c);
   const urls = extractUrls(text).map(normalizeUrl);
@@ -100,7 +129,7 @@ export function runChecks(
     ctx.sources.length > 0 && !ctx.sources.some((s) => urls.includes(normalizeUrl(s)));
   return [
     ...findBannedPhrases(text, ctx.bannedPhrases).map((p) => `금지 표현 「${p}」를 썼습니다`),
-    ...findFactMismatches(text, ctx.info, ctx.sources),
+    ...findFactMismatches(text, ctx.info, ctx.sources, ctx.material),
     ...findUnbackedFirstPerson(text, ctx.operatorMemo),
     ...findMissingAlt(c),
     ...(missingSource ? ['원문 링크가 없습니다'] : []),
