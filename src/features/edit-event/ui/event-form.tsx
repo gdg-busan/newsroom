@@ -49,9 +49,18 @@ type Props = {
   status?: string;
   /** `seq`가 바뀔 때 공개 정보 값(확정 여부는 그대로)을 폼에 채운다. 저장은 하지 않는다. */
   applyValues?: { seq: number; values: Partial<Record<PublicFieldKey, string>> } | null;
+  /** 제안을 폼에 채운 뒤 부르는 콜백. 부모는 이 값을 비워 다시 마운트돼도 되풀이 채우지 않게 한다. */
+  onApplied?: (seq: number) => void;
 };
 
-export function EventForm({ event, ops, onSave, status = '', applyValues = null }: Props) {
+export function EventForm({
+  event,
+  ops,
+  onSave,
+  status = '',
+  applyValues = null,
+  onApplied,
+}: Props) {
   const {
     register,
     setValue,
@@ -76,6 +85,7 @@ export function EventForm({ event, ops, onSave, status = '', applyValues = null 
     for (const [key, value] of Object.entries(applyValues.values)) {
       setValue(`public.${key as PublicFieldKey}.value`, value, { shouldDirty: true });
     }
+    onApplied?.(applyValues.seq);
   }, [applyValues?.seq, setValue]);
 
   const submit = handleSubmit(async ({ ops: nextOps, ...values }) => {

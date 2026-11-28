@@ -74,6 +74,7 @@ export function EventDetail({ id }: { id: string }) {
         ) : (
           <EventForm
             applyValues={applied}
+            onApplied={(seq) => setApplied((a) => (a?.seq === seq ? null : a))}
             event={current}
             ops={ops.data}
             status={announcement}

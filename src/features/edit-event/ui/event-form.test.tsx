@@ -91,3 +91,20 @@ test('가져온 제안을 폼에 병합해도 저장하지 않은 다른 입력�
   await waitFor(() => expect(onSave).toHaveBeenCalled());
   expect(onSave.mock.calls[0][0].public.name).toEqual({ value: '새 이름', confirmed: true });
 });
+
+test('제안을 채운 뒤 onApplied(seq)로 알려 부모가 한 번만 쓰게 한다', async () => {
+  const onApplied = vi.fn();
+  const event = makeEvent();
+  render(
+    <EventForm
+      event={event}
+      ops={ops}
+      onSave={vi.fn()}
+      applyValues={{ seq: 3, values: { venue: '예시홀' } }}
+      onApplied={onApplied}
+    />,
+  );
+  await waitFor(() => expect(screen.getByLabelText('장소')).toHaveValue('예시홀'));
+  expect(onApplied).toHaveBeenCalledTimes(1);
+  expect(onApplied).toHaveBeenCalledWith(3);
+});
