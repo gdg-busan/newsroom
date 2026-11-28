@@ -46,7 +46,7 @@
 ## 브랜치와 커밋
 
 - `main`은 보호 브랜치다. 작업은 `feat/…`, `fix/…`, `docs/…` 브랜치에서 하고 PR로 합친다. PR 생성, merge, 배포는 사용자 확인을 받은 뒤 한다.
-- 커밋 메시지는 `type(scope): 한국어 요약`이다. 요약은 명사형으로 끝내고 마침표를 찍지 않는다. AI 작성 표기(`Co-Authored-By` 등)는 넣지 않는다. lefthook `commit-msg`의 `no-ai-attribution` 검사가 이를 막는다.
+- 커밋 메시지는 `type(scope): 한국어 요약`이다. 요약은 명사형으로 끝내고 마침표를 찍지 않는다. AI 작성 표기(`Co-Authored-By` 등)는 넣지 않는다. lefthook `commit-msg`의 `conventional-subject`·`no-ai-attribution` 검사가 제목 형식과 AI 작성 표기를 확인한다.
 - `git add`는 경로를 지정해서 한다. lefthook의 커밋 전 검사(biome, typecheck)를 통과시켜 커밋한다.
 
 ## 구현 기준

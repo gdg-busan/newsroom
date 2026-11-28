@@ -12,3 +12,9 @@ commit-msg:
       run: >-
         if grep -qiE '^(co-authored-by:.*(claude|anthropic|openai|codex|copilot|gpt)|.*generated with \[?(claude|codex))' {1}; then
         echo 'AI 작성 표기는 커밋 메시지에 넣지 않습니다'; exit 1; fi
+    conventional-subject:
+      # 제목은 `type(scope): 한국어 요약`이다(docs/agents/development.md 「브랜치와 커밋」). merge·revert 커밋은 건너뛴다.
+      run: >-
+        head -1 {1} | grep -qE '^(Merge |Revert )' && exit 0;
+        head -1 {1} | grep -qE '^(feat|fix|docs|test|refactor|perf|chore|ci|build|style)\([a-z0-9/_-]+\)!?: [^ ]' ||
+        { echo '커밋 제목은 type(scope): 요약 형식이어야 합니다'; exit 1; }
