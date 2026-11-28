@@ -21,7 +21,7 @@ function init() {
   const db = getFirestore(app);
   const auth = getAuth(app);
   // 에뮬레이터 연결은 앱을 처음 만들 때 한 번만 한다(HMR에서 다시 연결하면 던진다).
-  if (isFirstInit && env.NEXT_PUBLIC_USE_EMULATORS) {
+  if (isFirstInit && env.NEXT_PUBLIC_USE_EMULATORS === '1') {
     connectFirestoreEmulator(db, 'localhost', 8080);
     connectAuthEmulator(auth, 'http://localhost:9099', { disableWarnings: true });
   }
