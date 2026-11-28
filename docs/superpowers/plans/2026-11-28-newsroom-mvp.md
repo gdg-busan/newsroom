@@ -502,7 +502,7 @@ test('만든 소식 글은 그 주 목요일 정오(서울)에 잡힌다', async
 ### Task 10: 카드 이미지와 글 미리보기
 
 **Files:**
-- Create: `src/shared/lib/cards/sign.server.ts`, `src/entities/post/ui/card-template.tsx`, `src/widgets/post-preview/`, `app/api/cards/[postId]/[slide]/route.tsx`, `public/fonts/Pretendard-Regular.otf`, `public/fonts/Pretendard-Bold.otf`, `public/fonts/LICENSE.txt`
+- Create: `src/shared/lib/cards/sign.server.ts`, `src/entities/post/ui/card-template.tsx`, `src/widgets/post-preview/`, `app/api/cards/[postId]/[slide]/route.tsx`, `src/entities/post/api/render-card.server.tsx`, `src/entities/post/ui/card-logo.tsx`, `public/fonts/{SourceHanSerifKR-Bold.otf,Pretendard-Regular.otf,GoogleSansCode-Regular.ttf}`와 각 `LICENSE-*.txt`
 - Test: `src/shared/lib/cards/sign.server.test.ts`, `app/api/cards/[postId]/[slide]/route.test.ts`, `src/widgets/post-preview/ui/post-preview.test.tsx`
 
 **Interfaces:**
@@ -515,7 +515,7 @@ test('만든 소식 글은 그 주 목요일 정오(서울)에 잡힌다', async
   - `PostPreview({ post, cardUrls }: { post: Post; cardUrls: string[] })` — 카드 목록(`ul`), 이미지 `alt`는 `slide.alt`, 카드마다 「N번 카드 이미지 받기」 링크(`download`), 「대체 텍스트 복사」, 캡션·스레드 본문 「복사」 버튼. 복사 결과는 `role="status"`로 알린다.
 
 - [ ] **Step 1: 실패하는 테스트를 쓴다.** 서명 왕복이 참, 다른 슬라이드 번호로 검증하면 거짓, 라우트가 서명 없이 403, 범위 밖 슬라이드 404, `PostPreview`의 모든 `img`가 `slide.alt`를 `alt`로 갖고 다운로드 링크 이름에 카드 번호가 있는지 검사한다.
-- [ ] **Step 2: FAIL 확인 → 구현 → PASS 확인.** `cardUrl`은 글 상세의 서버 컴포넌트에서 만들어 `PostPreview`에 넘긴다. 폰트는 Pretendard(SIL OFL)이고 라이선스 파일을 함께 커밋한다.
+- [ ] **Step 2: FAIL 확인 → 구현 → PASS 확인.** `cardUrl`은 글 상세의 서버 컴포넌트에서 만들어 `PostPreview`에 넘긴다. 카드 글꼴은 Satori가 가변 글꼴을 읽지 못해 정적 파일을 쓴다: Source Han Serif KR Bold(Adobe 2.003R), Pretendard Regular(공식 1.3.9), Google Sans Code Regular(google/fonts의 가변 파일을 `fonttools varLib.instancer wght=400`으로 고정). 모두 OFL이고 라이선스 파일을 함께 커밋한다. 글꼴은 서버 인스턴스마다 한 번 읽고(`outputFileTracingIncludes`로 Vercel 함수에 포함), 라우트는 `runtime = 'nodejs'`로 `sharp`를 쓴다. `Cache-Control`은 `posted`가 아니면 `private, max-age=0, no-store`, 게시 뒤에는 `public, max-age=31536000, immutable`이다. 글 상세(Task 11)의 서버 페이지가 슬라이드 0..4의 `cardUrl`을 만들어 넘기고 `PostPreview`는 앞의 `slides.length`개를 쓴다. 로고는 키트 파일이 들어올 때까지 글자 「GDG Busan」이고 `card-logo.tsx`만 바꾸면 된다. Satori가 `word-break: keep-all`에서 줄바꿈 문자를 공백으로 읽어 제목의 줄바꿈은 공백으로 합치고 본문은 문단마다 따로 그린다.
 - [ ] **Step 3: 한글 줄바꿈과 긴 제목이 카드 안에 들어가는지 브라우저로 확인한다.**
 - [ ] **Step 4: 커밋** `feat(posts): 카드 이미지와 글 미리보기 추가`
 
