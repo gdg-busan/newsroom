@@ -3,6 +3,7 @@ import { describe, expect, test, vi } from 'vitest';
 import { z } from 'zod';
 import {
   BudgetExceededError,
+  ClaudeContinuationLimitError,
   ClaudeFormatError,
   ClaudeRefusalError,
   createClaudeCaller,
@@ -143,5 +144,70 @@ describe('createClaudeCaller', () => {
     expect(record).toHaveBeenCalledWith(
       expect.objectContaining({ inputTokens: 300, outputTokens: 30, webSearches: 3 }),
     );
+  });
+
+  test('이어 요청 중 SDK 오류가 나도 앞 턴 사용량을 한 건 기록하고 원래 오류를 던진다', async () => {
+    const boom = new Error('429');
+    const fake = fakeAnthropic({
+      stop_reason: 'pause_turn',
+      content: [{ type: 'server_tool_use', id: 't', name: 'web_search', input: {} }],
+      usage: { input_tokens: 100, output_tokens: 10, server_tool_use: { web_search_requests: 2 } },
+    });
+    fake.create.mockImplementationOnce(fake.create.getMockImplementation() as never);
+    fake.create.mockRejectedValueOnce(boom);
+    const record = vi.fn();
+    const caller = createClaudeCaller({
+      anthropic: fake.client,
+      recordUsage: record,
+      getSpentAndCap: room,
+    });
+    await expect(caller.structured(opts)).rejects.toBe(boom);
+    expect(record).toHaveBeenCalledOnce();
+    expect(record).toHaveBeenCalledWith(
+      expect.objectContaining({ inputTokens: 100, outputTokens: 10, webSearches: 2 }),
+    );
+  });
+
+  test('pause_turn이 한도를 넘으면 ClaudeContinuationLimitError이고 사용량은 한 건이다', async () => {
+    const pause = {
+      stop_reason: 'pause_turn',
+      content: [text('검색 중')],
+      usage: { input_tokens: 1, output_tokens: 1 },
+    };
+    const fake = fakeAnthropic(pause, pause, pause, pause, pause, pause);
+    const record = vi.fn();
+    const caller = createClaudeCaller({
+      anthropic: fake.client,
+      recordUsage: record,
+      getSpentAndCap: room,
+    });
+    await expect(caller.structured(opts)).rejects.toBeInstanceOf(ClaudeContinuationLimitError);
+    expect(record).toHaveBeenCalledOnce();
+    expect(record).toHaveBeenCalledWith(expect.objectContaining({ inputTokens: 6 }));
+  });
+
+  test('max_tokens로 잘린 응답은 오류 메시지에 max_tokens를 밝힌다', async () => {
+    const fake = fakeAnthropic({ stop_reason: 'max_tokens', content: [text('{"a":')] });
+    const caller = createClaudeCaller({
+      anthropic: fake.client,
+      recordUsage: vi.fn(),
+      getSpentAndCap: room,
+    });
+    const err = await caller.structured(opts).catch((e) => e);
+    expect(err).toBeInstanceOf(ClaudeFormatError);
+    expect(err.message).toContain('max_tokens');
+  });
+
+  test('사용량 기록이 실패해도 성공한 결과는 돌려준다', async () => {
+    const fake = fakeAnthropic({ stop_reason: 'end_turn', content: [text('{"a":3}')] });
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const caller = createClaudeCaller({
+      anthropic: fake.client,
+      recordUsage: vi.fn().mockRejectedValue(new Error('firestore down')),
+      getSpentAndCap: room,
+    });
+    await expect(caller.structured(opts)).resolves.toEqual({ a: 3 });
+    expect(spy).toHaveBeenCalled();
+    spy.mockRestore();
   });
 });

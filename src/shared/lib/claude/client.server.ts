@@ -12,6 +12,7 @@ const MAX_CONTINUATIONS = 5;
 export class ClaudeRefusalError extends Error {}
 export class ClaudeFormatError extends Error {}
 export class BudgetExceededError extends Error {}
+export class ClaudeContinuationLimitError extends Error {}
 
 export interface ClaudeCaller {
   structured<T>(opts: {
@@ -44,35 +45,58 @@ export function createClaudeCaller({ anthropic, recordUsage, getSpentAndCap }: D
       const { schema: jsonSchema } = zodOutputFormat(schema);
       const messages: Anthropic.Beta.BetaMessageParam[] = [{ role: 'user', content: prompt }];
       const used = { inputTokens: 0, outputTokens: 0, webSearches: 0 };
-      let response: Anthropic.Beta.BetaMessage;
+      let response: Anthropic.Beta.BetaMessage | undefined;
+      let turns = 0;
 
-      for (let turn = 0; ; turn++) {
-        response = await anthropic.beta.messages.create({
-          model: MODEL,
-          max_tokens: 16000,
-          system,
-          messages,
-          tools: tools as Anthropic.Beta.BetaToolUnion[] | undefined,
-          output_config: { format: { type: 'json_schema', schema: jsonSchema }, effort },
-          fallbacks: 'default',
-          betas: [FALLBACK_BETA],
-        });
-        used.inputTokens += response.usage.input_tokens;
-        used.outputTokens += response.usage.output_tokens;
-        used.webSearches += response.usage.server_tool_use?.web_search_requests ?? 0;
-        if (response.stop_reason !== 'pause_turn' || turn >= MAX_CONTINUATIONS) break;
-        messages.push({ role: 'assistant', content: response.content });
+      try {
+        for (; turns <= MAX_CONTINUATIONS; ) {
+          response = await anthropic.beta.messages.create({
+            model: MODEL,
+            max_tokens: 16000,
+            system,
+            messages,
+            tools: tools as Anthropic.Beta.BetaToolUnion[] | undefined,
+            output_config: { format: { type: 'json_schema', schema: jsonSchema }, effort },
+            fallbacks: 'default',
+            betas: [FALLBACK_BETA],
+          });
+          turns++;
+          used.inputTokens += response.usage.input_tokens;
+          used.outputTokens += response.usage.output_tokens;
+          used.webSearches += response.usage.server_tool_use?.web_search_requests ?? 0;
+          if (response.stop_reason !== 'pause_turn') break;
+          messages.push({ role: 'assistant', content: response.content });
+        }
+      } finally {
+        // 도중에 오류가 나도 이미 청구된 턴은 한도에 반영한다. 기록 실패가 결과나 원래 오류를 가리지 않게 한다.
+        if (turns > 0) {
+          try {
+            await recordUsage({
+              at: new Date().toISOString(),
+              kind,
+              ...used,
+              costUsd: costUsd(used),
+            });
+          } catch (e) {
+            console.error('Claude 사용량 기록 실패', { kind, ...used }, e);
+          }
+        }
       }
 
-      await recordUsage({ at: new Date().toISOString(), kind, ...used, costUsd: costUsd(used) });
-
+      if (!response) throw new ClaudeFormatError('Claude 응답이 없습니다');
       if (response.stop_reason === 'refusal')
         throw new ClaudeRefusalError('Claude가 요청을 거부했습니다');
+      if (response.stop_reason === 'pause_turn') {
+        throw new ClaudeContinuationLimitError(
+          `이어 요청 ${MAX_CONTINUATIONS}회를 넘어도 응답이 끝나지 않았습니다`,
+        );
+      }
       const last = response.content.findLast((b) => b.type === 'text');
       try {
         return schema.parse(JSON.parse(last?.type === 'text' ? last.text : ''));
       } catch (cause) {
-        throw new ClaudeFormatError('Claude 응답이 스키마와 맞지 않습니다', { cause });
+        const why = response.stop_reason === 'max_tokens' ? ' (max_tokens에서 잘림)' : '';
+        throw new ClaudeFormatError(`Claude 응답이 스키마와 맞지 않습니다${why}`, { cause });
       }
     },
   };
