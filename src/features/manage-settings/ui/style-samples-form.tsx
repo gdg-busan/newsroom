@@ -1,14 +1,10 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useId, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { z } from 'zod';
-import {
-  STYLE_SAMPLE_MAX_CHARS,
-  type StyleSample,
-  styleSampleSchema,
-} from '@/entities/style-sample';
+import { type StyleSample, styleSampleSchema } from '@/entities/style-sample';
 import { Button } from '@/shared/ui/button';
 import { ConfirmAction } from '@/shared/ui/confirm-action';
 import { ErrorText } from '@/shared/ui/error-text';
@@ -18,25 +14,29 @@ import { Textarea } from '@/shared/ui/textarea';
 
 const CHANNEL_LABELS = { instagram: 'Instagram', threads: 'Threads' } as const;
 
-const formSchema = z.object({
-  channel: styleSampleSchema.shape.channel,
-  text: z
-    .string()
-    .trim()
-    .min(1, '본문을 붙여 넣어 주세요')
-    .max(STYLE_SAMPLE_MAX_CHARS, `본문은 ${STYLE_SAMPLE_MAX_CHARS}자까지 넣을 수 있습니다`),
-});
-type FormValues = z.infer<typeof formSchema>;
+const makeSchema = (maxChars: number) =>
+  z.object({
+    channel: styleSampleSchema.shape.channel,
+    text: z
+      .string()
+      .trim()
+      .min(1, '본문을 붙여 넣어 주세요')
+      .max(maxChars, `본문은 ${maxChars}자까지 넣을 수 있습니다`),
+  });
+type FormValues = z.infer<ReturnType<typeof makeSchema>>;
 
 type Props = {
   samples: StyleSample[];
+  /** 설정의 `styleSampleMaxChars`. */
+  maxChars: number;
   onAdd: (sample: Pick<StyleSample, 'channel' | 'text'>) => Promise<void> | void;
   onDelete: (id: string) => Promise<void> | void;
 };
 
 /** 설정의 「문체 샘플」. 채널을 고르고 예전 글 본문을 붙여 넣는다. */
-export function StyleSamplesForm({ samples, onAdd, onDelete }: Props) {
+export function StyleSamplesForm({ samples, maxChars, onAdd, onDelete }: Props) {
   const uid = useId();
+  const schema = useMemo(() => makeSchema(maxChars), [maxChars]);
   const [failed, setFailed] = useState<string | null>(null);
   const {
     register,
@@ -47,7 +47,7 @@ export function StyleSamplesForm({ samples, onAdd, onDelete }: Props) {
     setError,
     formState: { errors, isSubmitting },
   } = useForm<FormValues>({
-    resolver: zodResolver(formSchema),
+    resolver: zodResolver(schema),
     defaultValues: { channel: 'instagram', text: '' },
   });
 
@@ -129,7 +129,7 @@ export function StyleSamplesForm({ samples, onAdd, onDelete }: Props) {
           {...register('text')}
         />
         <p id={`${textId}-count`} className="text-[13px] text-muted">
-          {length} / {STYLE_SAMPLE_MAX_CHARS}자
+          {length} / {maxChars}자
         </p>
         <div role="alert">
           {errors.text && <ErrorText id={errorId}>{errors.text.message}</ErrorText>}

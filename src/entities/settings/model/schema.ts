@@ -17,5 +17,9 @@ export const settingsSchema = z.object({
   bannedPhrases: z.array(z.string()),
   newsDomains: z.array(z.string()),
   monthlyCapUsd: z.number().default(100),
+  /** 항목별 검증은 `effectiveLimits`가 읽을 때 한다. */
+  limits: z.record(z.string(), z.unknown()).optional().catch(undefined),
+  /** 항목별 검증은 `effectiveAutoSchedule`이 읽을 때 한다. */
+  autoSchedule: z.record(z.string(), z.unknown()).optional().catch(undefined),
 });
 export type Settings = z.infer<typeof settingsSchema>;

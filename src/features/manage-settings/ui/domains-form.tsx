@@ -7,6 +7,7 @@ const checkHostname = (d: string) =>
   HOSTNAME.test(d) ? undefined : '도메인만 적어 주세요(https://나 경로 없이)';
 
 export function DomainsForm(props: {
+  maxItems: number;
   values: string[];
   onSave: (v: string[]) => Promise<void> | void;
 }) {
@@ -16,7 +17,6 @@ export function DomainsForm(props: {
       title="소식 출처"
       label="소식 출처 도메인"
       hint="한 줄에 하나씩 적습니다. 주간 소식은 이 도메인에서만 찾습니다. 비워 두면 기본 도메인을 씁니다. 예: blog.google"
-      maxItems={100}
       checkItem={checkHostname}
       {...props}
     />

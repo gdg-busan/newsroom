@@ -9,7 +9,9 @@ const samples = [{ id: 's1', channel: 'threads' as const, text: '첫 샘플' }];
 test('삭제는 두 단계다: 「정말 삭제」에 포커스가 가고 Escape로 취소한다', async () => {
   const user = userEvent.setup();
   const onDelete = vi.fn().mockResolvedValue(undefined);
-  render(<StyleSamplesForm samples={samples} onAdd={vi.fn()} onDelete={onDelete} />);
+  render(
+    <StyleSamplesForm samples={samples} maxChars={4000} onAdd={vi.fn()} onDelete={onDelete} />,
+  );
   await user.click(screen.getByRole('button', { name: /샘플 삭제/ }));
   expect(onDelete).not.toHaveBeenCalled();
   const confirm = screen.getByRole('button', { name: '정말 삭제' });
@@ -26,6 +28,7 @@ test('삭제 실패는 해당 항목 옆에 보인다', async () => {
   render(
     <StyleSamplesForm
       samples={samples}
+      maxChars={4000}
       onAdd={vi.fn()}
       onDelete={vi.fn().mockRejectedValue(new Error('x'))}
     />,
@@ -38,7 +41,7 @@ test('삭제 실패는 해당 항목 옆에 보인다', async () => {
 test('본문은 4000자까지이고 글자 수를 보인다', async () => {
   const user = userEvent.setup();
   const onAdd = vi.fn();
-  render(<StyleSamplesForm samples={[]} onAdd={onAdd} onDelete={vi.fn()} />);
+  render(<StyleSamplesForm samples={[]} maxChars={4000} onAdd={onAdd} onDelete={vi.fn()} />);
   const box = screen.getByLabelText('샘플 본문');
   await user.click(box);
   await user.paste('가'.repeat(4001));
@@ -46,4 +49,16 @@ test('본문은 4000자까지이고 글자 수를 보인다', async () => {
   await user.click(screen.getByRole('button', { name: '샘플 추가' }));
   expect(onAdd).not.toHaveBeenCalled();
   expect(await screen.findByRole('alert')).toHaveTextContent('4000자');
+});
+
+test('샘플 길이 한도는 설정 값을 따른다', async () => {
+  const user = userEvent.setup();
+  const onAdd = vi.fn().mockResolvedValue(undefined);
+  render(<StyleSamplesForm samples={[]} maxChars={1000} onAdd={onAdd} onDelete={vi.fn()} />);
+  expect(screen.getByText('0 / 1000자')).toBeInTheDocument();
+  await user.click(screen.getByLabelText('샘플 본문'));
+  await user.paste('가'.repeat(1001));
+  await user.click(screen.getByRole('button', { name: '샘플 추가' }));
+  expect(onAdd).not.toHaveBeenCalled();
+  expect(await screen.findByRole('alert')).toHaveTextContent('1000자까지');
 });

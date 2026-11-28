@@ -76,6 +76,12 @@ test('지시가 비어 있거나 500자를 넘으면 400이다', async () => {
   expect(mocks.structured).not.toHaveBeenCalled();
 });
 
+test('다시 쓰기 지시 한도는 설정을 따른다', async () => {
+  store().set('config/settings', { limits: { reviseInstructionMaxChars: 100 } });
+  expect((await call({ ...ok, instruction: 'a'.repeat(101) })).status).toBe(400);
+  expect((await call({ ...ok, instruction: 'a'.repeat(100) })).status).toBe(200);
+});
+
 test('글에 없는 카드 번호는 400이다', async () => {
   expect((await call({ ...ok, scope: { kind: 'slide', index: 3 } })).status).toBe(400);
 });

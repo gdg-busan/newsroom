@@ -5,6 +5,8 @@ import { collection, onSnapshot, query, where } from 'firebase/firestore';
 import {
   addToAllowlist,
   removeFromAllowlist,
+  saveAutoSchedule,
+  saveLimits,
   saveSettingsSection,
   subscribeSettings,
 } from '@/entities/settings';
@@ -46,6 +48,8 @@ export const useSettingsActions = () => ({
   addAllowlist: useMutation({ mutationFn: addToAllowlist }).mutateAsync,
   removeAllowlist: useMutation({ mutationFn: removeFromAllowlist }).mutateAsync,
   saveSection: useMutation({ mutationFn: saveSettingsSection }).mutateAsync,
+  saveLimits: useMutation({ mutationFn: saveLimits }).mutateAsync,
+  saveAutoSchedule: useMutation({ mutationFn: saveAutoSchedule }).mutateAsync,
   addSample: useMutation({ mutationFn: addStyleSample }).mutateAsync,
   deleteSample: useMutation({ mutationFn: deleteStyleSample }).mutateAsync,
 });

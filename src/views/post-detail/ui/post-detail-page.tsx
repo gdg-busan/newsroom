@@ -12,7 +12,7 @@ import {
   STAGE_LABELS,
   subscribePost,
 } from '@/entities/post';
-import { getSettings } from '@/entities/settings';
+import { effectiveLimits, getSettings } from '@/entities/settings';
 import { useRequestGeneration } from '@/features/generate-post';
 import { useMetaConnection } from '@/features/manage-settings';
 import {
@@ -112,7 +112,13 @@ function PostDetail({ post, cardUrls }: { post: Post; cardUrls: string[] }) {
       <div className="grid gap-x-8 gap-y-10 lg:grid-cols-12">
         <div className="grid content-start gap-10 lg:col-span-8">
           <PostPreview post={post} cardUrls={cardUrls} />
-          {post.content && <RevisePanel post={post} bannedPhrases={settings.data?.bannedPhrases} />}
+          {post.content && (
+            <RevisePanel
+              post={post}
+              bannedPhrases={settings.data?.bannedPhrases}
+              maxChars={effectiveLimits(settings.data).reviseInstructionMaxChars}
+            />
+          )}
           {post.content && (
             <PostEditor
               content={post.content}
