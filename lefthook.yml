@@ -4,3 +4,11 @@ pre-commit:
       run: pnpm biome check --staged --no-errors-on-unmatched
     typecheck:
       run: pnpm typecheck
+
+commit-msg:
+  commands:
+    no-ai-attribution:
+      # 커밋 메시지에 AI 작성 표기를 넣지 않는다(docs/agents/development.md 「브랜치와 커밋」).
+      run: >-
+        if grep -qiE '^(co-authored-by:.*(claude|anthropic|openai|codex|copilot|gpt)|.*generated with \[?(claude|codex))' {1}; then
+        echo 'AI 작성 표기는 커밋 메시지에 넣지 않습니다'; exit 1; fi
