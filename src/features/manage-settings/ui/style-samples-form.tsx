@@ -10,6 +10,7 @@ import {
   styleSampleSchema,
 } from '@/entities/style-sample';
 import { Button } from '@/shared/ui/button';
+import { ConfirmAction } from '@/shared/ui/confirm-action';
 import { ErrorText } from '@/shared/ui/error-text';
 import { Label } from '@/shared/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select';
@@ -36,7 +37,6 @@ type Props = {
 /** 설정의 「문체 샘플」. 채널을 고르고 예전 글 본문을 붙여 넣는다. */
 export function StyleSamplesForm({ samples, onAdd, onDelete }: Props) {
   const uid = useId();
-  const [confirming, setConfirming] = useState<string | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const {
     register,
@@ -60,12 +60,6 @@ export function StyleSamplesForm({ samples, onAdd, onDelete }: Props) {
     }
   }
 
-  function cancel(id: string) {
-    setConfirming(null);
-    // 「삭제」 버튼이 다시 그려진 뒤 포커스를 돌려준다.
-    setTimeout(() => document.getElementById(`${uid}-del-${id}`)?.focus(), 0);
-  }
-
   async function remove(id: string) {
     setFailed(null);
     try {
@@ -73,7 +67,6 @@ export function StyleSamplesForm({ samples, onAdd, onDelete }: Props) {
     } catch {
       setFailed(id);
     }
-    setConfirming(null);
   }
 
   const length = watch('text').length;
@@ -89,41 +82,15 @@ export function StyleSamplesForm({ samples, onAdd, onDelete }: Props) {
       ) : (
         <ul className="grid gap-3">
           {samples.map((s) => (
-            <li
-              key={s.id}
-              className="grid gap-1.5 border-t border-line pt-3"
-              onKeyDown={(e) => e.key === 'Escape' && confirming === s.id && cancel(s.id)}
-            >
+            <li key={s.id} className="grid gap-1.5 border-t border-line pt-3">
               <p className="text-[13px] font-semibold">{CHANNEL_LABELS[s.channel]}</p>
               <p className="max-w-prose whitespace-pre-wrap text-sm">{s.text}</p>
-              {confirming === s.id ? (
-                <div className="flex flex-wrap gap-2">
-                  <Button
-                    type="button"
-                    variant="destructive"
-                    size="sm"
-                    autoFocus
-                    onClick={() => remove(s.id)}
-                  >
-                    정말 삭제
-                  </Button>
-                  <Button type="button" variant="outline" size="sm" onClick={() => cancel(s.id)}>
-                    취소
-                  </Button>
-                </div>
-              ) : (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="w-fit"
-                  id={`${uid}-del-${s.id}`}
-                  aria-label={`${CHANNEL_LABELS[s.channel]} 샘플 삭제: ${s.text.slice(0, 20)}`}
-                  onClick={() => setConfirming(s.id)}
-                >
-                  삭제
-                </Button>
-              )}
+              <ConfirmAction
+                label="삭제"
+                triggerLabel={`${CHANNEL_LABELS[s.channel]} 샘플 삭제: ${s.text.slice(0, 20)}`}
+                className="w-fit"
+                onConfirm={() => remove(s.id)}
+              />
               <div role="alert">
                 {failed === s.id && (
                   <ErrorText>샘플을 삭제하지 못했습니다. 다시 시도해 주세요</ErrorText>
