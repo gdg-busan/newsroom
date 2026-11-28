@@ -5,11 +5,13 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { createEvent, type Event, initialSchedule, subscribeEvents } from '@/entities/event';
 import { effectiveAutoSchedule, getSettings } from '@/entities/settings';
+import { isDateString } from '@/shared/lib/date';
 import { useFirestoreQuery } from '@/shared/lib/query';
 import { Button } from '@/shared/ui/button';
 import { EmptyState } from '@/shared/ui/empty-state';
 import { ErrorState } from '@/shared/ui/error-state';
 import { ErrorText } from '@/shared/ui/error-text';
+import { EVENT_TONES } from '@/shared/ui/event-color';
 import { Skeleton } from '@/shared/ui/skeleton';
 
 export function EventsListPage() {
@@ -29,13 +31,15 @@ export function EventsListPage() {
   }
 
   return (
-    <div className="grid max-w-3xl gap-6">
-      <h1>행사</h1>
-      <div className="flex items-center gap-4">
-        <Button type="button" onClick={onCreate}>
-          새 행사
-        </Button>
-        <Link href="/meetings/new">새 회의</Link>
+    <div className="grid gap-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1>행사</h1>
+        <div className="flex items-center gap-4">
+          <Link href="/meetings/new">새 회의</Link>
+          <Button type="button" onClick={onCreate}>
+            새 행사
+          </Button>
+        </div>
       </div>
       {error && <ErrorText role="alert">{error}</ErrorText>}
       {events.isError ? (
@@ -57,13 +61,39 @@ export function EventsListPage() {
         />
       ) : (
         <ul className="border-b border-line">
-          {events.data.map((e) => (
-            <li key={e.id} className="border-t border-line py-3">
-              <Link href={`/events/${e.id}`} data-plain className="font-semibold hover:underline">
-                {e.title}
-              </Link>
-            </li>
-          ))}
+          {events.data.map((e) => {
+            const date = e.public.date.value;
+            const tone = EVENT_TONES[e.color];
+            return (
+              <li
+                key={e.id}
+                className="grid gap-x-6 gap-y-1 border-t border-line py-3 sm:grid-cols-[7rem_minmax(0,1fr)_minmax(0,16rem)] sm:items-center"
+              >
+                <span className="font-mono text-[13px] text-muted tabular-nums">
+                  {isDateString(date) ? (
+                    <time dateTime={date}>{date.replaceAll('-', '.')}</time>
+                  ) : (
+                    <span className="font-sans">날짜 미정</span>
+                  )}
+                </span>
+                <span className="flex min-w-0 items-center gap-2">
+                  <span
+                    aria-hidden="true"
+                    className="size-4 shrink-0 rounded-[4px] border"
+                    style={{ backgroundColor: tone.pastel, borderColor: tone.core }}
+                  />
+                  <Link
+                    href={`/events/${e.id}`}
+                    data-plain
+                    className="min-w-0 font-semibold hover:underline"
+                  >
+                    {e.title}
+                  </Link>
+                </span>
+                <span className="min-w-0 truncate text-sm text-muted">{e.public.venue.value}</span>
+              </li>
+            );
+          })}
         </ul>
       )}
     </div>
