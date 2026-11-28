@@ -37,11 +37,14 @@ export const githubDispatchToken = required('GITHUB_DISPATCH_TOKEN');
 export const appBaseUrl = required('APP_BASE_URL');
 
 /**
- * GitHub API 주소. 기본은 `https://api.github.com`이고, E2E는 dispatch를 받는 로컬 가짜 서버를 준다.
- * GitHub Actions 실행기도 같은 이름(`GITHUB_API_URL`)으로 이 값을 넣는다.
+ * GitHub API 주소. dispatch 토큰을 이 주소로 보내므로 평소에는 `https://api.github.com`으로 고정한다.
+ * 에뮬레이터 실행(`NEXT_PUBLIC_USE_EMULATORS=1`, E2E)에서만 `GITHUB_API_URL`(가짜 서버)을 따른다.
  */
-export const githubApiUrl = (): string =>
-  (process.env.GITHUB_API_URL || 'https://api.github.com').replace(/\/+$/, '');
+export const githubApiUrl = (): string => {
+  const override = process.env.GITHUB_API_URL;
+  if (process.env.NEXT_PUBLIC_USE_EMULATORS !== '1' || !override) return 'https://api.github.com';
+  return override.replace(/\/+$/, '');
+};
 
 /** 티켓타코 API 키. 없으면 `null`이고 연동 기능은 꺼진다. */
 // 다른 서버 변수가 없어도 읽는다. 키가 없는 실행에서 연동을 건너뛰기 위해서다.
