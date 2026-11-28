@@ -81,5 +81,5 @@ test('행사 글은 그 단계 글이 이미 있으면 새로 요청하지 않�
   );
   await choose(user, '단계', '회고');
   await user.click(screen.getByRole('button', { name: 'AI로 쓰기' }));
-  expect(onSubmit).toHaveBeenCalledWith({ eventId: 'e1', stage: 'review' });
+  expect(onSubmit).toHaveBeenCalledWith({ eventId: 'e1', stage: 'review', onlyIfMissing: true });
 });

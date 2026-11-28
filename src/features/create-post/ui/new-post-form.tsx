@@ -23,7 +23,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Textarea } from '@/shared/ui/textarea';
 
 export type NewPostRequest =
-  | { eventId: string; stage: EventStage; instruction?: string }
+  | { eventId: string; stage: EventStage; onlyIfMissing: true; instruction?: string }
   | { kind: StandaloneKind; memo?: string; instruction?: string; desiredAt?: string };
 
 const KIND_HELP: Record<PostKind, string> = {
@@ -82,7 +82,7 @@ export function NewPostForm({
     if (Object.keys(errors).length || existing) return;
 
     const extra = instruction.trim() ? { instruction: instruction.trim() } : {};
-    if (kind === 'event') return onSubmit({ eventId, stage, ...extra });
+    if (kind === 'event') return onSubmit({ eventId, stage, onlyIfMissing: true, ...extra });
     const [date, time] = desiredAt.split('T');
     onSubmit({
       kind,
