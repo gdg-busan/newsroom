@@ -44,7 +44,7 @@ pnpm exec firebase emulators:start --only auth,firestore --project demo-newsroom
 | `TICKETA_API_KEY`                                                        | Vercel, Actions  | 티켓타코 API 키. 없으면 연동이 꺼진다                     |
 | `TICKETA_WEBHOOK_SECRET`                                                 | Vercel           | 임의 값(`openssl rand -hex 32`). 없으면 웹훅 경로는 404다 |
 
-Meta(Instagram·Threads) 토큰은 환경 변수가 아니라 앱의 「설정 → Meta 연결」 화면에 넣는다. Firestore `system/meta`에 저장된다.
+Meta(Instagram·Threads) 토큰은 환경 변수가 아니라 Firestore `system/meta`에 저장한다. 개발 담당이 아래 5번 순서로 한 번 넣고, 운영진은 아무것도 하지 않는다. 「설정 → Meta 연결」은 상태만 보여 준다.
 
 ## 테스트
 
@@ -71,7 +71,16 @@ GDG 공용 계정으로 만든다. 새로 설정하는 순서는 다음과 같�
 5. **Meta**: 비즈니스 포트폴리오 아래에 Meta 앱을 만든다(무료, 인증 없음).
    - Instagram: 로그인 구성에서 「Instagram API(통합 로그인)」를 고르고 GDG 계정을 Instagram 테스터로 추가한다. 대시보드에서 토큰을 발급하고 Instagram 계정 ID를 확인한다. 이 토큰은 `graph.facebook.com`에서 쓰며 만료되지 않는다.
    - Threads: GDG 계정을 Threads 테스터로 추가하고 Threads 앱의 「설정 → 웹사이트 권한 → 초대」에서 수락한다. 「사용자 토큰 생성기」로 장기 토큰(60일)을 받는다.
-   - 두 토큰과 계정 ID를 앱의 「설정 → Meta 연결」에 붙여 넣는다.
+   - 두 토큰을 각각 파일에 저장하고(셸 기록에 남지 않게 명령줄 값으로 넣지 않는다) 서버 스크립트로 한 번 넣는다. `FIREBASE_SERVICE_ACCOUNT_JSON`이 환경에 있어야 한다.
+
+     ```sh
+     pnpm exec tsx scripts/connect-meta.ts \
+       --instagram-token-file <파일> --instagram-account-id <숫자 ID> \
+       --threads-token-file <파일>
+     ```
+
+     두 계정의 username이 `--expect-username`(기본 `gdg_busan`, 대소문자 무시)과 다르면 아무것도 저장하지 않고 종료 코드 1로 끝난다. 하나만 넣어도 된다. 출력은 플랫폼·username·만료뿐이다. 끝나면 토큰 파일을 지운다.
+   - 이후 Threads는 주간 작업이 갱신하고 Instagram은 만료되지 않는다.
 
 알려진 제약: `pnpm-workspace.yaml`의 overrides로 `firebase-admin`의 `jwks-rsa`를 3.2.2에 고정했다. 4.x는 Vercel 함수에서 `ERR_REQUIRE_ESM`으로 서버 API가 모두 실패한다.
 
