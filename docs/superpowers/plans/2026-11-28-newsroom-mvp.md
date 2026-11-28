@@ -411,7 +411,7 @@ test('제목을 그대로 쓴 대체 텍스트를 찾는다', () => {
 ### Task 8: 행사 글 생성 작업
 
 **Files:**
-- Create: `src/features/generate-post/model/material.ts`, `src/features/generate-post/api/run-generation.server.ts`, `src/features/generate-post/api/request-generation.server.ts`, `src/features/generate-post/api/use-request-generation.ts`, `src/features/generate-post/ui/stage-posts.tsx`, `src/entities/post/api/post-repo.ts`, `app/api/posts/generate/route.ts`, `scripts/run-generation.ts`, `.github/workflows/generate.yml`
+- Create: `src/features/generate-post/model/material.ts`, `src/features/generate-post/api/run-generation.server.ts`, `src/features/generate-post/api/request-generation.server.ts`, `src/features/generate-post/api/use-request-generation.ts`, `src/features/generate-post/ui/stage-posts.tsx`, `src/entities/post/api/post-repo.ts`, `app/api/posts/generate/route.ts`, `scripts/run-generation.ts`, `.github/workflows/generate.yml`(`permissions: contents: read`)
 - Test: `src/features/generate-post/model/material.test.ts`, `src/features/generate-post/api/run-generation.server.test.ts`, `app/api/posts/generate/route.test.ts`, `src/features/generate-post/ui/stage-posts.test.tsx`
 
 **Interfaces:**
@@ -419,10 +419,11 @@ test('제목을 그대로 쓴 대체 텍스트를 찾는다', () => {
 - Produces:
   - `buildEventMaterial(event: Event, stage: EventStage): { material: string; info: Partial<Record<PublicFieldKey,string>>; usedFields: PublicFieldKey[] }` — `info`는 `confirmedPublicInfo`, `material`은 단계 이름·`purpose`·(`review`일 때만) `retro`·`surveySummary`. `EventOps`는 인자로 받지 않는다.
   - `post-repo.ts`: `subscribePosts(filter: { eventId?: string; month?: string })`, `subscribePost(id)`, `updatePost(id, patch)`
-  - `requestGeneration(input: { eventId: string; stage: EventStage; postId?: string; operatorMemo?: string }, deps): Promise<{ postId: string }>` — 글 문서를 `status: 'generating'`으로 만들거나 바꾸고 GitHub API `POST /repos/gdg-busan/newsroom/actions/workflows/generate.yml/dispatches`(`ref: 'main'`, `inputs.postId`)를 부른다.
-  - `POST /api/posts/generate` → `202 { postId }`
-  - `runGeneration(postId: string, deps): Promise<void>` — 성공하면 `content`·`issues`·`usedFields`를 쓰고 `status: 'draft'`, `error: null`. 실패하면 기존 `content`를 그대로 두고 `status: 'failed'`, `error`에 사유를 쓴다.
-  - `StagePosts({ event })` — 단계별 글 상태와 버튼
+  - `requestGeneration(input: { eventId: string; stage: EventStage; postId?: string; operatorMemo?: string }, deps): Promise<{ postId: string }>` — 글 ID는 `${eventId}__${stage}`로 고정이다(행사·단계마다 글 하나). `postId`를 주면 이 값과 같아야 하고, 행사가 없거나 다르면 `GenerationTargetError`다. 글 문서를 트랜잭션 안에서 `status: 'generating'`, `generationStartedAt`(ISO)으로 만들거나 바꾸고(기존 `content`는 지우지 않는다) GitHub API `POST /repos/gdg-busan/newsroom/actions/workflows/generate.yml/dispatches`(`ref: 'main'`, `inputs.postId`)를 부른다. `generating`이고 `generationStartedAt`이 35분 이내면 `GenerationConflictError`다. 35분을 넘기거나 시작 시각이 없으면 멈춘 작업(`isStaleGeneration`)으로 보고 다시 요청할 수 있다. dispatch가 실패하면 이전 상태(멈춘 작업이었으면 `failed`)로 되돌리고 `error`를 남긴다.
+  - `POST /api/posts/generate` → `202 { postId }`. 오류: 401·400(잘못된 요청)·404(행사·글 없음)·409(작업 중)·502(dispatch 실패)
+  - 환경 변수: Actions worker는 `FIREBASE_SERVICE_ACCOUNT_JSON`·`ANTHROPIC_API_KEY`만 받는다. `serverEnv()`는 `CARD_SIGNING_SECRET`·`GITHUB_DISPATCH_TOKEN`·`APP_BASE_URL`을 optional로 읽고, 쓰는 쪽은 `env.server.ts`의 `cardSigningSecret()`·`githubDispatchToken()`·`appBaseUrl()`로 받아 없으면 바로 던진다.
+  - `runGeneration(postId: string, deps): Promise<void>` — 성공하면 `content`·`issues`·`usedFields`를 쓰고 `status: 'draft'`, `error: null`, `generationStartedAt: null`. 실패하면 기존 `content`를 그대로 두고 `status: 'failed'`, `error`에 사유를 쓴다.
+  - `StagePosts({ event })` — 단계별 글 상태와 버튼. 멈춘 작업이면 「작업이 멈춘 것 같습니다. 다시 만들 수 있습니다」를 보이고 버튼을 다시 연다. 메모 입력의 이름은 「{단계} 운영진 메모(선택)」이다.
 
 - [ ] **Step 1: 실패하는 재료 테스트를 쓴다.**
 
