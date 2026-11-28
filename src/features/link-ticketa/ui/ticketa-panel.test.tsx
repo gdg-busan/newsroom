@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
 import { afterEach, beforeAll, expect, test, vi } from 'vitest';
 import { makeEvent } from '@/entities/event';
 
@@ -98,7 +99,55 @@ test('행사를 골라 연결한다', async () => {
   const user = userEvent.setup();
   await user.click(await screen.findByRole('combobox', { name: '티켓타코 행사 선택' }));
   await user.click(await screen.findByRole('option', { name: /예시 행사/ }));
+  expect(onLink).not.toHaveBeenCalled();
+  await user.click(screen.getByRole('button', { name: '연결' }));
   expect(onLink).toHaveBeenCalledWith('t1');
+});
+
+const linkedEvent = () =>
+  makeEvent({}, { ticketa: { eventId: 't1', registeredCount: 5, syncedAt: null } });
+
+test('연결 해제는 같은 자리에서 한 번 더 확인하고 Escape로 취소한다', async () => {
+  stubApi({ events: { events: [{ id: 't1', title: '예시 행사', startAt: '' }] } });
+  const { onLink } = setup(linkedEvent());
+  const user = userEvent.setup();
+  expect(await screen.findByText(/예시 행사/)).toBeTruthy();
+  expect(screen.queryByRole('combobox')).toBeNull();
+  await user.click(screen.getByRole('button', { name: '연결 해제' }));
+  expect(onLink).not.toHaveBeenCalled();
+  await user.keyboard('{Escape}');
+  expect(screen.getByRole('button', { name: '연결 해제' })).toHaveFocus();
+  await user.click(screen.getByRole('button', { name: '연결 해제' }));
+  await user.click(screen.getByRole('button', { name: '정말 해제' }));
+  expect(onLink).toHaveBeenCalledWith(null);
+});
+
+const Harness = () => {
+  const [event, setEvent] = useState(linkedEvent());
+  return (
+    <QueryClientProvider client={new QueryClient()}>
+      <TicketaPanel
+        event={event}
+        onApplyProposals={vi.fn()}
+        onLink={(id) =>
+          setEvent(
+            makeEvent({}, { ticketa: { eventId: id, registeredCount: null, syncedAt: null } }),
+          )
+        }
+      />
+    </QueryClientProvider>
+  );
+};
+
+test('해제하면 선택 상자가 비고 상태로 알린다', async () => {
+  stubApi({ events: { events: [{ id: 't1', title: '예시 행사', startAt: '' }] } });
+  render(<Harness />);
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole('button', { name: '연결 해제' }));
+  await user.click(screen.getByRole('button', { name: '정말 해제' }));
+  const select = await screen.findByRole('combobox', { name: '티켓타코 행사 선택' });
+  expect(select).toHaveTextContent('행사를 고르세요');
+  expect(screen.getByRole('status')).toHaveTextContent('연결을 해제했습니다');
 });
 
 test('신청 인원은 글자로 보여 주고 동기화 시각을 time으로 표시한다', async () => {
@@ -109,7 +158,7 @@ test('신청 인원은 글자로 보여 주고 동기화 시각을 time으로 �
       { ticketa: { eventId: 't1', registeredCount: 70, syncedAt: '2026-11-28T08:00:00+09:00' } },
     ),
   );
-  expect(await screen.findByText('신청 70명 / 정원 80명')).toBeTruthy();
+  expect(await screen.findByText(/신청 70명 \/ 정원 80명/)).toBeTruthy();
   await waitFor(() =>
     expect(document.querySelector('time')?.getAttribute('datetime')).toBe(
       '2026-11-28T08:00:00+09:00',

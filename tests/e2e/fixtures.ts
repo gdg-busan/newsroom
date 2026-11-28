@@ -7,6 +7,10 @@ export const SEED = {
   meetingId: 'e2e-meeting',
   approvedPostId: 'e2e-approved',
   draftPostId: 'e2e-draft',
+  deleteEventId: 'e2e-delete-event',
+  deleteMeetingId: 'e2e-delete-meeting',
+  deleteDraftPostId: 'e2e-delete-draft',
+  deletePostedPostId: 'e2e-delete-posted',
 } as const;
 
 /**

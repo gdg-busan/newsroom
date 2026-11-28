@@ -11,6 +11,7 @@ import { seoulDate, seoulTime } from '@/shared/lib/date';
 import type { EventPageProposals } from '@/shared/lib/ticketa';
 import { Button } from '@/shared/ui/button';
 import { Checkbox } from '@/shared/ui/checkbox';
+import { ConfirmAction } from '@/shared/ui/confirm-action';
 import { ErrorText } from '@/shared/ui/error-text';
 import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
@@ -21,8 +22,8 @@ type Props = {
   event: Event;
   /** 체크한 제안만 넘긴다. 저장은 하지 않고 `confirmed`도 바꾸지 않는다. */
   onApplyProposals: (proposals: EventPageProposals) => void;
-  /** 연결할 티켓타코 행사 id. 해제하면 `null`. */
-  onLink: (ticketaEventId: string | null) => void;
+  /** 연결할 티켓타코 행사 id. 해제하면 `null`. 저장하지 못하면 던진다. */
+  onLink: (ticketaEventId: string | null) => Promise<void> | void;
 };
 
 const keysOf = (p: EventPageProposals) => Object.keys(p) as (keyof EventPageProposals)[];
@@ -32,9 +33,11 @@ export function TicketaPanel({ event, onApplyProposals, onLink }: Props) {
   const [proposals, setProposals] = useState<EventPageProposals | null>(null);
   const [checked, setChecked] = useState<Set<string>>(new Set());
   const [status, setStatus] = useState('');
+  const [picked, setPicked] = useState('');
   const prefill = usePrefill();
   const events = useTicketaEvents();
   const { eventId, registeredCount, syncedAt } = event.ticketa;
+  const linked = events.data?.events.find((e) => e.id === eventId);
   const capacity = parseCapacity(event.public.capacity.value);
 
   const fetchProposals = async () => {
@@ -55,6 +58,17 @@ export function TicketaPanel({ event, onApplyProposals, onLink }: Props) {
     onApplyProposals(Object.fromEntries(Object.entries(proposals).filter(([k]) => checked.has(k))));
     setProposals(null);
     setStatus('선택한 정보를 폼에 채웠습니다. 「저장」을 눌러야 저장됩니다');
+  };
+
+  const link = async (next: string | null) => {
+    setStatus('');
+    try {
+      await onLink(next);
+      setPicked('');
+      setStatus(next ? '연결했습니다' : '연결을 해제했습니다');
+    } catch {
+      // 저장 오류는 화면 위쪽에서 알린다.
+    }
   };
 
   return (
@@ -88,7 +102,7 @@ export function TicketaPanel({ event, onApplyProposals, onLink }: Props) {
           </ErrorText>
         )}
       </div>
-      <p aria-live="polite" className="text-sm text-muted">
+      <p role="status" className="text-sm text-muted">
         {status}
       </p>
 
@@ -133,7 +147,31 @@ export function TicketaPanel({ event, onApplyProposals, onLink }: Props) {
         </fieldset>
       )}
 
-      {events.isError ? (
+      {eventId ? (
+        <div className="grid gap-2 text-sm">
+          <p className="grid gap-0.5">
+            <span>
+              <span className="font-semibold">연결됨:</span> {linked?.title ?? '티켓타코 행사'}
+              {' · '}
+              {registeredCount === null
+                ? '신청 인원 아직 동기화하지 않음'
+                : `신청 ${registeredCount}명 / ${capacity === null ? '정원 미입력' : `정원 ${capacity}명`}`}
+            </span>
+            {syncedAt && (
+              <span className="text-xs text-muted">
+                마지막 동기화{' '}
+                <time dateTime={syncedAt}>{`${seoulDate(syncedAt)} ${seoulTime(syncedAt)}`}</time>
+              </span>
+            )}
+          </p>
+          <ConfirmAction
+            label="연결 해제"
+            confirmLabel="정말 해제"
+            className="w-fit"
+            onConfirm={() => link(null)}
+          />
+        </div>
+      ) : events.isError ? (
         <ErrorText role="alert">티켓타코 행사 목록을 불러오지 못했습니다.</ErrorText>
       ) : events.data?.disabled ? (
         <p className="text-sm text-muted">티켓타코 API 키를 설정하면 신청 인원을 볼 수 있습니다</p>
@@ -142,7 +180,7 @@ export function TicketaPanel({ event, onApplyProposals, onLink }: Props) {
           <Label htmlFor="ticketa-event">연결할 티켓타코 행사</Label>
           {events.data?.events.length ? (
             <div className="flex items-center gap-2">
-              <Select value={eventId ?? undefined} onValueChange={onLink}>
+              <Select value={picked} onValueChange={setPicked}>
                 <SelectTrigger
                   id="ticketa-event"
                   aria-label="티켓타코 행사 선택"
@@ -159,11 +197,9 @@ export function TicketaPanel({ event, onApplyProposals, onLink }: Props) {
                   ))}
                 </SelectContent>
               </Select>
-              {eventId && (
-                <Button type="button" variant="outline" onClick={() => onLink(null)}>
-                  연결 해제
-                </Button>
-              )}
+              <Button type="button" disabled={!picked} onClick={() => link(picked)}>
+                연결
+              </Button>
             </div>
           ) : (
             <p className="text-sm text-muted">
@@ -171,24 +207,6 @@ export function TicketaPanel({ event, onApplyProposals, onLink }: Props) {
             </p>
           )}
         </div>
-      )}
-
-      {eventId && (
-        <p className="grid gap-0.5 text-sm">
-          <span>
-            {registeredCount === null
-              ? '신청 인원: 아직 동기화하지 않았습니다'
-              : `신청 ${registeredCount}명`}
-            {registeredCount !== null &&
-              ` / ${capacity === null ? '정원 미입력' : `정원 ${capacity}명`}`}
-          </span>
-          {syncedAt && (
-            <span className="text-xs text-muted">
-              <time dateTime={syncedAt}>{`${seoulDate(syncedAt)} ${seoulTime(syncedAt)}`}</time>{' '}
-              동기화
-            </span>
-          )}
-        </p>
       )}
     </section>
   );
