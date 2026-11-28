@@ -47,7 +47,7 @@ test('캐러셀은 자식마다 대체 텍스트를 보내고 캡션은 캐러�
   expect(r.permalink).toMatch(/^https:\/\/www\.instagram\.com\//);
 });
 
-test('요청 순서는 자식 → 캐러셀 → 상태 → 한도 → 게시 → 주소이고 모두 graph.instagram.com이다', async () => {
+test('요청 순서는 자식 → 캐러셀 → 상태 → 한도 → 게시 → 주소이고 모두 graph.facebook.com이다', async () => {
   const fetch = fakeGraph({ statusCodes: ['IN_PROGRESS', 'FINISHED'] });
   const sleeps: number[] = [];
   await client(fetch, sleeps).publishCarousel({
@@ -66,7 +66,7 @@ test('요청 순서는 자식 → 캐러셀 → 상태 → 한도 → 게시 →
     'POST /v27.0/ig1/media_publish',
     'GET /v27.0/m1',
   ]);
-  expect(fetch.calls.every((c) => c.host === 'graph.instagram.com')).toBe(true);
+  expect(fetch.calls.every((c) => c.host === 'graph.facebook.com')).toBe(true);
   expect(fetch.calls.find((c) => c.path.endsWith('media_publish'))?.body?.creation_id).toBe(
     'carousel',
   );

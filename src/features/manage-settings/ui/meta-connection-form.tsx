@@ -77,11 +77,16 @@ function PlatformConnection({
   const connect = useConnectMeta();
   const disconnect = useDisconnectMeta();
   const [token, setToken] = useState('');
+  const [accountId, setAccountId] = useState('');
   const [done, setDone] = useState('');
   const label = META_PLATFORM_LABELS[platform];
   const headingId = `meta-${platform}`;
   const inputId = `meta-${platform}-token`;
   const errorId = `meta-${platform}-error`;
+  const idInputId = `meta-${platform}-account-id`;
+  const idHelpId = `meta-${platform}-account-id-help`;
+  const needsId = platform === 'instagram';
+  const idValid = !needsId || /^\d+$/.test(accountId.trim());
   const warning = account && metaWarning(account, now);
   const error = connect.error ?? disconnect.error;
   const busy = connect.isPending || disconnect.isPending;
@@ -90,10 +95,11 @@ function PlatformConnection({
     setDone('');
     disconnect.reset();
     connect.mutate(
-      { platform, token: token.trim() },
+      { platform, token: token.trim(), ...(needsId && { accountId: accountId.trim() }) },
       {
         onSuccess: () => {
           setToken('');
+          setAccountId('');
           setDone(`${label} 계정을 연결했습니다`);
         },
       },
@@ -114,9 +120,13 @@ function PlatformConnection({
       {account ? (
         <p className="text-sm">
           연결됨 · <span className="font-semibold">@{account.username}</span> · 만료{' '}
-          <time dateTime={account.expiresAt} className="font-mono text-[13px]">
-            {stamp(account.expiresAt)}
-          </time>
+          {account.expiresAt ? (
+            <time dateTime={account.expiresAt} className="font-mono text-[13px]">
+              {stamp(account.expiresAt)}
+            </time>
+          ) : (
+            '없음'
+          )}
         </p>
       ) : (
         <p className="text-sm text-muted">연결되지 않았습니다.</p>
@@ -129,6 +139,24 @@ function PlatformConnection({
           </p>
         )}
       </div>
+      {needsId && (
+        <>
+          <Label htmlFor={idInputId}>Instagram 계정 ID</Label>
+          <Input
+            id={idInputId}
+            inputMode="numeric"
+            autoComplete="off"
+            spellCheck={false}
+            className="max-w-md"
+            value={accountId}
+            aria-describedby={idHelpId}
+            onChange={(e) => setAccountId(e.target.value)}
+          />
+          <p id={idHelpId} className="text-[13px] text-muted">
+            Meta 앱 대시보드의 Instagram 계정 아래 숫자
+          </p>
+        </>
+      )}
       <Label htmlFor={inputId}>{label} 토큰</Label>
       <div className="flex flex-wrap gap-2">
         <Input
@@ -142,7 +170,7 @@ function PlatformConnection({
           aria-describedby={connect.isError ? errorId : undefined}
           onChange={(e) => setToken(e.target.value)}
         />
-        <Button type="button" disabled={!token.trim() || busy} onClick={onConnect}>
+        <Button type="button" disabled={!token.trim() || !idValid || busy} onClick={onConnect}>
           연결
         </Button>
         {account && (

@@ -30,8 +30,8 @@ export function useMetaConnection() {
 export function useConnectMeta() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (input: { platform: MetaPlatform; token: string }) =>
-      call<{ username: string; expiresAt: string }>({
+    mutationFn: (input: { platform: MetaPlatform; token: string; accountId?: string }) =>
+      call<{ username: string; expiresAt: string | null }>({
         method: 'POST',
         body: JSON.stringify(input),
       }),

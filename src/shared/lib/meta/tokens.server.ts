@@ -18,7 +18,8 @@ export const metaAccountSchema = z.object({
   userId: z.string(),
   username: z.string(),
   token: z.string(),
-  expiresAt: z.string(),
+  /** `null`은 만료 없음(Instagram 통합 로그인 토큰). */
+  expiresAt: z.string().nullable(),
   refreshedAt: z.string(),
   refreshFailedAt: z.string().nullable().default(null),
 });
@@ -68,24 +69,27 @@ export async function replaceMetaAccountIf(
   });
 }
 
-/** 토큰으로 계정 id와 이름을 조회한다. 토큰이 틀리면 `MetaGraphError`. */
+/**
+ * 토큰으로 계정 id와 이름을 조회한다. Instagram 통합 로그인 토큰은 `/me`가 비어 있어
+ * 입력한 계정 id를 직접 조회한다. 토큰이 틀리면 `MetaGraphError`.
+ */
 export async function fetchMetaAccount(
   platform: MetaPlatform,
   token: string,
   fetch: typeof globalThis.fetch,
+  accountId?: string,
 ): Promise<{ userId: string; username: string }> {
-  const me = await graphApi(platform, token, fetch).get('/me', {
-    fields: GRAPH[platform].meFields,
-  });
-  return {
-    userId: stringField(me, platform === 'instagram' ? 'user_id' : 'id'),
-    username: stringField(me, 'username'),
-  };
+  const api = graphApi(platform, token, fetch);
+  const me =
+    platform === 'instagram'
+      ? await api.get(`/${accountId}`, { fields: 'id,username' })
+      : await api.get('/me', { fields: 'id,username' });
+  return { userId: stringField(me, 'id'), username: stringField(me, 'username') };
 }
 
-/** 장기 토큰을 갱신한다. 새 토큰과 남은 초(`expires_in`)를 돌려준다. */
+/** 장기 토큰을 갱신한다(Threads만). 새 토큰과 남은 초(`expires_in`)를 돌려준다. */
 export async function refreshMetaToken(
-  platform: MetaPlatform,
+  platform: 'threads',
   token: string,
   fetch: typeof globalThis.fetch,
 ): Promise<{ token: string; expiresInSec: number }> {

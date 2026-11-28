@@ -31,7 +31,8 @@ export const META_ALREADY_PUBLISHED_MESSAGE =
 /** 설정 화면에 보이는 연결 정보. 토큰은 담지 않는다. */
 export type MetaAccountStatus = {
   username: string;
-  expiresAt: string;
+  /** `null`은 만료 없음. */
+  expiresAt: string | null;
   refreshFailedAt: string | null;
 };
 export type MetaConnectionStatus = Record<MetaPlatform, MetaAccountStatus | null>;
@@ -40,6 +41,7 @@ export const META_WARN_BEFORE_MS = 14 * 24 * 60 * 60 * 1000;
 
 /** 만료됐거나 14일 안에 만료되거나 갱신에 실패했으면 경고 문구, 아니면 `null`. */
 export function metaWarning(account: MetaAccountStatus, now: Date): string | null {
+  if (!account.expiresAt) return null;
   const left = Date.parse(account.expiresAt) - now.getTime();
   if (left <= 0) return META_EXPIRED_MESSAGE;
   if (account.refreshFailedAt)
@@ -52,6 +54,6 @@ export function metaWarning(account: MetaAccountStatus, now: Date): string | nul
 export function canAutoPublish(status: MetaConnectionStatus | undefined, now: Date): boolean {
   return META_PLATFORMS.every((p) => {
     const a = status?.[p];
-    return !!a && Date.parse(a.expiresAt) > now.getTime();
+    return !!a && (!a.expiresAt || Date.parse(a.expiresAt) > now.getTime());
   });
 }

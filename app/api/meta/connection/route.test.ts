@@ -93,18 +93,36 @@ test('연결하면 me로 계정을 확인해 저장하고 이름과 만료 시�
   });
 });
 
-test('인스타그램은 user_id로 계정을 확인한다', async () => {
-  mocks.fetch.mockResolvedValue(Response.json({ user_id: '1789', username: 'gdgbusan' }));
-  await POST(
+test('인스타그램은 계정 ID를 조회해 확인하고 만료 없이 저장한다', async () => {
+  mocks.fetch.mockResolvedValue(Response.json({ id: '17840000000000000', username: 'gdgbusan' }));
+  const res = await POST(
     authedRequest('/api/meta/connection', {
       method: 'POST',
-      body: JSON.stringify({ platform: 'instagram', token: 't' }),
+      body: JSON.stringify({
+        platform: 'instagram',
+        token: 'EAAfake',
+        accountId: '17840000000000000',
+      }),
     }),
   );
+  expect(res.status).toBe(200);
+  expect(await res.json()).toEqual({ username: 'gdgbusan', expiresAt: null });
   const url = new URL(mocks.fetch.mock.calls[0][0]);
-  expect(`${url.origin}${url.pathname}`).toBe('https://graph.instagram.com/v27.0/me');
-  expect(url.searchParams.get('fields')).toBe('user_id,username');
-  expect(mocks.doc.instagram).toMatchObject({ userId: '1789' });
+  expect(`${url.origin}${url.pathname}`).toBe('https://graph.facebook.com/v27.0/17840000000000000');
+  expect(url.searchParams.get('fields')).toBe('id,username');
+  expect(mocks.doc.instagram).toMatchObject({ userId: '17840000000000000', expiresAt: null });
+});
+
+test('인스타그램 계정 ID가 응답과 다르면 저장하지 않고 400', async () => {
+  mocks.fetch.mockResolvedValue(Response.json({ id: '999', username: 'other' }));
+  const res = await POST(
+    authedRequest('/api/meta/connection', {
+      method: 'POST',
+      body: JSON.stringify({ platform: 'instagram', token: 't', accountId: '17840000000000000' }),
+    }),
+  );
+  expect(res.status).toBe(400);
+  expect(mocks.doc.instagram).toBeUndefined();
 });
 
 test('토큰이 틀리면 저장하지 않고 400과 한국어 사유를 돌려준다', async () => {
@@ -114,7 +132,7 @@ test('토큰이 틀리면 저장하지 않고 400과 한국어 사유를 돌려�
   const res = await POST(
     authedRequest('/api/meta/connection', {
       method: 'POST',
-      body: JSON.stringify({ platform: 'instagram', token: 'bad' }),
+      body: JSON.stringify({ platform: 'instagram', token: 'bad', accountId: '1' }),
     }),
   );
   expect(res.status).toBe(400);
@@ -126,6 +144,8 @@ test('플랫폼이나 토큰이 없으면 400', async () => {
   for (const body of [
     { platform: 'facebook', token: 't' },
     { platform: 'threads', token: ' ' },
+    { platform: 'instagram', token: 't' },
+    { platform: 'instagram', token: 't', accountId: 'abc' },
   ]) {
     const res = await POST(
       authedRequest('/api/meta/connection', { method: 'POST', body: JSON.stringify(body) }),

@@ -7,22 +7,19 @@ import {
 } from './model';
 
 /**
- * Graph API 주소·버전·필드. 2026-11-28 공식 문서 기준(API를 호출해 보지는 않았다).
- * - Instagram(Instagram 로그인): https://developers.facebook.com/docs/instagram-platform/content-publishing
+ * Graph API 주소·버전·필드. 2026-11-28 공식 문서 기준.
+ * - Instagram(통합 로그인, 2026-11-28 실제 토큰으로 확인): https://developers.facebook.com/docs/instagram-platform/content-publishing
  * - Threads: https://developers.facebook.com/docs/threads/posts
  * 실제 응답과 다르면 여기만 고친다.
  */
 export const GRAPH = {
   instagram: {
-    root: 'https://graph.instagram.com',
-    api: 'https://graph.instagram.com/v27.0',
-    meFields: 'user_id,username',
-    refreshGrant: 'ig_refresh_token',
+    // 통합 로그인 토큰(`EAA…`)은 graph.facebook.com에서만 통하고 만료·갱신이 없다.
+    api: 'https://graph.facebook.com/v27.0',
   },
   threads: {
     root: 'https://graph.threads.com',
     api: 'https://graph.threads.com/v1.0',
-    meFields: 'id,username',
     refreshGrant: 'th_refresh_token',
   },
 } as const;

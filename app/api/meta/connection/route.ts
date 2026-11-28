@@ -15,7 +15,14 @@ import {
 
 const fail = (status: number, error: string) => Response.json({ error }, { status });
 const platformSchema = z.enum(META_PLATFORMS);
-const connectSchema = z.object({ platform: platformSchema, token: z.string().trim().min(1) });
+const connectSchema = z.discriminatedUnion('platform', [
+  z.object({
+    platform: z.literal('instagram'),
+    token: z.string().trim().min(1),
+    accountId: z.string().trim().regex(/^\d+$/),
+  }),
+  z.object({ platform: z.literal('threads'), token: z.string().trim().min(1) }),
+]);
 
 async function guard(req: Request): Promise<Response | null> {
   try {
@@ -39,12 +46,16 @@ export async function POST(req: Request) {
   const denied = await guard(req);
   if (denied) return denied;
   const parsed = connectSchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return fail(400, '플랫폼과 토큰을 입력해 주세요');
+  if (!parsed.success)
+    return fail(400, '플랫폼과 토큰을 입력해 주세요. Instagram은 숫자 계정 ID도 필요합니다');
   const { platform, token } = parsed.data;
+  const accountId = parsed.data.platform === 'instagram' ? parsed.data.accountId : undefined;
 
   let me: { userId: string; username: string };
   try {
-    me = await fetchMetaAccount(platform, token, fetch);
+    me = await fetchMetaAccount(platform, token, fetch, accountId);
+    if (accountId && me.userId !== accountId)
+      return fail(400, '입력한 계정 ID와 토큰의 계정이 다릅니다');
   } catch (e) {
     console.error(
       'meta connect failed',
@@ -59,7 +70,9 @@ export async function POST(req: Request) {
     );
   }
   const now = Date.now();
-  const expiresAt = new Date(now + TOKEN_LIFETIME_MS).toISOString();
+  // Instagram 통합 로그인 토큰은 만료가 없다.
+  const expiresAt =
+    platform === 'instagram' ? null : new Date(now + TOKEN_LIFETIME_MS).toISOString();
   await writeMetaAccount(adminDb(), platform, {
     ...me,
     token,

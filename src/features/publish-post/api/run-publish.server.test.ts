@@ -213,6 +213,14 @@ test('토큰이 없거나 만료됐으면 Meta를 부르지 않고 실패로 남
   }
 });
 
+test('만료 없는(null) 인스타그램 연결은 게시 전 만료 판정에서 막히지 않는다', async () => {
+  const t = setup({
+    posts: [due()],
+    connection: { instagram: account({ expiresAt: null }), threads: account() },
+  });
+  expect(await runPublish(t.deps, NOW)).toEqual({ published: 1, failed: 0 });
+});
+
 test('APP_BASE_URL이 https가 아니면 인스타그램을 부르지 않고 이유를 남긴다', async () => {
   const t = setup({ posts: [due()], baseUrl: 'http://localhost:3000' });
   await runPublish(t.deps, NOW);
