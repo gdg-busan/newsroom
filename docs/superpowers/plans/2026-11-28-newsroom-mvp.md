@@ -824,6 +824,30 @@ test('수정 결과도 검사를 거친다', async () => {
 
 ---
 
+### Task 19: 티켓타코 웹훅 수신
+
+실행 순서: Task 17 다음, Task 12 전에 실행한다. Spec 8.8의 웹훅 규칙을 구현한다. 근거 문서: https://business.ticketa.co/developer/guides/webhook , https://business.ticketa.co/developer/references/webhook-events
+
+**Files:**
+- Create: `app/api/webhooks/ticketa/[secret]/route.ts`, `src/features/sync-registrations/api/handle-webhook.server.ts`
+- Modify: `src/shared/config/env.server.ts`(`ticketaWebhookSecret(): string | null`), `.env.example`, `src/features/sync-registrations/api/sync-registrations.server.ts`(행사 하나만 동기화하는 함수 분리)
+- Test: `src/features/sync-registrations/api/handle-webhook.server.test.ts`, `app/api/webhooks/ticketa/[secret]/route.test.ts`
+
+**Interfaces:**
+- Consumes: `createTicketaClient`·`countActiveTickets`(Task 16), `shouldDraftDeadlineReminder`·`hasReminderPost`(Task 16), `requestGeneration` 또는 GitHub dispatch(Task 8), `adminDb()`
+- Produces:
+  - `POST /api/webhooks/ticketa/[secret]` — `secret`을 `TICKETA_WEBHOOK_SECRET`과 `timingSafeEqual`로 비교해 다르면 404. 키나 비밀값이 설정되지 않았으면 404. 본문 크기 64KB 상한. 본문에서 행사 id만 꺼낸다(필드 이름은 웹훅 이벤트 문서에서 확인하고 한 곳에 둔다). 응답은 항상 10초 안에 2xx(처리 실패도 200으로 받고 로그에 행사 id와 오류 이름만 남긴다).
+  - `syncOneEvent(deps, ticketaEventId): Promise<'synced' | 'not-linked' | 'reminder-requested'>` — `ticketa.eventId`가 그 id인 행사를 찾아 인원을 다시 세고 `ticketa.registeredCount`·`syncedAt`만 쓴다. 기준을 넘으면 리마인드 글을 `generating`으로 표시하고 GitHub `generate.yml`을 dispatch한다(웹 라우트 안에서 Claude를 부르지 않는다).
+  - 중복 처리: `webhookDeliveries/{deliveryId}` 문서를 트랜잭션으로 만들고, 이미 있으면 처리하지 않는다. 문서는 `receivedAt`만 가진다. 보안 규칙상 운영진만 읽을 수 있다.
+  - `syncRegistrations`(매일 작업)는 `syncOneEvent`를 행사마다 부르도록 정리한다(동작 동일).
+
+- [ ] **Step 1: 실패하는 테스트를 쓴다.** 비밀값이 틀리면 404, 맞으면 200. 연결되지 않은 행사 id는 아무것도 쓰지 않는다. 같은 delivery id를 두 번 보내면 인원 조회는 한 번만 일어난다. 본문에 인원 수가 들어 있어도 쓰지 않고 API로 센 값만 쓴다. 정원 80%를 넘으면 dispatch가 한 번 호출된다. 웹훅 본문 전체가 로그에 남지 않는다.
+- [ ] **Step 2: FAIL 확인 → 구현 → PASS 확인.**
+- [ ] **Step 3: `TICKETA_WEBHOOK_SECRET`(32바이트 이상 임의 값)을 `.env.example`에 설명과 함께 적는다.** 실제 값은 배포 때 만들어 Vercel 환경 변수에 넣고, 티켓타코 웹훅 주소를 `https://gdg-busan-newsroom.vercel.app/api/webhooks/ticketa/<비밀값>`로 바꾼다.
+- [ ] **Step 4: 커밋** `feat(ticketa): 티켓타코 웹훅 수신과 행사별 즉시 동기화 추가`
+
+---
+
 ### Task 16: 티켓타코 연동
 
 실행 순서: Task 9 다음, Task 10 전에 실행한다. (Task 15는 디자인 시스템이고 Task 2 다음에 실행한다.)
@@ -912,6 +936,6 @@ test('동기화는 인원과 시각만 저장한다', async () => {
 | 11.1 기술 스택·문서 구조·접근성·SEO | Global Constraints, 1, 13 |
 | 11.2 화면 디자인 | 15, 10 |
 | 12 MVP | 14 |
-| 8.8 티켓타코 연동 | 16 |
+| 8.8 티켓타코 연동 | 16, 19 |
 | 8.6 발행 방식, 8.6.1 Meta 연결 | 11, 17 |
 | 8.6.2 AI 수정 요청 | 18 |
