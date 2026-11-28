@@ -84,7 +84,7 @@ export function AllowlistForm({ allowlist, selfEmail, onAdd, onRemove }: Props) 
           );
         })}
       </ul>
-      <form onSubmit={handleSubmit(submit)} noValidate className="grid max-w-md gap-2">
+      <form onSubmit={handleSubmit(submit)} noValidate className="grid max-w-3xl gap-2">
         <Label htmlFor={inputId}>운영진 이메일 추가</Label>
         <Textarea
           id={inputId}

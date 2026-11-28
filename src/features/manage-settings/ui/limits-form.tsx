@@ -83,39 +83,46 @@ export function LimitsForm({
         글자 수와 개수의 상한입니다. 비워 두면 기본값을 씁니다. 이미 저장한 내용은 줄여도 지워지지
         않고, 새로 넣을 때와 글을 만들 때부터 적용됩니다.
       </p>
-      <form onSubmit={submit} noValidate className="grid max-w-md gap-4">
-        {FIELDS.map(({ key, label, unit }) => {
-          const [min, max] = LIMIT_BOUNDS[key];
-          const id = `${uid}-${key}`;
-          return (
-            <div key={key} className="grid gap-1">
-              <Label htmlFor={id}>{label}</Label>
-              <div className="flex items-center gap-2">
-                <Input
-                  id={id}
-                  type="number"
-                  inputMode="numeric"
-                  className="max-w-32"
-                  placeholder={String(DEFAULT_LIMITS[key])}
-                  value={draft[key]}
-                  aria-invalid={errors[key] ? true : undefined}
-                  aria-describedby={errors[key] ? `${id}-hint ${id}-error` : `${id}-hint`}
-                  onChange={(e) => {
-                    setDirty(true);
-                    setDraft({ ...draft, [key]: e.target.value });
-                  }}
-                />
-                <span className="text-sm">{unit}</span>
+      <form onSubmit={submit} noValidate className="grid max-w-3xl gap-4">
+        <div>
+          {FIELDS.map(({ key, label, unit }) => {
+            const [min, max] = LIMIT_BOUNDS[key];
+            const id = `${uid}-${key}`;
+            return (
+              <div
+                key={key}
+                className="grid items-center gap-x-4 gap-y-1 border-t border-line py-2.5 last:border-b sm:grid-cols-[1fr_9rem_13rem]"
+              >
+                <Label htmlFor={id}>{label}</Label>
+                <div className="flex items-center gap-2">
+                  <Input
+                    id={id}
+                    type="number"
+                    inputMode="numeric"
+                    className="max-w-28"
+                    placeholder={String(DEFAULT_LIMITS[key])}
+                    value={draft[key]}
+                    aria-invalid={errors[key] ? true : undefined}
+                    aria-describedby={errors[key] ? `${id}-hint ${id}-error` : `${id}-hint`}
+                    onChange={(e) => {
+                      setDirty(true);
+                      setDraft({ ...draft, [key]: e.target.value });
+                    }}
+                  />
+                  <span className="text-sm">{unit}</span>
+                </div>
+                <p id={`${id}-hint`} className="text-[13px] text-muted">
+                  기본 {DEFAULT_LIMITS[key]} · {min}~{max}
+                </p>
+                {errors[key] && (
+                  <div role="alert" className="sm:col-span-3">
+                    <ErrorText id={`${id}-error`}>{errors[key]}</ErrorText>
+                  </div>
+                )}
               </div>
-              <p id={`${id}-hint`} className="text-[13px] text-muted">
-                기본 {DEFAULT_LIMITS[key]}, {min}~{max}
-              </p>
-              <div role="alert">
-                {errors[key] && <ErrorText id={`${id}-error`}>{errors[key]}</ErrorText>}
-              </div>
-            </div>
-          );
-        })}
+            );
+          })}
+        </div>
         <Button type="submit" className="w-fit" disabled={pending}>
           저장
         </Button>

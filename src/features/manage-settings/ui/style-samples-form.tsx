@@ -100,7 +100,7 @@ export function StyleSamplesForm({ samples, maxChars, onAdd, onDelete }: Props) 
           ))}
         </ul>
       )}
-      <form onSubmit={handleSubmit(submit)} noValidate className="grid max-w-md gap-2">
+      <form onSubmit={handleSubmit(submit)} noValidate className="grid max-w-3xl gap-2">
         <Label htmlFor={`${uid}-channel`}>채널</Label>
         <Controller
           control={control}

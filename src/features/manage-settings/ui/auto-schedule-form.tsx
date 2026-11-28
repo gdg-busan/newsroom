@@ -79,13 +79,18 @@ function parseCountdown(text: string): number[] | undefined {
   return [...new Set(parts.map(Number))].sort((a, b) => b - a);
 }
 
+const ROW =
+  'grid items-center gap-x-4 gap-y-1 border-t border-line py-2.5 sm:grid-cols-[9rem_15rem_1fr]';
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
 /** 설정의 「자동 일정」. 새 행사의 단계별 예정일 기본값이다. 이미 만든 행사의 일정은 바뀌지 않는다. */
 export function AutoScheduleForm({
   value,
   onSave,
 }: {
   value: AutoSchedule;
-  onSave: (value: AutoSchedule) => Promise<void> | void;
+  /** 기본값과 다른 항목만 넘긴다. 빠진 항목은 저장값을 지워 기본값을 따른다. */
+  onSave: (changed: Partial<AutoSchedule>) => Promise<void> | void;
 }) {
   const uid = useId();
   const [draft, setDraft] = useState(() => toDraft(value));
@@ -106,7 +111,7 @@ export function AutoScheduleForm({
     e.preventDefault();
     setDone('');
     const err: Record<string, string> = {};
-    const next = { ...value } as AutoSchedule;
+    const next = { ...DEFAULT_AUTO_SCHEDULE } as AutoSchedule;
     for (const { key } of ITEMS) {
       const { enabled, days } = draft.offsets[key];
       if (!isDay(days, DMIN, DMAX)) err[key] = dayError;
@@ -124,9 +129,15 @@ export function AutoScheduleForm({
     else next.publishTime = draft.publishTime;
     setErrors(err);
     if (Object.keys(err).length > 0) return;
+    // 기본값과 같은 항목은 저장하지 않는다. 나중에 기본값이 바뀌면 그대로 따라간다.
+    const changed: Partial<AutoSchedule> = {};
+    for (const k of Object.keys(next) as (keyof AutoSchedule)[]) {
+      if (!same(next[k], DEFAULT_AUTO_SCHEDULE[k]))
+        (changed as Record<string, unknown>)[k] = next[k];
+    }
     setPending(true);
     try {
-      await onSave(next);
+      await onSave(changed);
       setDirty(false);
       setDone('저장했습니다');
     } catch {
@@ -146,17 +157,18 @@ export function AutoScheduleForm({
         type="checkbox"
         className="size-[18px] accent-ink"
         checked={checked}
-        aria-label={`${label} 사용`}
         onChange={(e) => onChange(e.target.checked)}
       />
       {label}
     </label>
   );
-  const err = (k: string) => (
-    <div role="alert">
-      {errors[k] && <ErrorText id={`${uid}-${k}-error`}>{errors[k]}</ErrorText>}
-    </div>
-  );
+  const err = (k: string) =>
+    errors[k] && (
+      <div role="alert" className="sm:col-span-3">
+        <ErrorText id={`${uid}-${k}-error`}>{errors[k]}</ErrorText>
+      </div>
+    );
+  const note = (text: string) => <p className="text-[13px] text-muted">{text}</p>;
 
   return (
     <section aria-labelledby="sec-schedule" className="grid gap-4">
@@ -167,92 +179,93 @@ export function AutoScheduleForm({
         새 행사를 만들 때 단계별 예정일을 계산하는 기준입니다. 이미 만든 행사의 일정은 바뀌지
         않습니다. 글은 승인 없이 게시되지 않습니다.
       </p>
-      <form onSubmit={submit} noValidate className="grid max-w-xl gap-4">
-        {ITEMS.map(({ key, label, anchor, note }) => (
-          <fieldset key={key} className="grid gap-1 border-t border-line pt-3">
-            <legend className="sr-only">{label}</legend>
-            {check(label, draft.offsets[key].enabled, (enabled) =>
-              edit({
-                ...draft,
-                offsets: { ...draft.offsets, [key]: { ...draft.offsets[key], enabled } },
-              }),
+      <form onSubmit={submit} noValidate className="grid max-w-3xl gap-4">
+        <div>
+          {ITEMS.map(({ key, label, anchor, note: text }) => (
+            <fieldset key={key} className={`${ROW} min-w-0`}>
+              <legend className="sr-only">{label}</legend>
+              {check(label, draft.offsets[key].enabled, (enabled) =>
+                edit({
+                  ...draft,
+                  offsets: { ...draft.offsets, [key]: { ...draft.offsets[key], enabled } },
+                }),
+              )}
+              <div className="flex items-center gap-2 text-sm">
+                <span>{anchor}</span>
+                <Input
+                  type="number"
+                  inputMode="numeric"
+                  className="max-w-20"
+                  aria-label={`${label} 일수`}
+                  value={draft.offsets[key].days}
+                  {...field(key)}
+                  onChange={(e) =>
+                    edit({
+                      ...draft,
+                      offsets: {
+                        ...draft.offsets,
+                        [key]: { ...draft.offsets[key], days: e.target.value },
+                      },
+                    })
+                  }
+                />
+                <span>{after(key) ? '일 뒤' : '일 전'}</span>
+              </div>
+              {text ? note(text) : <span />}
+              {err(key)}
+            </fieldset>
+          ))}
+          <fieldset className={`${ROW} min-w-0`}>
+            <legend className="sr-only">카운트다운</legend>
+            {check('카운트다운', draft.countdown.enabled, (enabled) =>
+              edit({ ...draft, countdown: { ...draft.countdown, enabled } }),
             )}
-            <div className="flex flex-wrap items-center gap-2 text-sm">
-              <span>{anchor}</span>
+            <div className="flex items-center gap-2 text-sm">
+              <span>D-</span>
               <Input
+                className="max-w-36"
+                aria-label="카운트다운 D-값"
+                value={draft.countdown.days}
+                {...field('countdown')}
+                onChange={(e) =>
+                  edit({ ...draft, countdown: { ...draft.countdown, days: e.target.value } })
+                }
+              />
+            </div>
+            {note('행사 며칠 전에 올릴지 쉼표로 나눠 적습니다. 7, 3이면 7일 전과 3일 전입니다.')}
+            {err('countdown')}
+          </fieldset>
+          <div className={ROW}>
+            <Label htmlFor={`${uid}-lead`}>초안 준비</Label>
+            <div className="flex items-center gap-2 text-sm">
+              <span>예정일</span>
+              <Input
+                id={`${uid}-lead`}
                 type="number"
                 inputMode="numeric"
                 className="max-w-20"
-                aria-label={`${label} 일수`}
-                value={draft.offsets[key].days}
-                {...field(key)}
-                onChange={(e) =>
-                  edit({
-                    ...draft,
-                    offsets: {
-                      ...draft.offsets,
-                      [key]: { ...draft.offsets[key], days: e.target.value },
-                    },
-                  })
-                }
+                value={draft.draftLeadDays}
+                {...field('draftLeadDays')}
+                onChange={(e) => edit({ ...draft, draftLeadDays: e.target.value })}
               />
-              <span>{after(key) ? '일 뒤' : '일 전'}</span>
+              <span>일 전</span>
             </div>
-            {note && <p className="text-[13px] text-muted">{note}</p>}
-            {err(key)}
-          </fieldset>
-        ))}
-        <fieldset className="grid gap-1 border-t border-line pt-3">
-          <legend className="sr-only">카운트다운</legend>
-          {check('카운트다운', draft.countdown.enabled, (enabled) =>
-            edit({ ...draft, countdown: { ...draft.countdown, enabled } }),
-          )}
-          <Label htmlFor={`${uid}-countdown`}>카운트다운 D-값</Label>
-          <Input
-            id={`${uid}-countdown`}
-            className="max-w-40"
-            value={draft.countdown.days}
-            {...field('countdown')}
-            onChange={(e) =>
-              edit({ ...draft, countdown: { ...draft.countdown, days: e.target.value } })
-            }
-          />
-          <p className="text-[13px] text-muted">
-            행사 며칠 전에 올릴지 쉼표로 나눠 적습니다. 7, 3이면 7일 전과 3일 전입니다.
-          </p>
-          {err('countdown')}
-        </fieldset>
-        <div className="grid gap-1 border-t border-line pt-3">
-          <Label htmlFor={`${uid}-lead`}>초안 준비 시점</Label>
-          <div className="flex items-center gap-2 text-sm">
-            <span>예정일</span>
-            <Input
-              id={`${uid}-lead`}
-              type="number"
-              inputMode="numeric"
-              className="max-w-20"
-              value={draft.draftLeadDays}
-              {...field('draftLeadDays')}
-              onChange={(e) => edit({ ...draft, draftLeadDays: e.target.value })}
-            />
-            <span>일 전에 초안을 만듭니다</span>
+            {note('이 시점에 초안을 만듭니다.')}
+            {err('draftLeadDays')}
           </div>
-          {err('draftLeadDays')}
-        </div>
-        <div className="grid gap-1">
-          <Label htmlFor={`${uid}-time`}>게시 시각</Label>
-          <Input
-            id={`${uid}-time`}
-            type="time"
-            className="max-w-32"
-            value={draft.publishTime}
-            {...field('publishTime')}
-            onChange={(e) => edit({ ...draft, publishTime: e.target.value })}
-          />
-          <p className="text-[13px] text-muted">
-            초안의 예약 시각을 예정일의 이 시각(서울)으로 채웁니다.
-          </p>
-          {err('publishTime')}
+          <div className={`${ROW} border-b`}>
+            <Label htmlFor={`${uid}-time`}>게시 시각</Label>
+            <Input
+              id={`${uid}-time`}
+              type="time"
+              className="max-w-32"
+              value={draft.publishTime}
+              {...field('publishTime')}
+              onChange={(e) => edit({ ...draft, publishTime: e.target.value })}
+            />
+            {note('초안의 예약 시각을 예정일의 이 시각(서울)으로 채웁니다.')}
+            {err('publishTime')}
+          </div>
         </div>
         <Button type="submit" className="w-fit" disabled={pending}>
           저장

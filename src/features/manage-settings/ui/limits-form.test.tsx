@@ -10,7 +10,7 @@ test('저장된 값은 채우고 없는 항목은 비워 둔 채 기본값을 �
   expect(screen.getByRole('heading', { level: 2, name: '입력 제한' })).toBeInTheDocument();
   expect(screen.getByLabelText('문체 샘플 최대 글자 수')).toHaveValue(1000);
   expect(screen.getByLabelText('운영진 메모 최대 글자 수')).toHaveValue(null);
-  expect(screen.getAllByText(/기본 2000, 200~10000/).length).toBeGreaterThan(0);
+  expect(screen.getAllByText(/기본 2000 · 200~10000/).length).toBeGreaterThan(0);
 });
 
 test('범위 밖 값은 저장하지 않고 항목 옆에 이유를 보인다', async () => {

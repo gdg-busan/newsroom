@@ -8,7 +8,7 @@ import {
   setDoc,
 } from 'firebase/firestore';
 import { getDb } from '@/shared/lib/firebase';
-import type { AutoSchedule } from '../model/auto-schedule';
+import { type AutoSchedule, DEFAULT_AUTO_SCHEDULE } from '../model/auto-schedule';
 import { LIMIT_BOUNDS, type LimitKey, type Limits } from '../model/limits';
 import { type Settings, settingsSchema } from '../model/schema';
 
@@ -50,8 +50,14 @@ export function saveLimits(values: Partial<Limits>) {
   return setDoc(ref(), { limits }, { merge: true });
 }
 
-/** 자동 일정 기본값. 항목 전체를 한 번에 쓴다. */
-export function saveAutoSchedule(autoSchedule: AutoSchedule) {
+/** 자동 일정. 넘기지 않은 항목은 저장값을 지워 기본값을 따르게 한다. */
+export function saveAutoSchedule(values: Partial<AutoSchedule>) {
+  const autoSchedule = Object.fromEntries(
+    (Object.keys(DEFAULT_AUTO_SCHEDULE) as (keyof AutoSchedule)[]).map((k) => [
+      k,
+      values[k] ?? deleteField(),
+    ]),
+  );
   return setDoc(ref(), { autoSchedule }, { merge: true });
 }
 

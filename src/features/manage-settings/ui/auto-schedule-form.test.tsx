@@ -21,24 +21,24 @@ test('기본값을 일상어로 보인다', () => {
     within(screen.getByRole('group', { name: '회고' })).getByText('일 뒤'),
   ).toBeInTheDocument();
   expect(screen.getByLabelText('카운트다운 D-값')).toHaveValue('7, 3');
-  expect(screen.getByLabelText('발표자 모집 사용')).not.toBeChecked();
+  expect(screen.getByRole('checkbox', { name: '발표자 모집' })).not.toBeChecked();
   expect(screen.getByLabelText('게시 시각')).toHaveValue('10:00');
 });
 
-test('바꾼 값은 부호를 붙여 저장한다', async () => {
+test('바꾼 항목만 부호를 붙여 저장한다', async () => {
   const user = userEvent.setup();
   const onSave = vi.fn().mockResolvedValue(undefined);
   render(<AutoScheduleForm value={DEFAULT_AUTO_SCHEDULE} onSave={onSave} />);
   const days = screen.getByLabelText('광고 일수');
   await user.clear(days);
   await user.type(days, '30');
-  await user.click(screen.getByLabelText('발표자 모집 사용'));
+  await user.click(screen.getByRole('checkbox', { name: '발표자 모집' }));
   const review = screen.getByLabelText('회고 일수');
   await user.clear(review);
   await user.type(review, '3');
   await user.click(screen.getByRole('button', { name: '저장' }));
+  // 바꾼 항목만 넘긴다. 건드리지 않은 항목은 나중에 기본값이 바뀌면 따라간다.
   expect(onSave).toHaveBeenCalledWith({
-    ...DEFAULT_AUTO_SCHEDULE,
     teaser: { enabled: true, offsetDays: -30 },
     speakerCall: { enabled: true, offsetDays: -28 },
     review: { enabled: true, offsetDays: 3 },
@@ -65,4 +65,16 @@ test('범위 밖 일수와 잘못된 D-값, 시각은 저장하지 않는다', a
       .map((a) => a.textContent)
       .join(' '),
   ).toContain('1일부터 90일까지');
+});
+
+test('기본값으로 되돌린 항목은 저장하지 않는다', async () => {
+  const user = userEvent.setup();
+  const onSave = vi.fn().mockResolvedValue(undefined);
+  const stored = { ...DEFAULT_AUTO_SCHEDULE, teaser: { enabled: true, offsetDays: -30 } };
+  render(<AutoScheduleForm value={stored} onSave={onSave} />);
+  const days = screen.getByLabelText('광고 일수');
+  await user.clear(days);
+  await user.type(days, '21');
+  await user.click(screen.getByRole('button', { name: '저장' }));
+  expect(onSave).toHaveBeenCalledWith({});
 });

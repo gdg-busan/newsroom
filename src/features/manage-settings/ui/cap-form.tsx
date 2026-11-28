@@ -75,7 +75,7 @@ export function CapForm({ capUsd, spentUsd, byKind, onSave }: Props) {
       <h2 id="sec-usage" className="text-base">
         Claude 사용량
       </h2>
-      <form onSubmit={handleSubmit(submit)} noValidate className="grid max-w-md gap-2">
+      <form onSubmit={handleSubmit(submit)} noValidate className="grid max-w-3xl gap-2">
         <Label htmlFor={inputId}>월 한도(USD)</Label>
         <div className="flex flex-wrap gap-2">
           <Input
@@ -110,7 +110,7 @@ export function CapForm({ capUsd, spentUsd, byKind, onSave }: Props) {
         이번 달 사용 금액 <span className="font-semibold">{usd(spentUsd)}</span> / 한도{' '}
         {usd(capUsd)}
       </p>
-      <table className="w-full max-w-md text-sm">
+      <table className="w-full max-w-3xl text-sm">
         <caption className="pb-2 text-left text-[13px] text-muted">
           이번 달 작업 종류별 사용 금액
         </caption>
