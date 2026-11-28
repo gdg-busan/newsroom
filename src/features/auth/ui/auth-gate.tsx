@@ -2,7 +2,7 @@
 
 import { signOut } from 'firebase/auth';
 import { useRouter } from 'next/navigation';
-import { type ReactNode, useEffect } from 'react';
+import { type ReactNode, useEffect, useRef } from 'react';
 import { auth } from '@/shared/lib/firebase';
 import { useOperator } from '../model/use-operator';
 
@@ -10,11 +10,16 @@ import { useOperator } from '../model/use-operator';
 export function AuthGate({ children }: { children: ReactNode }) {
   const operator = useOperator();
   const router = useRouter();
+  const wasDenied = useRef(false);
 
+  // 거부 → 로그아웃 → signedOut 순으로 상태가 바뀌므로 이동은 signedOut 한 곳에서만 정한다.
   useEffect(() => {
-    if (operator.status === 'signedOut') router.replace('/login');
     if (operator.status === 'denied') {
-      signOut(auth).finally(() => router.replace('/login?denied=1'));
+      wasDenied.current = true;
+      signOut(auth);
+    }
+    if (operator.status === 'signedOut') {
+      router.replace(wasDenied.current ? '/login?denied=1' : '/login');
     }
   }, [operator.status, router]);
 

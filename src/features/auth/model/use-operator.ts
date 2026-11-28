@@ -2,7 +2,7 @@
 
 import { onAuthStateChanged } from 'firebase/auth';
 import { doc, getDoc } from 'firebase/firestore';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { auth, db } from '@/shared/lib/firebase';
 
 export type OperatorState =
@@ -17,17 +17,19 @@ export type OperatorState =
  */
 export function useOperator(): OperatorState {
   const [state, setState] = useState<OperatorState>({ status: 'loading' });
+  const latestEvent = useRef(0);
 
   useEffect(() => {
-    let cancelled = false;
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
+      const event = ++latestEvent.current;
       if (!user?.email) return setState({ status: 'signedOut' });
       setState({ status: 'loading' });
       const email = user.email;
       const allowed = await getDoc(doc(db, 'config/settings'))
         .then((s) => (s.data()?.allowlist ?? []).includes(email))
         .catch(() => false);
-      if (cancelled) return;
+      // 더 새로운 인증 이벤트가 있으면 이 조회 결과는 버린다.
+      if (event !== latestEvent.current) return;
       setState(
         allowed
           ? { status: 'ok', email, getIdToken: () => user.getIdToken() }
@@ -35,7 +37,7 @@ export function useOperator(): OperatorState {
       );
     });
     return () => {
-      cancelled = true;
+      latestEvent.current++;
       unsubscribe();
     };
   }, []);
