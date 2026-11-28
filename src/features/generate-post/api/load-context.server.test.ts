@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { DEFAULT_BANNED_PHRASES } from '@/entities/post';
 import { DEFAULT_NEWS_DOMAINS } from '@/entities/settings';
 import { fakeFirestore } from './fake-firestore';
@@ -38,4 +38,25 @@ test('문체 샘플은 채널마다 최신 5개만 쓴다', async () => {
   const threads = styleSamples.filter((s) => s.channel === 'threads').map((s) => s.id);
   expect(threads).toEqual(['t7', 't6', 't5', 't4', 't3']);
   expect(styleSamples.filter((s) => s.channel === 'instagram')).toHaveLength(1);
+});
+
+test('저장된 샘플이 4000자를 넘어도 읽고 4000자로 자른다', async () => {
+  const { db } = fakeFirestore({
+    'styleSamples/s1': { channel: 'threads', text: '가'.repeat(5000) },
+  });
+  const { styleSamples } = await loadGenerationContext(db as never);
+  expect(styleSamples[0].text).toHaveLength(4000);
+});
+
+test('형식이 깨진 샘플 문서 하나는 건너뛰고 나머지를 읽는다', async () => {
+  const { db } = fakeFirestore({
+    'styleSamples/bad': { channel: 'facebook', text: 'x' },
+    'styleSamples/ok': { channel: 'threads', text: '정상' },
+  });
+  const log = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  const { styleSamples } = await loadGenerationContext(db as never);
+  expect(styleSamples.map((s) => s.id)).toEqual(['ok']);
+  expect(log).toHaveBeenCalledWith(expect.stringContaining('bad'));
+  expect(log.mock.calls.flat().join()).not.toContain('facebook');
+  log.mockRestore();
 });

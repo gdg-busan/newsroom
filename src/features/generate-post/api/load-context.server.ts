@@ -1,7 +1,11 @@
 import type { Firestore } from 'firebase-admin/firestore';
 import { DEFAULT_BANNED_PHRASES } from '@/entities/post';
 import { DEFAULT_NEWS_DOMAINS, settingsSchema } from '@/entities/settings';
-import { type StyleSample, styleSampleSchema } from '@/entities/style-sample';
+import {
+  STYLE_SAMPLE_MAX_CHARS,
+  type StyleSample,
+  styleSampleSchema,
+} from '@/entities/style-sample';
 
 const SAMPLES_PER_CHANNEL = 5;
 
@@ -28,7 +32,14 @@ export async function loadGenerationContext(db: Firestore): Promise<{
   const { bannedPhrases, newsDomains } = settingsSchema.partial().parse(settings.data() ?? {});
   return {
     styleSamples: recentPerChannel(
-      samples.docs.map((d) => styleSampleSchema.parse({ ...d.data(), id: d.id })),
+      samples.docs.flatMap((d) => {
+        const parsed = styleSampleSchema.safeParse({ ...d.data(), id: d.id });
+        if (!parsed.success) {
+          console.warn(`문체 샘플 ${d.id}의 형식이 올바르지 않아 건너뜁니다`);
+          return [];
+        }
+        return [{ ...parsed.data, text: parsed.data.text.slice(0, STYLE_SAMPLE_MAX_CHARS) }];
+      }),
     ),
     bannedPhrases: bannedPhrases?.length ? bannedPhrases : DEFAULT_BANNED_PHRASES,
     newsDomains: newsDomains?.length ? newsDomains : DEFAULT_NEWS_DOMAINS,
