@@ -19,11 +19,10 @@ import {
   setRowEnabled,
 } from '@/entities/event';
 import {
-  hasReachedChannels,
-  isPublishLocked,
   isStaleGeneration,
   type Post,
   PostStatusTag,
+  regenerateBlockedReason,
   stageLabel,
   subscribePosts,
 } from '@/entities/post';
@@ -63,8 +62,8 @@ export type CreateRequest = RowKey & {
 
 /** 다시 만들 수 없는 이유. 없으면 `null`. 서버(`markGenerating`)도 같은 조건으로 막는다. */
 function blockedReason(post: Post, now: number): string | null {
-  if (hasReachedChannels(post)) return '게시했거나 채널에 올린 글이라 다시 만들 수 없습니다';
-  if (isPublishLocked(post, now)) return '발행 중인 글이라 다시 만들 수 없습니다';
+  const reason = regenerateBlockedReason(post, now);
+  if (reason) return reason;
   if (post.status === 'generating' && !isStaleGeneration(post, now)) return '글을 만드는 중입니다';
   return null;
 }

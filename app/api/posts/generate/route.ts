@@ -79,8 +79,7 @@ export async function POST(req: Request) {
   } catch (e) {
     if (e instanceof GenerationExistsError) return fail(409, '이 단계 글이 이미 있습니다');
     if (e instanceof GenerationConflictError) return fail(409, '이미 초안을 만드는 중입니다');
-    if (e instanceof GenerationBlockedError)
-      return fail(409, '게시했거나 발행 중인 글은 다시 만들 수 없습니다');
+    if (e instanceof GenerationBlockedError) return fail(409, e.message);
     if (e instanceof GenerationTargetError) return fail(404, '행사나 글을 찾을 수 없습니다');
     if (e instanceof GenerationDispatchError) return fail(502, '초안 작업을 시작하지 못했습니다');
     console.error('초안 요청 실패', e instanceof Error ? e.name : 'unknown');

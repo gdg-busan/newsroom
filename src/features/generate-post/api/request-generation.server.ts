@@ -1,11 +1,10 @@
 import type { DocumentReference, Firestore } from 'firebase-admin/firestore';
 import {
   type EventStage,
-  hasReachedChannels,
-  isPublishLocked,
   isStaleGeneration,
   type PostStatus,
   postSchema,
+  regenerateBlockedReason,
   STANDALONE_KINDS,
   type StandaloneKind,
   stagePostId,
@@ -19,11 +18,26 @@ const dispatchUrl = () =>
 export class GenerationConflictError extends Error {}
 /** `onlyIfMissing`인데 그 단계 글이 이미 있다(반려·실패 포함). */
 export class GenerationExistsError extends GenerationConflictError {}
-/** 게시했거나 채널에 닿았거나 발행 작업이 잡고 있는 글이라 다시 만들 수 없다. */
+/** 게시했거나 채널에 닿았거나 발행 작업이 잡고 있는 글이라 다시 만들 수 없다. `message`는 화면에 보일 이유다. */
 export class GenerationBlockedError extends Error {}
+
 /** 행사가 없거나 `postId`가 그 행사·단계의 글이 아니다. */
 export class GenerationTargetError extends Error {}
 export class GenerationDispatchError extends Error {}
+
+/** 저장된 글 데이터로 다시 만들 수 있는지 확인한다. 막혔으면 이유를 담아 던진다. */
+function assertRegenerable(data: Record<string, unknown>) {
+  const publish = (data.publish ?? {}) as Record<string, unknown>;
+  const reason = regenerateBlockedReason({
+    status: data.status as PostStatus,
+    publish: {
+      instagram: publish.instagram,
+      threads: publish.threads,
+      lockedUntil: typeof publish.lockedUntil === 'string' ? publish.lockedUntil : null,
+    },
+  });
+  if (reason) throw new GenerationBlockedError(reason);
+}
 
 type Input = {
   eventId: string;
@@ -93,15 +107,7 @@ export async function markGenerating(
     if (data.kind !== 'event' || data.eventId !== eventId || data.stage !== stage) {
       throw new GenerationTargetError();
     }
-    const publish = {
-      instagram: data.publish?.instagram ?? null,
-      threads: data.publish?.threads ?? null,
-      lockedUntil: data.publish?.lockedUntil ?? null,
-    };
-    // 다시 만들면 내용이 바뀌어 이미 올라간 게시물과 어긋나거나 발행 중인 작업과 겹친다.
-    if (hasReachedChannels({ status: data.status, publish }) || isPublishLocked({ publish })) {
-      throw new GenerationBlockedError();
-    }
+    assertRegenerable(data);
     const stale = isStaleGeneration({
       status: data.status,
       generationStartedAt: data.generationStartedAt ?? null,
@@ -168,6 +174,7 @@ export async function markStandaloneRegenerating(postId: string, db: Firestore) 
     if (!data || !(STANDALONE_KINDS as readonly unknown[]).includes(data.kind)) {
       throw new GenerationTargetError();
     }
+    assertRegenerable(data);
     const stale = isStaleGeneration({
       status: data.status,
       generationStartedAt: data.generationStartedAt ?? null,

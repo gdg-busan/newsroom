@@ -232,9 +232,10 @@ export function isStaleGeneration(
   return Number.isNaN(started) || now - started > GENERATION_STALE_MS;
 }
 
+/** 채널 상태는 있는지만 본다. 서버가 검증 전 문서 데이터로도 부를 수 있게 넓게 받는다. */
 type PublishState = {
   status: PostStatus;
-  publish: Pick<Post['publish'], 'instagram' | 'threads' | 'lockedUntil'>;
+  publish: { instagram: unknown; threads: unknown; lockedUntil: string | null };
 };
 
 /** 자동 발행 작업이 이 글을 잡고 있다(`lockedUntil`이 미래). */
@@ -247,3 +248,15 @@ export const isPublishLocked = (p: Pick<PublishState, 'publish'>, now = Date.now
  */
 export const hasReachedChannels = (p: PublishState) =>
   p.status === 'posted' || !!p.publish.instagram || !!p.publish.threads;
+
+/**
+ * 다시 만들 수 없는 이유. 게시했거나 채널에 보내기 시작한 글은 내용이 바뀌면 올라간 게시물과 어긋나고,
+ * 발행 작업이 잡은 글은 그 작업과 겹친다. 화면과 서버(`markGenerating`·`markStandaloneRegenerating`)가 같이 쓴다.
+ */
+export function regenerateBlockedReason(p: PublishState, now = Date.now()): string | null {
+  if (p.status === 'posted') return '게시한 글은 다시 만들 수 없습니다';
+  if (p.publish.instagram || p.publish.threads)
+    return '이미 인스타그램·스레드로 보내기 시작한 글은 다시 만들 수 없습니다';
+  if (isPublishLocked(p, now)) return '발행 중인 글이라 다시 만들 수 없습니다';
+  return null;
+}

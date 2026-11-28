@@ -203,6 +203,8 @@ function PostDetail({ post, cardUrls }: { post: Post; cardUrls: string[] }) {
                         eventRequest.mutate({
                           eventId: post.eventId as string,
                           stage: post.stage as NonNullable<Post['stage']>,
+                          // 카운트다운 글은 D-값이 있어야 같은 글을 찾는다.
+                          ...(post.countdownDay !== undefined && { day: post.countdownDay }),
                           postId: post.id,
                           operatorMemo: memo,
                         })

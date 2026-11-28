@@ -1,6 +1,6 @@
 import { expect, test, vi } from 'vitest';
 import { makeEvent } from '@/entities/event';
-import { makePost } from '@/entities/post';
+import { makePost, type Post } from '@/entities/post';
 import { fakeFirestore } from './fake-firestore';
 import {
   GenerationBlockedError,
@@ -220,4 +220,51 @@ test('게시했거나 채널에 닿은 글은 다시 만들지 않는다', async
     markGenerating({ eventId: 'e1', stage: 'teaser', postId: 'e1__teaser' }, db as never),
   ).rejects.toBeInstanceOf(GenerationBlockedError);
   expect(store.get('posts/e1__teaser')).toMatchObject({ status: 'failed' });
+});
+
+test('게시했거나 채널로 보내기 시작했거나 발행 중인 일반 글은 처음부터 다시 만들지 않는다', async () => {
+  const cases: [{ status: Post['status'] } & Partial<Post>, string][] = [
+    [{ status: 'posted' }, '게시한 글은 다시 만들 수 없습니다'],
+    [
+      {
+        status: 'approved',
+        publish: {
+          instagram: null,
+          threads: { state: 'pending' } as never,
+          lockedUntil: null,
+          lockedBy: null,
+        },
+      },
+      '이미 인스타그램·스레드로 보내기 시작한 글은 다시 만들 수 없습니다',
+    ],
+    [
+      {
+        status: 'approved',
+        publish: {
+          instagram: null,
+          threads: null,
+          lockedUntil: new Date(Date.now() + 60_000).toISOString(),
+          lockedBy: 'run1',
+        },
+      },
+      '발행 중인 글이라 다시 만들 수 없습니다',
+    ],
+  ];
+  for (const [overrides, message] of cases) {
+    const { id: _id, ...post } = makePost({
+      id: 'n1',
+      kind: 'notice',
+      eventId: null,
+      stage: null,
+      memo: '메모',
+      ...overrides,
+    });
+    const { db, store } = fakeFirestore({ 'posts/n1': post });
+    const err = await regenerateStandalonePost('n1', { db: db as never, token: 't' }).catch(
+      (e) => e,
+    );
+    expect(err).toBeInstanceOf(GenerationBlockedError);
+    expect(err.message).toBe(message);
+    expect(store.get('posts/n1')).toMatchObject({ status: overrides.status });
+  }
 });

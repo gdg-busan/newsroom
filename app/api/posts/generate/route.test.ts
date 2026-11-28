@@ -204,12 +204,28 @@ test('게시한 글이나 발행 중인 글은 다시 만들지 않는다', asyn
   store().set(`posts/${ID}`, { ...existing, status: 'posted' });
   const res = await req({ eventId: 'e1', stage: 'recruitOpen', postId: ID });
   expect(res.status).toBe(409);
-  expect((await res.json()).error).toBe('게시했거나 발행 중인 글은 다시 만들 수 없습니다');
+  expect((await res.json()).error).toBe('게시한 글은 다시 만들 수 없습니다');
   store().set(`posts/${ID}`, {
     ...existing,
     status: 'approved',
     publish: { ...existing.publish, lockedUntil: new Date(Date.now() + 60_000).toISOString() },
   });
   expect((await req({ eventId: 'e1', stage: 'recruitOpen', postId: ID })).status).toBe(409);
+  expect(mocks.fetch).not.toHaveBeenCalled();
+});
+
+test('게시한 일반 글을 처음부터 다시 만들라고 하면 409와 이유를 돌려준다', async () => {
+  const { id: _n, ...notice } = makePost({
+    id: 'n1',
+    kind: 'notice',
+    eventId: null,
+    stage: null,
+    status: 'posted',
+  });
+  store().set('posts/n1', notice);
+  const res = await req({ postId: 'n1' });
+  expect(res.status).toBe(409);
+  expect((await res.json()).error).toBe('게시한 글은 다시 만들 수 없습니다');
+  expect(store().get('posts/n1')).toMatchObject({ status: 'posted' });
   expect(mocks.fetch).not.toHaveBeenCalled();
 });
