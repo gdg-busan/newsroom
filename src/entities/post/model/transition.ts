@@ -91,6 +91,8 @@ export function transition(post: Post, action: PostAction): Post {
         content: action.content,
         issues: action.issues,
         publish: dropUnpublished(post.publish),
+        // 직접 고친 뒤에 되돌리면 그 수정이 사라지므로 되돌릴 내용을 비운다.
+        previousContent: null,
       };
     case 'revise':
       if (status === 'posted' || status === 'generating')

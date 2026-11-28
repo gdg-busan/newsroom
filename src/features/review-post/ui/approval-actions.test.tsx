@@ -50,7 +50,7 @@ test('자동 발행은 Meta 연결 전까지 고를 수 없고 이유를 연결�
   render(<ApprovalActions post={makePost()} onAction={vi.fn()} />);
   const auto = screen.getByRole('radio', { name: '자동 발행' });
   expect(auto).toBeDisabled();
-  expect(auto).toHaveAccessibleDescription('설정에서 Meta 연결 후 쓸 수 있습니다');
+  expect(auto).toHaveAccessibleDescription('Meta 연결이 아직 없습니다. 개발 담당에게 알려 주세요');
   expect(screen.getByRole('radio', { name: '직접 올리기' })).toBeChecked();
 });
 

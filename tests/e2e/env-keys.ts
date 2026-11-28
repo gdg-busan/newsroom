@@ -1,0 +1,10 @@
+/** env 파일 내용들에서 키 이름만 모아 모두 빈 값으로 둔다. 값은 읽어 들이지 않는다. */
+export function blankEnvKeys(contents: string[]): Record<string, string> {
+  const keys = contents.flatMap((text) =>
+    text
+      .split('\n')
+      .map((line) => line.match(/^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=/)?.[1])
+      .filter((key): key is string => !!key),
+  );
+  return Object.fromEntries(keys.map((key) => [key, '']));
+}

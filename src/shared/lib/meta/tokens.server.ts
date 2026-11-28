@@ -18,7 +18,8 @@ export const metaAccountSchema = z.object({
   userId: z.string(),
   username: z.string(),
   token: z.string(),
-  expiresAt: z.string(),
+  /** `null`은 만료 없음(Instagram 통합 로그인 토큰). */
+  expiresAt: z.string().nullable(),
   refreshedAt: z.string(),
   refreshFailedAt: z.string().nullable().default(null),
 });
@@ -33,7 +34,12 @@ export type MetaConnection = z.infer<typeof metaConnectionSchema>;
 /** 토큰을 빼고 화면에 보일 값만 남긴다. */
 export function toConnectionStatus(c: MetaConnection): MetaConnectionStatus {
   const pick = (a: MetaAccount | null) =>
-    a && { username: a.username, expiresAt: a.expiresAt, refreshFailedAt: a.refreshFailedAt };
+    a && {
+      username: a.username,
+      expiresAt: a.expiresAt,
+      refreshedAt: a.refreshedAt,
+      refreshFailedAt: a.refreshFailedAt,
+    };
   return { instagram: pick(c.instagram), threads: pick(c.threads) };
 }
 
@@ -50,7 +56,7 @@ export async function writeMetaAccount(
 }
 
 /**
- * 저장된 토큰이 `prevToken` 그대로일 때만 바꾼다. 갱신 중에 운영진이 다시 연결했으면 새 연결을 덮지 않는다.
+ * 저장된 토큰이 `prevToken` 그대로일 때만 바꾼다. 갱신 중에 토큰을 다시 넣었으면 새 연결을 덮지 않는다.
  * 바꿨으면 `true`.
  */
 export async function replaceMetaAccountIf(
@@ -68,24 +74,26 @@ export async function replaceMetaAccountIf(
   });
 }
 
-/** 토큰으로 계정 id와 이름을 조회한다. 토큰이 틀리면 `MetaGraphError`. */
+/**
+ * 토큰으로 계정 id와 이름을 조회한다. Instagram 통합 로그인 토큰은 `/me`가 비어 있어
+ * 입력한 계정 id를 직접 조회한다. 토큰이 틀리면 `MetaGraphError`.
+ */
 export async function fetchMetaAccount(
-  platform: MetaPlatform,
+  target: { platform: 'threads' } | { platform: 'instagram'; accountId: string },
   token: string,
   fetch: typeof globalThis.fetch,
 ): Promise<{ userId: string; username: string }> {
-  const me = await graphApi(platform, token, fetch).get('/me', {
-    fields: GRAPH[platform].meFields,
-  });
-  return {
-    userId: stringField(me, platform === 'instagram' ? 'user_id' : 'id'),
-    username: stringField(me, 'username'),
-  };
+  const api = graphApi(target.platform, token, fetch);
+  const me =
+    target.platform === 'instagram'
+      ? await api.get(`/${target.accountId}`, { fields: 'id,username' })
+      : await api.get('/me', { fields: 'id,username' });
+  return { userId: stringField(me, 'id'), username: stringField(me, 'username') };
 }
 
-/** 장기 토큰을 갱신한다. 새 토큰과 남은 초(`expires_in`)를 돌려준다. */
+/** 장기 토큰을 갱신한다(Threads만). 새 토큰과 남은 초(`expires_in`)를 돌려준다. */
 export async function refreshMetaToken(
-  platform: MetaPlatform,
+  platform: 'threads',
   token: string,
   fetch: typeof globalThis.fetch,
 ): Promise<{ token: string; expiresInSec: number }> {

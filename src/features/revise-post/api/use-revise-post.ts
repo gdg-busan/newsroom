@@ -2,7 +2,7 @@
 
 import { useMutation } from '@tanstack/react-query';
 import type { Post, RevisionScope } from '@/entities/post';
-import { getClientAuth } from '@/shared/lib/firebase';
+import { getIdTokenOrThrow } from '@/shared/lib/id-token';
 
 type Input = { scope: RevisionScope; instruction: string };
 
@@ -10,7 +10,7 @@ type Input = { scope: RevisionScope; instruction: string };
 export function useRevisePost(postId: string) {
   return useMutation({
     mutationFn: async (input: Input): Promise<{ post: Post }> => {
-      const token = await getClientAuth().currentUser?.getIdToken();
+      const token = await getIdTokenOrThrow();
       const res = await fetch(`/api/posts/${encodeURIComponent(postId)}/revise`, {
         method: 'POST',
         headers: {

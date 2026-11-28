@@ -95,7 +95,7 @@ export function ApprovalActions({
             <span id="publish-auto-help" className="text-[13px] text-muted">
               {autoPublishReady
                 ? '예약 일시가 지나면 15분 안에 인스타그램과 스레드에 올립니다'
-                : '설정에서 Meta 연결 후 쓸 수 있습니다'}
+                : 'Meta 연결이 아직 없습니다. 개발 담당에게 알려 주세요'}
             </span>
           </fieldset>
         </>

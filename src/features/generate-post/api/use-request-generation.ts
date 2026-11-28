@@ -2,7 +2,7 @@
 
 import { useMutation } from '@tanstack/react-query';
 import type { EventStage } from '@/entities/post';
-import { getClientAuth } from '@/shared/lib/firebase';
+import { getIdTokenOrThrow } from '@/shared/lib/id-token';
 
 type Input = { eventId: string; stage: EventStage; postId?: string; operatorMemo?: string };
 
@@ -10,7 +10,7 @@ type Input = { eventId: string; stage: EventStage; postId?: string; operatorMemo
 export function useRequestGeneration() {
   return useMutation({
     mutationFn: async (input: Input): Promise<{ postId: string }> => {
-      const token = await getClientAuth().currentUser?.getIdToken();
+      const token = await getIdTokenOrThrow();
       const res = await fetch('/api/posts/generate', {
         method: 'POST',
         headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },

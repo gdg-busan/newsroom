@@ -1,5 +1,5 @@
 import type { Firestore } from 'firebase-admin/firestore';
-import { META_PLATFORMS, type MetaPlatform } from '@/shared/lib/meta';
+import type { MetaPlatform } from '@/shared/lib/meta';
 import {
   type MetaAccount,
   type MetaConnection,
@@ -13,7 +13,7 @@ export type RefreshDeps = {
   load(): Promise<MetaConnection>;
   /** 저장된 토큰이 `prevToken`일 때만 바꾼다. */
   replace(platform: MetaPlatform, prevToken: string, next: MetaAccount): Promise<boolean>;
-  refresh(platform: MetaPlatform, token: string): Promise<{ token: string; expiresInSec: number }>;
+  refresh(platform: 'threads', token: string): Promise<{ token: string; expiresInSec: number }>;
 };
 
 /**
@@ -27,9 +27,10 @@ export async function refreshTokens(
   const connection = await deps.load();
   let refreshed = 0;
   let failed = 0;
-  for (const platform of META_PLATFORMS) {
+  // Instagram 통합 로그인 토큰은 만료도 갱신도 없다. 갱신 대상은 Threads뿐이다.
+  for (const platform of ['threads'] as const) {
     const account = connection[platform];
-    if (!account) continue;
+    if (!account?.expiresAt) continue;
     if (now.getTime() - Date.parse(account.refreshedAt) < REFRESH_AFTER_MS) continue;
     try {
       if (Date.parse(account.expiresAt) <= now.getTime()) throw new Error('expired');

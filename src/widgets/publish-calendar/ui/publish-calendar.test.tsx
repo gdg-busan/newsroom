@@ -53,7 +53,7 @@ test('표에 caption과 요일 머리글이 있고 글 링크 이름에 상태�
   const heads = within(table).getAllByRole('columnheader');
   expect(heads.map((h) => h.textContent)).toEqual(['월', '화', '수', '목', '금', '토', '일']);
   expect(heads.every((h) => h.getAttribute('scope') === 'col')).toBe(true);
-  expect(screen.getByRole('link', { name: 'DevFest 후기 — 승인' })).toHaveAttribute(
+  expect(screen.getByRole('link', { name: 'DevFest 후기 승인' })).toHaveAttribute(
     'href',
     '/posts/p1',
   );
@@ -71,7 +71,7 @@ test('소식 글은 첫 카드 제목을 쓴다', () => {
     }),
   ];
   setup();
-  expect(screen.getByRole('link', { name: '제목 1 — 초안' })).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: '제목 1 초안' })).toBeInTheDocument();
 });
 
 test('이전 달·다음 달 버튼이 달을 바꾼다', async () => {

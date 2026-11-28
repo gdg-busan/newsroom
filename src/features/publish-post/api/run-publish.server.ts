@@ -134,7 +134,7 @@ async function publishPost(
     const account = connection[channel];
     let blocked: string | null = null;
     if (!post.content) blocked = '글 내용이 없습니다.';
-    else if (!account || Date.parse(account.expiresAt) <= now.getTime())
+    else if (!account || (account.expiresAt && Date.parse(account.expiresAt) <= now.getTime()))
       blocked = META_EXPIRED_MESSAGE;
     else if (channel === 'instagram') blocked = httpsBaseError(deps.appBaseUrl);
 

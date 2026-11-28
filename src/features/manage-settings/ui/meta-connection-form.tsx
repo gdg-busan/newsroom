@@ -1,7 +1,6 @@
 'use client';
 
 import { TriangleAlert } from 'lucide-react';
-import { useState } from 'react';
 import { seoulDate, seoulTime } from '@/shared/lib/date';
 import {
   META_PLATFORM_LABELS,
@@ -10,16 +9,21 @@ import {
   type MetaPlatform,
   metaWarning,
 } from '@/shared/lib/meta';
-import { Button } from '@/shared/ui/button';
 import { ErrorText } from '@/shared/ui/error-text';
-import { Input } from '@/shared/ui/input';
-import { Label } from '@/shared/ui/label';
-import { useConnectMeta, useDisconnectMeta, useMetaConnection } from '../api/use-meta-connection';
+import { useMetaConnection } from '../api/use-meta-connection';
 
 const stamp = (iso: string) => `${seoulDate(iso).replaceAll('-', '.')} ${seoulTime(iso)}`;
 
-/** 설정의 「Meta 연결」. 플랫폼별 연결 상태와 토큰 붙여넣기. 토큰은 화면에 다시 보이지 않는다. */
-export function MetaConnectionForm({ now = new Date() }: { now?: Date }) {
+function Stamp({ iso }: { iso: string }) {
+  return (
+    <time dateTime={iso} className="font-mono text-[13px]">
+      {stamp(iso)}
+    </time>
+  );
+}
+
+/** 설정의 「Meta 연결」. 연결은 개발 담당이 서버에서 하므로 상태만 보인다. */
+export function MetaConnectionPanel({ now = new Date() }: { now?: Date }) {
   const connection = useMetaConnection();
   return (
     <section aria-labelledby="sec-meta" className="grid gap-6">
@@ -28,8 +32,8 @@ export function MetaConnectionForm({ now = new Date() }: { now?: Date }) {
           Meta 연결
         </h2>
         <p className="text-[13px] text-muted">
-          두 플랫폼을 모두 연결하면 승인할 때 「자동 발행」을 고를 수 있습니다. Meta 개발자
-          대시보드에서 만든 장기 토큰을 붙여 넣습니다.
+          두 플랫폼이 모두 연결돼 있으면 승인할 때 「자동 발행」을 고를 수 있습니다. 연결과 갱신은
+          서비스가 알아서 합니다.
         </p>
       </div>
       {connection.isError ? (
@@ -38,7 +42,7 @@ export function MetaConnectionForm({ now = new Date() }: { now?: Date }) {
         <p className="text-sm text-muted">불러오는 중입니다.</p>
       ) : (
         META_PLATFORMS.map((p) => (
-          <PlatformConnection key={p} platform={p} account={connection.data[p]} now={now} />
+          <PlatformStatus key={p} platform={p} account={connection.data[p]} now={now} />
         ))
       )}
     </section>
@@ -65,7 +69,7 @@ export function MetaConnectionWarning({ now = new Date() }: { now?: Date }) {
   );
 }
 
-function PlatformConnection({
+function PlatformStatus({
   platform,
   account,
   now,
@@ -74,52 +78,34 @@ function PlatformConnection({
   account: MetaAccountStatus | null;
   now: Date;
 }) {
-  const connect = useConnectMeta();
-  const disconnect = useDisconnectMeta();
-  const [token, setToken] = useState('');
-  const [done, setDone] = useState('');
-  const label = META_PLATFORM_LABELS[platform];
   const headingId = `meta-${platform}`;
-  const inputId = `meta-${platform}-token`;
-  const errorId = `meta-${platform}-error`;
   const warning = account && metaWarning(account, now);
-  const error = connect.error ?? disconnect.error;
-  const busy = connect.isPending || disconnect.isPending;
-
-  function onConnect() {
-    setDone('');
-    disconnect.reset();
-    connect.mutate(
-      { platform, token: token.trim() },
-      {
-        onSuccess: () => {
-          setToken('');
-          setDone(`${label} 계정을 연결했습니다`);
-        },
-      },
-    );
-  }
-
-  function onDisconnect() {
-    setDone('');
-    connect.reset();
-    disconnect.mutate(platform, { onSuccess: () => setDone(`${label} 연결을 해제했습니다`) });
-  }
-
   return (
     <section aria-labelledby={headingId} className="grid gap-2.5 border-t border-line pt-4">
       <h3 id={headingId} className="text-sm font-bold">
-        {label}
+        {META_PLATFORM_LABELS[platform]}
       </h3>
       {account ? (
-        <p className="text-sm">
-          연결됨 · <span className="font-semibold">@{account.username}</span> · 만료{' '}
-          <time dateTime={account.expiresAt} className="font-mono text-[13px]">
-            {stamp(account.expiresAt)}
-          </time>
-        </p>
+        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+          <dt className="text-muted">계정</dt>
+          <dd className="font-semibold">@{account.username} 연결됨</dd>
+          <dt className="text-muted">만료</dt>
+          <dd>{account.expiresAt ? <Stamp iso={account.expiresAt} /> : '만료 없음'}</dd>
+          <dt className="text-muted">마지막 갱신</dt>
+          <dd>
+            <Stamp iso={account.refreshedAt} />
+          </dd>
+          {account.refreshFailedAt && (
+            <>
+              <dt className="text-muted">갱신 실패</dt>
+              <dd>
+                <Stamp iso={account.refreshFailedAt} />
+              </dd>
+            </>
+          )}
+        </dl>
       ) : (
-        <p className="text-sm text-muted">연결되지 않았습니다.</p>
+        <p className="text-sm text-muted">아직 연결되지 않았습니다. 개발 담당에게 알려 주세요</p>
       )}
       <div role="alert">
         {warning && (
@@ -129,32 +115,6 @@ function PlatformConnection({
           </p>
         )}
       </div>
-      <Label htmlFor={inputId}>{label} 토큰</Label>
-      <div className="flex flex-wrap gap-2">
-        <Input
-          id={inputId}
-          type="password"
-          autoComplete="off"
-          spellCheck={false}
-          className="max-w-md"
-          value={token}
-          aria-invalid={connect.isError || undefined}
-          aria-describedby={connect.isError ? errorId : undefined}
-          onChange={(e) => setToken(e.target.value)}
-        />
-        <Button type="button" disabled={!token.trim() || busy} onClick={onConnect}>
-          연결
-        </Button>
-        {account && (
-          <Button type="button" variant="outline" disabled={busy} onClick={onDisconnect}>
-            연결 해제
-          </Button>
-        )}
-      </div>
-      <div role="alert">{error && <ErrorText id={errorId}>{error.message}</ErrorText>}</div>
-      <p role="status" className="text-[13px] text-muted">
-        {connect.isPending ? '토큰을 확인하고 있습니다' : done}
-      </p>
     </section>
   );
 }

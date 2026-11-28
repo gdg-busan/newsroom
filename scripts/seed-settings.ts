@@ -6,7 +6,7 @@ import { adminDb } from '@/shared/lib/firebase/admin.server';
 
 const allowlist = (process.env.SEED_ALLOWLIST ?? '')
   .split(',')
-  .map((s) => s.trim())
+  .map((s) => s.trim().toLowerCase())
   .filter(Boolean);
 if (allowlist.length === 0) throw new Error('SEED_ALLOWLIST가 비어 있습니다');
 

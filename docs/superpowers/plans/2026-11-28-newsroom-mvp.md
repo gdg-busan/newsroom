@@ -23,7 +23,7 @@
 - 서버 전용 모듈은 파일 이름을 `*.server.ts`로 하고 클라이언트 컴포넌트에서 import하지 않는다. GitHub Actions 스크립트도 이 모듈을 쓰므로 `server-only` 패키지는 넣지 않는다.
 - 문서 구조: 페이지마다 `header`·`nav`·`main` 랜드마크, 페이지당 `h1` 하나, 제목 단계를 건너뛰지 않는다. 내용에 맞는 요소(`ul`, `table`, `section`, `time`, `button`, `a`)를 쓴다. 루트는 `lang="ko"`다.
 - 접근성: WCAG 2.2 AA. 키보드로 모든 동작이 가능하고 포커스가 보인다. 모든 입력에 `label`, 오류는 `aria-describedby`로 연결한다. 편집 잠금·생성 상태 변화는 `aria-live="polite"`로 알린다. 상태를 색으로만 구분하지 않는다. 아이콘만 있는 버튼에는 `aria-label`을 단다.
-- SEO: 모든 페이지에 `robots: { index: false, follow: false }`, `app/robots.ts`는 전체 `Disallow`. 로그인 화면에만 `title`·`description`을 둔다.
+- SEO: 모든 페이지에 `robots: { index: false, follow: false }`, `app/robots.ts`는 전체 `Disallow`. `description`은 로그인 화면에만 둔다. `title`은 WCAG 2.4.2(Page Titled) 때문에 화면마다 `<화면 이름> | GDG 부산 편집실`로 둔다.
 - 화면 문구는 한국어, 코드 식별자는 영어다.
 - 커밋은 `type(scope): 한국어 요약` 형식이고, AI 작성 표기를 넣지 않는다. `main`에 직접 커밋하지 않는다. 커밋 전에 lefthook이 `biome check`와 `tsc --noEmit`을 돌린다.
 
@@ -143,7 +143,7 @@ test('useFirestoreQuery는 구독 데이터를 캐시에 넣고 언마운트 시
   - `entities/post`: `EVENT_STAGES = ['recruitOpen','speakerCall','deadlineReminder','dayBefore','review'] as const`, `EventStage`, `STAGE_LABELS`(「모집 오픈」「발표자 모집」「마감 리마인드」「전날 안내」「후기」), `PostStatus = 'generating'|'draft'|'needsRecheck'|'approved'|'posted'|'rejected'|'failed'`, `STATUS_LABELS`(「만드는 중」「초안」「재확인 필요」「승인」「게시 완료」「반려」「실패」), `Slide = { title: string; body: string; alt: string }`(저장된 글의 스키마 `postContentSchema`는 구조(3~5장, 문자열 필드)만 보고 빈 값도 읽는다. 빈 제목·본문·alt는 `runChecks`(`findEmptyFields`, `findMissingAlt`)가 문제로 알린다. 비어 있지 않은 값은 생성 결과용 `generatedContentSchema`만 요구한다), `PostContent = { instagram: { slides: Slide[] /* 3~5장 */; caption: string }; threads: { text: string } }`, `Post = { id; kind: 'event'|'news'; eventId: string|null; stage: EventStage|null; status: PostStatus; scheduledAt: string|null; createdAt: string; usedFields: PublicFieldKey[]; content: PostContent|null; sources: string[]; issues: string[]; publishedUrls: { instagram?: string; threads?: string }; operatorMemo: string; error: string|null }`
   - `entities/settings`: `Settings = { allowlist: string[]; bannedPhrases: string[]; newsDomains: string[]; monthlyCapUsd: number /* 기본 100 */ }`(경로 `config/settings`)
   - `entities/style-sample`: `StyleSample = { id; channel: 'instagram'|'threads'; text: string }`
-  - `db`, `auth`(client.ts, `NEXT_PUBLIC_USE_EMULATORS`면 에뮬레이터 연결), `adminDb()`, `adminAuth()`(admin.server.ts)
+  - `db`, `auth`(client.ts, `NEXT_PUBLIC_USE_EMULATORS=1`이면 에뮬레이터 연결), `adminDb()`, `adminAuth()`(admin.server.ts)
   - `verifyOperator(req: Request, deps?): Promise<{ email: string }>` — Bearer ID 토큰 검증. 토큰 없음·무효는 `OperatorError(401)`, 허용 목록 밖은 `OperatorError(403)`
   - `useOperator(): { status: 'loading' } | { status: 'signedOut' } | { status: 'denied' } | { status: 'ok'; email: string; getIdToken(): Promise<string> }`
   - `AuthGate` — `ok`가 아니면 `/login`으로 보낸다. `denied`면 로그아웃하고 로그인 화면에 「운영진 계정으로 로그인해 주세요」를 보여준다.
@@ -573,14 +573,18 @@ test('2026년 12월 표는 11월 30일(월)에서 시작한다', () => {
 ### Task 12: 설정 화면
 
 **Files:**
-- Create: `src/entities/settings/model/allowlist.ts`, `src/entities/settings/api/settings-repo.ts`, `src/entities/style-sample/api/style-sample-repo.ts`, `src/features/manage-settings/ui/`(`allowlist-form.tsx`, `style-samples-form.tsx`, `phrases-form.tsx`, `domains-form.tsx`, `cap-form.tsx`), `src/widgets/settings-panel/`, `src/views/settings/`, `app/(operator)/settings/page.tsx`
-- Test: `src/entities/settings/model/allowlist.test.ts`, `src/features/manage-settings/ui/allowlist-form.test.tsx`
+- Create: `src/entities/settings/model/allowlist.ts`, `src/entities/style-sample/api/style-sample-repo.ts`, `src/features/manage-settings/ui/`(`allowlist-form.tsx`, `style-samples-form.tsx`, `list-form.tsx`(금지 표현·소식 출처 공용), `phrases-form.tsx`, `domains-form.tsx`, `cap-form.tsx`), `src/features/manage-settings/api/use-settings.ts`
+- Modify: `src/entities/settings/api/settings-repo.ts`(Task 17 이후 확장), `src/views/settings/ui/settings-page.tsx`(Task 17의 「Meta 연결」을 마지막 섹션으로 유지). `widgets/settings-panel`은 만들지 않고 view가 조립한다. `app/(operator)/settings/page.tsx`는 Task 17에서 만들어 변경 없음.
+- Test: `tests/rules/firestore.rules.test.ts`(설정 쓰기 경로), `src/features/manage-settings/ui/cap-form.test.tsx`, `src/entities/settings/model/allowlist.test.ts`, `src/features/manage-settings/ui/allowlist-form.test.tsx`
 
 **Interfaces:**
 - Consumes: `Settings`, `StyleSample`(Task 2), `UsageLog`·`monthSpentUsd`(Task 5)
 - Produces:
   - `normalizeAllowlist(input: string): string[]` — 쉼표·줄바꿈으로 나누고 소문자로 바꾸고 공백·중복을 없앤다.
+  - `subscribeSettings`·`saveSettingsSection(patch)`(섹션 필드만 병합)·`addToAllowlist`·`removeFromAllowlist`(arrayUnion·arrayRemove라 동시 편집에 안전)·`subscribeStyleSamples`·`addStyleSample`·`deleteStyleSample`
   - `canRemoveFromAllowlist(allowlist: string[], email: string, selfEmail: string): boolean` — 자기 자신이거나 남는 사람이 0명이면 거짓
+  - 제한: 문체 샘플 본문 4000자(`STYLE_SAMPLE_MAX_CHARS`)는 등록 폼에서만 막고(저장 스키마는 느슨), 생성 컨텍스트는 4000자로 자르고 형식이 깨진 문서는 건너뛰며 채널마다 `createdAt` 최신 5개. 월 한도 0 초과 1000 이하. 금지 표현 200개·항목당 100자, 소식 출처 100개·호스트명 형식. 두 목록은 섹션 전체 저장(나중 저장이 이김).
+  - `firestore.rules`: `config/{doc}`을 별도로 매칭하고 `config/settings` 쓰기는 `allowlist`가 1명 이상이며 작성자 본인(소문자)을 포함해야 한다. 문체 샘플·운영진 삭제는 2단계 확인(「삭제」 → 「정말 삭제」/「취소」, Escape 취소).
 
 - [ ] **Step 1: 실패하는 테스트를 쓴다.** `normalizeAllowlist(' A@x.com, a@x.com\nb@x.com ')` → `['a@x.com','b@x.com']`. 자기 자신 제거는 거짓, 마지막 한 명 제거는 거짓. `AllowlistForm`에서 자기 이메일의 「삭제」 버튼은 `aria-disabled`이고 이유(「본인 계정은 삭제할 수 없습니다」)가 연결된다.
 - [ ] **Step 2: FAIL 확인 → 구현 → PASS 확인**
@@ -592,15 +596,17 @@ test('2026년 12월 표는 11월 30일(월)에서 시작한다', () => {
 ### Task 13: E2E와 접근성 검사
 
 **Files:**
-- Create: `playwright.config.ts`(Task 1에서 만든 파일을 채움), `tests/e2e/fixtures.ts`, `tests/e2e/login.spec.ts`, `tests/e2e/event-to-approval.spec.ts`, `tests/e2e/a11y.spec.ts`, `scripts/seed-emulator.ts`
-- Modify: `package.json`(`test:e2e`)
+- Create: `playwright.config.ts`, `tests/e2e/fixtures.ts`, `tests/e2e/login.spec.ts`, `tests/e2e/event-to-approval.spec.ts`, `tests/e2e/a11y.spec.ts`, `scripts/seed-emulator.ts`
+- Modify: `package.json`(`test:e2e`, `@playwright/test`·`@axe-core/playwright`), `biome.json`(Playwright 린트 규칙은 `tests/e2e`에만), `next.config.ts`(`distDir: process.env.NEXT_DIST_DIR || '.next'`), `tsconfig.json`(`.next/e2e` 타입 경로), `vitest.config.ts`(`tests/e2e/**/*.test.ts`), `.github/workflows/ci.yml`(`e2e` 작업), `src/shared/lib/firebase/client.ts`(`NEXT_PUBLIC_USE_EMULATORS === '1'`일 때만 에뮬레이터 연결), 드러난 앱 문제: `app/(operator)/**/page.tsx`(`title`), `src/widgets/publish-calendar/ui/publish-calendar.tsx`(링크 이름)
 
 **Interfaces:**
 - Consumes: 모든 화면(Task 2~12)
 - Produces:
-  - `test:e2e` = `firebase emulators:exec --only auth,firestore "pnpm tsx scripts/seed-emulator.ts && playwright test"`. 앱은 `NEXT_PUBLIC_USE_EMULATORS=1`로 띄운다.
-  - `seed-emulator.ts` — 허용 목록(`op@test.dev`), Builder Day 예시 행사(가짜 데이터), 회의 1건, 초안 글 1건(`issues: []`)을 넣는다. 실제 운영 데이터는 쓰지 않는다.
-  - `loginAs(page, email)`(fixtures.ts) — Auth 에뮬레이터 로그인
+  - `test:e2e` = `firebase emulators:exec --only auth,firestore --project demo-newsroom "pnpm exec tsx scripts/seed-emulator.ts && playwright test"`. Java 21이 필요하다.
+  - `playwright.config.ts` — `webServer`가 `NEXT_DIST_DIR=.next/e2e`로 `pnpm build && next start -p 3100`을 돌린다. 개발 서버(`.next/dev`)와 배포 빌드(`.next`)를 덮지 않고, 3100에 떠 있는 다른 서버는 쓰지 않는다(`reuseExistingServer: false`). 환경 변수는 `.env.example`·`.env`·`.env.local`·`.env.production`·`.env.production.local`의 키 이름을 모두 빈 값으로 덮은 뒤(`blankEnvKeys`, `tests/e2e/env-keys.ts`, 값은 쓰지 않는다) 에뮬레이터 값(`NEXT_PUBLIC_USE_EMULATORS=1`, 프로젝트 `demo-newsroom`, 실행마다 만든 가짜 서비스 계정 키, 가짜 `CARD_SIGNING_SECRET`)만 넣는다. `.env`의 실제 값은 쓰지 않고, Claude·티켓타코·GitHub 키가 비어 외부 호출은 거부된다. 한 번에 하나씩 돈다(`workers: 1`). 시드를 바꾸는 `event-to-approval.spec`은 다시 시도하지 않는다(`retries: 0`). 테스트 파일은 `*.spec.ts`만 Playwright가 돌린다.
+  - `seed-emulator.ts` — `FIRESTORE_EMULATOR_HOST`가 없으면 멈춘다. 허용 목록(`op@test.dev`), Builder Day 예시 행사(가짜 데이터), 회의 1건(블록 1개), 오늘 예약된 승인 글 1건(`usedFields`에 `date`), 초안 글 1건(`issues: []`), 문체 샘플 1건을 넣는다. 실제 운영 데이터는 쓰지 않는다.
+  - `SEED`(fixtures.ts) — 시드 문서 id. `loginAs(page, email)` — 로그인 화면의 「Google 계정으로 로그인」을 누르고, Auth 에뮬레이터 팝업이 load된 뒤 같은 이메일 계정을 고르거나 새로 만든다. `tabTo(page, locator)` — `Tab`만 눌러 대상에 포커스를 옮기고, 닿지 못하면 실패한다.
+  - CI — `ci.yml`의 `e2e` 작업(`timeout-minutes: 20`, Java 21, `playwright install --with-deps chromium`, `pnpm test:e2e`, 실패하면 보고서 업로드). 비밀값을 쓰지 않는다.
 
 - [ ] **Step 1: 실패하는 E2E를 쓴다.** (a) `login.spec`: 허용 목록 밖 계정은 「운영진 계정으로 로그인해 주세요」를 본다. 허용 계정은 행사 목록으로 간다. (b) `event-to-approval.spec`: 키보드만으로(`Tab`·`Enter`·`Space`) 행사의 날짜를 바꾸고 공개 확정 → 기존 승인 글이 「재확인 필요」로 바뀐 것을 캘린더에서 확인 → 글 상세에서 승인 → 게시 URL 기록 → 「게시 완료」. (c) `a11y.spec`: 로그인, 행사 목록, 행사 상세, 회의록, 캘린더, 글 상세, 설정 화면마다 `new AxeBuilder({ page }).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa']).analyze()`의 `violations`가 `[]`이고, `h1`이 하나이며, `main` 랜드마크가 있고, 문서에 `<meta name="robots" content="noindex, nofollow">`가 있다.
 - [ ] **Step 2: `pnpm test:e2e` → 실패 확인.** 실패가 테스트 코드 문제인지 앱 문제인지 구분한다.
@@ -824,6 +830,48 @@ test('수정 결과도 검사를 거친다', async () => {
 
 ---
 
+### Task 21: Meta 연결을 서비스 내부에서 자동 처리
+
+실행 순서: 최종 검토 수정 다음, PR 전. Spec 8.6.1의 2026-11-28 사용자 결정(운영진은 Meta 연결에 아무것도 하지 않는다)을 구현한다.
+
+**Files:**
+- Create: `scripts/connect-meta.ts`
+- Modify: `src/features/manage-settings/ui/meta-connection-form.tsx`(상태만 보이는 `MetaConnectionStatus` 화면으로), `src/features/manage-settings/api/use-meta-connection.ts`(조회만), `app/api/meta/connection/route.ts`(GET만 남기고 POST·DELETE 제거), `README.md`(토큰 다시 넣는 방법), 관련 테스트(E2E 설정 화면 포함)
+
+**Interfaces:**
+- `scripts/connect-meta.ts` — 서비스 계정(`FIREBASE_SERVICE_ACCOUNT_JSON`)으로 실행. 입력은 파일 경로 인자 `--instagram-token-file`, `--instagram-account-id`, `--threads-token-file`(토큰 값을 명령줄에 쓰지 않는다). 각 토큰으로 `fetchMetaAccount`를 호출해 username이 `--expect-username`(기본 `gdg_busan`)과 다르면 저장하지 않고 종료 코드 1. 맞으면 기존 `writeMetaAccount`로 저장(Instagram `expiresAt: null`, Threads는 연결 시각+60일). 출력은 플랫폼·username·만료만. 둘 중 하나만 넣을 수도 있다.
+- 설정 화면: 플랫폼마다 「`@gdg_busan` 연결됨」·「만료 없음」 또는 만료 일시·마지막 갱신(또는 실패) 시각·경고(`metaWarning`). 연결이 없으면 「아직 연결되지 않았습니다. 개발 담당에게 알려 주세요」. 입력칸·버튼 없음.
+- `GET /api/meta/connection`은 그대로(운영진 확인, `no-store`). POST·DELETE와 클라이언트 훅의 쓰기 함수는 지운다.
+
+- [ ] **Step 1: 실패하는 테스트.** 설정 화면에 토큰 입력칸·「연결」·「연결 해제」가 없다. 연결 상태와 경고가 보인다. POST·DELETE `/api/meta/connection`은 405. `connect-meta`는 username이 다르면 저장하지 않는다(가짜 fetch·가짜 db).
+- [ ] **Step 2: FAIL → 구현 → PASS.**
+- [ ] **Step 3: 커밋** `feat(settings): Meta 연결을 서버 내부 설정으로 바꾸고 상태만 표시`
+
+---
+
+### Task 20: Instagram 통합 로그인 토큰으로 게시
+
+실행 순서: Task 13 다음, Task 14 전. Spec 8.6.1의 2026-11-28 변경(통합 로그인 토큰)을 반영한다. Task 17의 Instagram 경로만 바꾼다. Threads는 그대로다.
+
+**확인된 사실(2026-11-28, 실제 토큰으로 호출):** 토큰은 `EAA…`로 시작하고 `graph.instagram.com`에서는 `190 Cannot parse access token`, `graph.facebook.com/v27.0/{ig-id}?fields=id,username,media_count`는 성공, `/{ig-id}/content_publishing_limit?fields=quota_usage,config`도 성공, `/me`는 `{}`. 만료 없음.
+
+**Files:**
+- Modify: `src/shared/lib/meta/graph.server.ts`(`GRAPH.instagram`), `src/shared/lib/meta/tokens.server.ts`, `src/shared/lib/meta/model.ts`, `app/api/meta/connection/route.ts`, `src/features/manage-settings/ui/meta-connection-form.tsx`, `src/features/publish-post/api/refresh-tokens.server.ts`, `src/features/publish-post/api/run-publish.server.ts`(만료 판정), 관련 테스트
+
+**Interfaces:**
+- `GRAPH.instagram.api` = `https://graph.facebook.com/v27.0`. 게시 흐름(`/{ig-id}/media`, `/media_publish`, `?fields=status_code`, `?fields=permalink`, `content_publishing_limit`)은 경로가 같다.
+- Instagram 연결 입력: 토큰 + 계정 id(숫자). 서버가 `GET /{id}?fields=id,username`으로 확인하고 `{ userId, username, expiresAt: null }`을 저장한다. Threads 연결은 지금처럼 토큰만 받는다.
+- `MetaAccount.expiresAt: string | null` — `null`은 만료 없음. 만료 경고·만료 판정·주간 갱신은 `null`이면 건너뛴다. 기존 문서(문자열)는 그대로 읽힌다.
+- 설정 화면: Instagram 행은 「만료 없음」을 보이고, 연결 폼에 「Instagram 계정 ID」 입력(숫자, 필수, 도움말: 「Meta 앱 대시보드의 Instagram 계정 아래 숫자」)을 더한다.
+
+**구현 메모(2026-11-28):** `GRAPH.instagram`에서 `root`·`meFields`·`refreshGrant`를 지웠다(쓰는 곳이 없다). `fetchMetaAccount`는 Instagram이면 4번째 인자 `accountId`를 `GET /{id}?fields=id,username`으로 조회하고, 라우트가 응답 `id`와 입력 id가 같은지 확인한다. 연결 라우트 본문은 Instagram `{ platform, token, accountId }`(숫자), Threads `{ platform, token }`이다. 갱신 작업은 Threads만 돌며 Instagram은 만료·갱신이 없어 건너뛴다(예전에 저장된 문자열 만료 값이 있어도 갱신하지 않고, 게시 전 판정은 그 값을 그대로 쓴다).
+
+- [ ] **Step 1: 실패하는 테스트.** Instagram 게시가 `graph.facebook.com/v27.0`을 부른다. 연결 라우트가 id·username을 확인해 `expiresAt: null`로 저장한다(id 불일치·형식 오류는 400). `expiresAt: null` 계정은 만료 경고가 없고 주간 갱신에서 건너뛰며 게시 전 만료 판정에서 막히지 않는다. Threads 동작은 그대로다.
+- [ ] **Step 2: FAIL → 구현 → PASS.**
+- [ ] **Step 3: 커밋** `fix(publish): Instagram을 통합 로그인 토큰과 graph.facebook.com으로 게시`
+
+---
+
 ### Task 19: 티켓타코 웹훅 수신
 
 실행 순서: Task 17 다음, Task 12 전에 실행한다. Spec 8.8의 웹훅 규칙을 구현한다. 근거 문서: https://business.ticketa.co/developer/guides/webhook , https://business.ticketa.co/developer/references/webhook-events
@@ -934,10 +982,12 @@ test('동기화는 인원과 시각만 저장한다', async () => {
 | 8.5 글 품질과 문체 | 7, 12 |
 | 8.6 발행 캘린더와 승인 | 11 |
 | 8.7 Claude 사용량 | 5, 12 |
+| 8.5·8.6.2 수정·반려 기록을 다음 생성에 참고 | 미구현(기록만 남김, MVP 이후) |
 | 9 제약 | Global Constraints, 14 |
 | 11.1 기술 스택·문서 구조·접근성·SEO | Global Constraints, 1, 13 |
 | 11.2 화면 디자인 | 15, 10 |
 | 12 MVP | 14 |
 | 8.8 티켓타코 연동 | 16, 19 |
+| 8.6.1 Meta 연결(통합 로그인) | 17, 20 |
 | 8.6 발행 방식, 8.6.1 Meta 연결 | 11, 17 |
 | 8.6.2 AI 수정 요청 | 18 |

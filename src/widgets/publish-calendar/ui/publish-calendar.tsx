@@ -114,11 +114,11 @@ export function PublishCalendar() {
                         <Link
                           key={p.id}
                           href={`/posts/${p.id}`}
-                          aria-label={`${title} — ${STATUS_LABELS[p.status]}`}
                           className="grid gap-0.5 rounded-[4px] border px-2 py-1.5 text-ink no-underline"
                           style={{ backgroundColor: tone.pastel, borderColor: tone.core }}
                         >
-                          <span className="text-[13px] leading-snug font-semibold">{title}</span>
+                          {/* 링크 이름은 보이는 글자에서 온다(WCAG 2.5.3). 공백으로 제목과 상태를 띄운다. */}
+                          <span className="text-[13px] leading-snug font-semibold">{title}</span>{' '}
                           <span
                             className="text-xs font-semibold"
                             style={{

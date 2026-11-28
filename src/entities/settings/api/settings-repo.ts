@@ -1,11 +1,42 @@
-import { doc, getDoc } from 'firebase/firestore';
+import { arrayRemove, arrayUnion, doc, getDoc, onSnapshot, setDoc } from 'firebase/firestore';
 import { getDb } from '@/shared/lib/firebase';
 import { type Settings, settingsSchema } from '../model/schema';
 
+const EMPTY = { allowlist: [], bannedPhrases: [], newsDomains: [] };
+const ref = () => doc(getDb(), 'config', 'settings');
+
 /** 문서가 없으면 빈 목록의 기본값. */
 export async function getSettings(): Promise<Settings> {
-  const snap = await getDoc(doc(getDb(), 'config', 'settings'));
-  return settingsSchema.parse(
-    snap.exists() ? snap.data() : { allowlist: [], bannedPhrases: [], newsDomains: [] },
+  const snap = await getDoc(ref());
+  return settingsSchema.parse(snap.exists() ? snap.data() : EMPTY);
+}
+
+export function subscribeSettings(onData: (s: Settings) => void, onError: (e: Error) => void) {
+  return onSnapshot(
+    ref(),
+    (snap) => {
+      try {
+        onData(settingsSchema.parse(snap.exists() ? snap.data() : EMPTY));
+      } catch (e) {
+        onError(e as Error);
+      }
+    },
+    onError,
   );
+}
+
+/** 한 섹션의 필드만 병합한다. 다른 운영진이 다른 섹션을 고쳐도 덮어쓰지 않는다. */
+export function saveSettingsSection(
+  patch: Partial<Pick<Settings, 'bannedPhrases' | 'newsDomains' | 'monthlyCapUsd'>>,
+) {
+  return setDoc(ref(), patch, { merge: true });
+}
+
+/** 배열 연산이라 동시에 추가·삭제해도 서로의 변경을 잃지 않는다. */
+export function addToAllowlist(emails: string[]) {
+  return setDoc(ref(), { allowlist: arrayUnion(...emails) }, { merge: true });
+}
+
+export function removeFromAllowlist(email: string) {
+  return setDoc(ref(), { allowlist: arrayRemove(email) }, { merge: true });
 }

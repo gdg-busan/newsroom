@@ -20,18 +20,20 @@ export const channelPublishSchema = z.object({
 });
 export type ChannelPublish = z.infer<typeof channelPublishSchema>;
 
-export const META_EXPIRED_MESSAGE = 'Meta 연결이 만료됐습니다. 설정에서 다시 연결하세요.';
-/** 게시 응답을 잃어 Meta에는 올라갔지만 주소를 모르는 채널. 다시 시도해도 같으므로 직접 기록하게 한다. */
+export const META_EXPIRED_MESSAGE = 'Meta 연결이 만료됐습니다. 개발 담당에게 알려 주세요.';
 /** 고치기 전 내용의 컨테이너가 이미 게시됐을 수 있는 채널. 주소를 추측하지 않고 사람이 확인하게 한다. */
 export const META_STALE_PUBLISHED_MESSAGE =
   '예전 내용이 이미 게시됐을 수 있습니다. 계정을 확인하고 직접 올리기로 기록해 주세요';
+/** 게시 응답을 잃어 Meta에는 올라갔지만 주소를 모르는 채널. 다시 시도해도 같으므로 직접 기록하게 한다. */
 export const META_ALREADY_PUBLISHED_MESSAGE =
   '이미 올라갔지만 게시물 주소를 받지 못했습니다. 직접 올리기로 바꾸고 주소를 기록하세요.';
 
 /** 설정 화면에 보이는 연결 정보. 토큰은 담지 않는다. */
 export type MetaAccountStatus = {
   username: string;
-  expiresAt: string;
+  /** `null`은 만료 없음. */
+  expiresAt: string | null;
+  refreshedAt: string;
   refreshFailedAt: string | null;
 };
 export type MetaConnectionStatus = Record<MetaPlatform, MetaAccountStatus | null>;
@@ -40,11 +42,12 @@ export const META_WARN_BEFORE_MS = 14 * 24 * 60 * 60 * 1000;
 
 /** 만료됐거나 14일 안에 만료되거나 갱신에 실패했으면 경고 문구, 아니면 `null`. */
 export function metaWarning(account: MetaAccountStatus, now: Date): string | null {
+  if (!account.expiresAt) return null;
   const left = Date.parse(account.expiresAt) - now.getTime();
   if (left <= 0) return META_EXPIRED_MESSAGE;
   if (account.refreshFailedAt)
-    return '토큰 갱신에 실패했습니다. 만료 전에 설정에서 다시 연결하세요.';
-  if (left <= META_WARN_BEFORE_MS) return '14일 안에 연결이 만료됩니다. 설정에서 다시 연결하세요.';
+    return '토큰 갱신에 실패했습니다. 만료 전에 개발 담당에게 알려 주세요.';
+  if (left <= META_WARN_BEFORE_MS) return '14일 안에 연결이 만료됩니다. 개발 담당에게 알려 주세요.';
   return null;
 }
 
@@ -52,6 +55,6 @@ export function metaWarning(account: MetaAccountStatus, now: Date): string | nul
 export function canAutoPublish(status: MetaConnectionStatus | undefined, now: Date): boolean {
   return META_PLATFORMS.every((p) => {
     const a = status?.[p];
-    return !!a && Date.parse(a.expiresAt) > now.getTime();
+    return !!a && (!a.expiresAt || Date.parse(a.expiresAt) > now.getTime());
   });
 }

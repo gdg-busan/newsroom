@@ -121,7 +121,7 @@ export function RevisePanel({ post, bannedPhrases }: { post: Post; bannedPhrases
           <Button
             type="button"
             variant="outline"
-            disabled={locked || undo.pending}
+            disabled={locked || undo.pending || revise.isPending}
             onClick={onUndo}
           >
             되돌리기

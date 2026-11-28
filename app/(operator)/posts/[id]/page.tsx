@@ -2,7 +2,10 @@ import type { Metadata } from 'next';
 import { cardUrl } from '@/shared/lib/cards/sign.server';
 import { PostDetailPage } from '@/views/post-detail';
 
-export const metadata: Metadata = { robots: { index: false, follow: false } };
+export const metadata: Metadata = {
+  title: '글 상세 | GDG 부산 편집실',
+  robots: { index: false, follow: false },
+};
 
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;

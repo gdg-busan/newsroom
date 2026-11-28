@@ -14,7 +14,7 @@ vi.mock('@/entities/post', async (orig) => ({
   },
 }));
 
-import { makePost, sampleContent } from '@/entities/post';
+import { DEFAULT_BANNED_PHRASES, makePost, sampleContent } from '@/entities/post';
 import { applyPostAction, savePostEdit } from './review-post';
 
 beforeEach(() => {
@@ -84,4 +84,20 @@ test('수정 저장은 checkContext가 없으면 출처만으로, 메모와 금�
   const withMemo = repo.calls[0].build(post) as { issues: string[]; operatorMemo: string };
   expect(withMemo.issues.join('\n')).not.toContain('1인칭');
   expect(withMemo.operatorMemo).toBe('직접 써 봤다');
+});
+
+test('직접 고치면 되돌리기용 이전 내용을 비운다', async () => {
+  const post = makePost({ previousContent: sampleContent() });
+  await savePostEdit(post, { content: sampleContent(), operatorMemo: '', bannedPhrases: [] });
+  const patch = repo.calls[0].build(post) as { previousContent: unknown };
+  expect(patch.previousContent).toBeNull();
+});
+
+test('금지 표현 목록이 비어 있으면 기본 목록으로 검사한다', async () => {
+  const content = sampleContent();
+  content.threads.text = `${DEFAULT_BANNED_PHRASES[0]} 소식`;
+  const post = makePost({ sources: [], checkContext: null });
+  await savePostEdit(post, { content, operatorMemo: '', bannedPhrases: [] });
+  const patch = repo.calls[0].build(post) as { issues: string[] };
+  expect(patch.issues.join('\n')).toContain(DEFAULT_BANNED_PHRASES[0]);
 });

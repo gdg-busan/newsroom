@@ -40,12 +40,7 @@ export async function fetchPrefill(canonicalUrl: string): Promise<EventPagePropo
     if (res.status >= 300 && res.status < 400) {
       const location = res.headers.get('location');
       const next = location ? new URL(location, url) : null;
-      if (
-        !next ||
-        next.protocol !== 'https:' ||
-        next.hostname !== 'ticketa.co' ||
-        next.port !== ''
-      ) {
+      if (next?.protocol !== 'https:' || next.hostname !== 'ticketa.co' || next.port !== '') {
         throw new PrefillError('redirect outside ticketa.co');
       }
       url = next.href;
