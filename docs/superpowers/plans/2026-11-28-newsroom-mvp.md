@@ -766,20 +766,20 @@ rules 테스트에 「운영진도 `system/meta`를 읽고 쓸 수 없다」와 
 실행 순서: Task 11 다음, Task 17 전에 실행한다. Spec 8.6.2를 구현한다.
 
 **Files:**
-- Create: `src/features/revise-post/`(`model/merge-revision.ts`, `api/revise-post.server.ts`, `api/use-revise-post.ts`, `ui/revise-panel.tsx`), `app/api/posts/[id]/revise/route.ts`
-- Modify: `src/entities/post/model/schema.ts`(`previousContent`, `revisionLog`), `src/entities/post/model/transition.ts`(`revise`, `undoRevision`), `src/shared/lib/claude/usage.ts`·`budget.ts`(`UsageKind`에 `'revise'`, 한도 규칙은 `eventPost`와 같다), 글 상세 화면(Task 11)
+- Create: `src/features/revise-post/`(`model/merge-revision.ts`, `api/revise-post.server.ts`, `api/persist-revision.server.ts`, `api/undo-revision.ts`, `api/use-revise-post.ts`, `model/prompts.ts`, `ui/revise-panel.tsx`), `src/shared/lib/prompting/`(생성과 수정이 같이 쓰는 말투·사실·형식 규칙과 `fence`), `app/api/posts/[id]/revise/route.ts`
+- Modify: `src/entities/post/model/schema.ts`(`RevisionScope`, `previousContent`, `revisionLog`), `src/entities/post/model/transition.ts`(`revise`, `undoRevision`), `src/shared/lib/claude/usage.ts`·`budget.ts`(`UsageKind`에 `'revise'`, 한도 규칙은 `eventPost`와 같다), 글 상세 화면(Task 11)
 - Test: `src/features/revise-post/model/merge-revision.test.ts`, `src/features/revise-post/api/revise-post.server.test.ts`, `app/api/posts/[id]/revise/route.test.ts`, `src/features/revise-post/ui/revise-panel.test.tsx`, `src/entities/post/model/transition.test.ts`
 
 **Interfaces:**
-- Consumes: `ClaudeCaller`·`defaultClaudeCaller`(Task 5), `runChecks`·프롬프트 규칙(Task 7), `buildEventMaterial`(Task 8), `verifyOperator`(Task 2), `transition`(Task 11)
+- Consumes: `ClaudeCaller`·`defaultClaudeCaller`(Task 5), `runChecks`·프롬프트 규칙(Task 7), `loadGenerationContext`·`buildEventMaterial`(Task 8), `verifyOperator`(Task 2), `transition`·`updatePostIfUnchanged`(Task 11). `revise-post`는 `generate-post`를 import하지 않는다. 라우트(`app/`)가 문체 샘플·금지 표현·재료를 만들어 `revisePost`에 넘기고, 두 기능이 같이 쓰는 프롬프트 규칙은 `shared/lib/prompting`에 둔다.
 - Produces:
   - `RevisionScope = { kind: 'all' } | { kind: 'slide'; index: number } | { kind: 'caption' } | { kind: 'threads' }`
   - `Post.previousContent: PostContent|null`, `Post.revisionLog: { at: string; by: string; scope: RevisionScope; instruction: string }[]`(최근 20건만 남긴다)
   - `mergeRevision(current: PostContent, revised: PostContent, scope: RevisionScope): PostContent` — 범위 밖의 부분은 `current` 값을 그대로 쓴다. `slide`는 그 카드의 제목·본문·대체 텍스트만 바꾼다.
   - `revisePost(caller, input: { post: Post; scope: RevisionScope; instruction: string; material; styleSamples; bannedPhrases }): Promise<{ content: PostContent; issues: string[] }>` — 한 번 부르고(`kind: 'revise'`, `effort: 'high'`), 결과를 `mergeRevision`으로 합친 뒤 `runChecks`. 문제가 남으면 그 목록을 넣어 한 번 더 고친다.
-  - `POST /api/posts/[id]/revise` body `{ scope, instruction }` → `200 { post }`. 지시는 1~500자. 글이 `generating`·`posted`면 409. 재료는 처음 생성과 같은 규칙으로 만든다(행사 글은 `buildEventMaterial`, 기술 소식 글은 `sources`). 300초 안에 끝나야 하므로 `export const maxDuration = 300`.
-  - `transition`: `{ type: 'revise'; content; issues; previousContent; log }` → `status: 'draft'`(승인된 글도 초안으로), `{ type: 'undoRevision' }` → `previousContent`로 되돌리고 `previousContent: null`, 검사를 다시 돌린 `issues`를 쓴다.
-  - `RevisePanel({ post })` — 「수정 범위」 `select`(글 전체, 카드 1~N, 캡션, 스레드 본문), 「무엇을 바꿀까요」 `textarea`(필수, 글자 수 표시), 「수정 요청」 버튼, 진행 중 `role="status"`「고치는 중입니다」, 실패 `role="alert"`, 「되돌리기」 버튼(`previousContent`가 있을 때만), 최근 수정 요청 목록
+  - `POST /api/posts/[id]/revise` body `{ scope, instruction }` → `200 { post }`. 지시는 1~500자. 글이 `generating`·`posted`면 409. 재료는 처음 생성과 같은 규칙으로 만든다(행사 글은 지금 행사 문서로 `buildEventMaterial`을 다시 계산해 `checkContext`를 새로 쓰고, 기술 소식 글은 `post.checkContext`를 다시 쓴다. 없으면 `sources`만 쓴다). Claude를 부르는 동안 글의 `updatedAt`이 바뀌었으면 저장하지 않고 409「다른 사람이 글을 고쳤습니다. 새로고침 후 다시 시도해 주세요」(사용량은 기록된다). 한도를 넘으면 429, Claude 거부·형식 오류는 502다. 운영진 지시는 태그로 감싸고 시스템 규칙(공개 확정 정보만, 운영 정보 금지, 메모 없는 경험담 금지, 출처 밖 사실 금지)이 지시보다 앞선다고 적는다. 300초 안에 끝나야 하므로 `export const maxDuration = 300`.
+  - `transition`: `{ type: 'revise'; content; issues; previousContent; log }` → `status: 'draft'`(승인된 글도 초안으로), `{ type: 'undoRevision'; bannedPhrases? }` → `previousContent`로 되돌리고 `previousContent: null`, `checkContext`로 검사를 다시 돌린 `issues`를 쓴다. 되돌리기는 클라이언트에서 `updatePostIfUnchanged`로 저장한다(`undoRevision(post, bannedPhrases)`). `UsageKind`의 `'revise'`는 `canRun`에서 `eventPost`와 같은 한도를 쓴다.
+  - `RevisePanel({ post, bannedPhrases? })` — 「수정 범위」 `select`(글 전체, 카드 1~N, 캡션, 스레드 본문), 「무엇을 바꿀까요」 `textarea`(필수, 글자 수 표시), 「수정 요청」 버튼, 진행 중 `role="status"`「고치는 중입니다」, 실패 `role="alert"`, 「되돌리기」 버튼(`previousContent`가 있을 때만), 최근 수정 요청 목록
 
 - [ ] **Step 1: 실패하는 테스트를 쓴다.**
 
