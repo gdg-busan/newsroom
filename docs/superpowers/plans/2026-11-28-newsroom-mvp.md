@@ -622,6 +622,78 @@ test('2026년 12월 표는 11월 30일(월)에서 시작한다', () => {
 
 ---
 
+### Task 16: 티켓타코 연동
+
+실행 순서: Task 9 다음, Task 10 전에 실행한다. (Task 15는 디자인 시스템이고 Task 2 다음에 실행한다.)
+
+**Files:**
+- Create: `src/shared/lib/ticketa/`(`client.server.ts`, `parse-event-page.ts`, `index.ts`), `src/entities/event/model/registration.ts`, `src/features/link-ticketa/`(`api/prefill.server.ts`, `api/use-ticketa.ts`, `ui/ticketa-panel.tsx`), `src/features/sync-registrations/api/sync-registrations.server.ts`, `app/api/ticketa/prefill/route.ts`, `app/api/ticketa/events/route.ts`, `scripts/sync-ticketa.ts`, `.github/workflows/sync-ticketa.yml`
+- Modify: `src/entities/event/model/schema.ts`(`ticketa` 필드), `src/shared/config/env.server.ts`(`TICKETA_API_KEY` 선택), `.env.example`, `src/widgets/event-detail/`(패널 배치)
+- Test: `src/shared/lib/ticketa/parse-event-page.test.ts`, `src/shared/lib/ticketa/client.server.test.ts`, `src/entities/event/model/registration.test.ts`, `src/features/sync-registrations/api/sync-registrations.server.test.ts`, `app/api/ticketa/prefill/route.test.ts`, `src/features/link-ticketa/ui/ticketa-panel.test.tsx`
+
+**Interfaces:**
+- Consumes: `Event`, `PublicFieldKey`(Task 2), `saveEvent`(Task 3, 위젯에서 주입), `verifyOperator`(Task 2), `requestGeneration` 또는 `runGeneration`(Task 8, 스크립트에서 주입), `Post`(Task 2)
+- Produces:
+  - `Event.ticketa: { eventId: string|null; registeredCount: number|null; syncedAt: string|null }`(기본값 전부 `null`)
+  - `TICKETA_BASE = 'https://api.ticketa.co/v1'`
+  - `createTicketaClient(deps: { apiKey: string; fetch: typeof fetch }): { listEvents(): Promise<{ id: string; title: string; startAt: string }[]>; countActiveTickets(eventId: string): Promise<number> }` — `Authorization: Bearer <key>`. 목록은 `limit`·`cursor`·`has_more`·`next_cursor`로 끝까지 넘긴다. `countActiveTickets`는 `status !== 'canceled'`인 티켓 수만 세고, 응답 본문을 반환·기록하지 않는다. 429면 `Retry-After`(초)만큼 기다렸다 한 번 다시 시도한다. 그 밖의 비정상 응답은 `TicketaError(status)`.
+  - `parseTicketaUrl(input: string): { eventId: string; canonicalUrl: string } | null` — `https://ticketa.co/e/{id}...`와 `https://ticketa.co/event/{id}...`만 받는다. 다른 호스트는 `null`.
+  - `parseEventPage(html: string, canonicalUrl: string): Partial<Record<'name'|'date'|'startTime'|'venue'|'signupUrl', string>>` — JSON-LD `Event`가 있으면 `name`, `startDate`(서울 기준 `YYYY-MM-DD`와 `HH:mm`), `location.name`을 쓴다. 없으면 `og:title`에서 접미사 ` | 티켓타코`를 뗀 값만 `name`으로 쓴다. `signupUrl`은 항상 `canonicalUrl`.
+  - `POST /api/ticketa/prefill` body `{ url }` → `200 { proposals }`. `parseTicketaUrl`이 `null`이면 400. 서버가 가져오는 주소는 `canonicalUrl`뿐이다(SSRF 방지). 타임아웃 10초, 리다이렉트는 `ticketa.co` 안에서만 따른다.
+  - `GET /api/ticketa/events` → `200 { events }`, `TICKETA_API_KEY`가 없으면 `200 { events: [], disabled: true }`
+  - `REMINDER_THRESHOLD = 0.8`, `parseCapacity(value: string): number|null`(숫자만 뽑아 양의 정수면 반환), `shouldDraftDeadlineReminder(input: { registeredCount: number|null; capacity: number|null; hasReminderPost: boolean }): boolean`
+  - `syncRegistrations(deps): Promise<{ synced: number; remindersRequested: number }>` — `ticketa.eventId`가 있고 `status !== 'done'`인 행사마다 인원을 세어 `registeredCount`·`syncedAt`만 갱신한다. `shouldDraftDeadlineReminder`가 참이면 `deps.requestReminder(eventId)`를 부른다. 한 행사가 실패해도 나머지는 계속하고 실패 수를 로그에 남긴다.
+  - `TicketaPanel({ event, onApplyProposals, onLink })` — 링크 입력과 「정보 가져오기」, 제안 체크박스 목록(`fieldset`), 티켓타코 행사 선택(`select`), 신청 인원·정원·동기화 시각 표시(`time`)
+
+- [ ] **Step 1: 실패하는 테스트를 쓴다.**
+
+```ts
+test('티켓타코 주소에서 행사 id를 뽑고 다른 호스트는 거부한다', () => {
+  expect(parseTicketaUrl('https://ticketa.co/e/fb7a0c8t/l/OxQY10CO')).toEqual({ eventId: 'fb7a0c8t', canonicalUrl: 'https://ticketa.co/event/fb7a0c8t' });
+  expect(parseTicketaUrl('https://ticketa.co/event/qenoc6he')).toEqual({ eventId: 'qenoc6he', canonicalUrl: 'https://ticketa.co/event/qenoc6he' });
+  expect(parseTicketaUrl('https://evil.example/event/x')).toBeNull();
+  expect(parseTicketaUrl('http://169.254.169.254/')).toBeNull();
+});
+test('JSON-LD가 있으면 일시와 장소를 서울 기준으로 채운다', () => {
+  const html = `<script type="application/ld+json">${JSON.stringify({ '@type': 'Event', name: '예시 행사', startDate: '2026-08-22T14:00:00+09:00', location: { name: '예시홀' } })}</script>`;
+  expect(parseEventPage(html, 'https://ticketa.co/event/x')).toEqual({ name: '예시 행사', date: '2026-08-22', startTime: '14:00', venue: '예시홀', signupUrl: 'https://ticketa.co/event/x' });
+});
+test('JSON-LD가 없으면 og:title과 신청 링크만 채운다', () => {
+  const html = '<meta property="og:title" content="예시 행사 | 티켓타코">';
+  expect(parseEventPage(html, 'https://ticketa.co/event/x')).toEqual({ name: '예시 행사', signupUrl: 'https://ticketa.co/event/x' });
+});
+test('취소되지 않은 티켓만 페이지를 넘겨 가며 센다', async () => {
+  const fetch = fakeFetch([
+    { data: [{ status: 'paid' }, { status: 'canceled' }], has_more: true, next_cursor: 'c1' },
+    { data: [{ status: 'used' }], has_more: false },
+  ]);
+  expect(await createTicketaClient({ apiKey: 'k', fetch }).countActiveTickets('e1')).toBe(2);
+  expect(fetch.calls[1].url).toContain('cursor=c1');
+  expect(fetch.calls[0].headers.Authorization).toBe('Bearer k');
+});
+test('정원의 80% 이상이고 리마인드 글이 없을 때만 초안을 만든다', () => {
+  expect(shouldDraftDeadlineReminder({ registeredCount: 64, capacity: 80, hasReminderPost: false })).toBe(true);
+  expect(shouldDraftDeadlineReminder({ registeredCount: 63, capacity: 80, hasReminderPost: false })).toBe(false);
+  expect(shouldDraftDeadlineReminder({ registeredCount: 80, capacity: 80, hasReminderPost: true })).toBe(false);
+  expect(shouldDraftDeadlineReminder({ registeredCount: 80, capacity: null, hasReminderPost: false })).toBe(false);
+});
+test('동기화는 인원과 시각만 저장한다', async () => {
+  const deps = fakeSyncDeps({ events: [makeEvent({ capacity: { value: '80명', confirmed: true } }, { ticketa: { eventId: 't1', registeredCount: null, syncedAt: null } })], count: 70 });
+  expect(await syncRegistrations(deps)).toEqual({ synced: 1, remindersRequested: 1 });
+  expect(Object.keys(deps.saved[0].patch)).toEqual(['ticketa']);
+  expect(deps.saved[0].patch.ticketa.registeredCount).toBe(70);
+});
+```
+
+- [ ] **Step 2: FAIL 확인 → 구현 → PASS 확인.** 실제 API 응답 형태는 조사에서 호출해 보지 않았다. 필드 이름(`data`, `has_more`, `next_cursor`, `status`, `start_at`)은 https://business.ticketa.co/developer/references/api 와 `/references/objects`를 구현 시점에 읽어 맞추고, 다르면 테스트의 가짜 응답도 문서에 맞게 고친다.
+- [ ] **Step 3: 라우트 테스트를 쓴다.** `prefill`은 토큰 없이 401, 티켓타코가 아닌 주소 400, 정상이면 제안을 돌려주고 서버가 요청한 주소가 `canonicalUrl`뿐이다. `events`는 키가 없으면 `disabled: true`. → 구현 → PASS
+- [ ] **Step 4: `TicketaPanel` 테스트를 쓴다.** 「티켓타코 행사 링크」 입력이 `label`로 찾아지고, 제안은 체크한 것만 `onApplyProposals`로 넘어가며, 키가 없으면 연결 영역 대신 「티켓타코 API 키를 설정하면 신청 인원을 볼 수 있습니다」를 보여 준다. 신청 인원은 「신청 70명 / 정원 80명」처럼 글자로 보여 준다. → 구현 → PASS
+- [ ] **Step 5: `sync-ticketa.yml`을 만든다.** `schedule: cron '0 23 * * *'`(매일 08:00 서울), `workflow_dispatch`. secret: `TICKETA_API_KEY`, `FIREBASE_SERVICE_ACCOUNT_JSON`, `ANTHROPIC_API_KEY`. `scripts/sync-ticketa.ts`는 키가 없으면 「TICKETA_API_KEY가 없어 건너뜁니다」를 출력하고 정상 종료한다. 리마인드 요청은 `runGeneration`을 같은 작업 안에서 부르도록 주입한다. 로그에는 행사 id와 인원 수만 남긴다.
+- [ ] **Step 6: 행사 상세 화면의 「공개 정보」 위에 `TicketaPanel`을 붙인다.** 제안 반영은 `saveEvent`를 쓰고 `confirmed`는 바꾸지 않는다.
+- [ ] **Step 7: 커밋** `feat(ticketa): 티켓타코 정보 가져오기와 신청 인원 동기화 추가`
+
+---
+
 ## Spec 대응표
 
 | Spec 항목 | Task |
@@ -637,4 +709,5 @@ test('2026년 12월 표는 11월 30일(월)에서 시작한다', () => {
 | 9 제약 | Global Constraints, 14 |
 | 11.1 기술 스택·문서 구조·접근성·SEO | Global Constraints, 1, 13 |
 | 12 MVP | 14 |
+| 8.8 티켓타코 연동 | 16 |
 | Meta API 자동 게시 | MVP 범위 밖(Spec 12) |
