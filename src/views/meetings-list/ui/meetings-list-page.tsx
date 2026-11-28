@@ -1,3 +1,4 @@
+// biome-ignore-all lint/a11y/noRedundantRoles: 좁은 화면에서 표 요소의 display를 바꾸면 일부 화면 낭독기가 표 의미를 잃으므로 역할을 명시한다.
 'use client';
 
 import { CalendarDays } from 'lucide-react';
@@ -54,44 +55,49 @@ export function MeetingsListPage() {
         />
       ) : (
         <div className="relative overflow-x-auto">
-          <table className="w-full border-collapse max-sm:block">
+          <table role="table" className="w-full border-collapse max-sm:block">
             <caption className="sr-only">회의 목록</caption>
-            <thead className="max-sm:sr-only">
-              <tr>
-                <th scope="col" className={TH}>
+            <thead role="rowgroup" className="max-sm:sr-only">
+              <tr role="row">
+                <th role="columnheader" scope="col" className={TH}>
                   날짜·시간
                 </th>
-                <th scope="col" className={TH}>
+                <th role="columnheader" scope="col" className={TH}>
                   제목
                 </th>
-                <th scope="col" className={TH}>
+                <th role="columnheader" scope="col" className={TH}>
                   연결 행사
                 </th>
-                <th scope="col" className={`${TH} text-right`}>
+                <th role="columnheader" scope="col" className={`${TH} text-right`}>
                   할 일 수
                 </th>
               </tr>
             </thead>
-            <tbody className="max-sm:block">
+            <tbody role="rowgroup" className="max-sm:block">
               {meetings.data?.map((m) => {
                 const title = m.eventId ? eventTitle.get(m.eventId) : undefined;
                 return (
                   <tr
+                    role="row"
                     key={m.id}
                     className="max-sm:grid max-sm:grid-cols-[auto_1fr] max-sm:items-center max-sm:gap-x-3 max-sm:border-b max-sm:border-line max-sm:px-1 max-sm:py-2.5"
                   >
-                    <td className={`${TD} font-mono text-[13px] whitespace-nowrap tabular-nums`}>
+                    <td
+                      role="cell"
+                      className={`${TD} font-mono text-[13px] whitespace-nowrap tabular-nums`}
+                    >
                       <time dateTime={m.heldAt}>{stamp(m.heldAt)}</time>
                     </td>
-                    <td className={TD}>
+                    <td role="cell" className={TD}>
                       <Link href={`/meetings/${m.id}`} className="font-semibold">
                         {m.title}
                       </Link>
                     </td>
-                    <td className={`${TD} max-sm:col-start-1`}>
+                    <td role="cell" className={`${TD} max-sm:col-start-1`}>
                       {title && <Tag icon={CalendarDays} label={title} />}
                     </td>
                     <td
+                      role="cell"
                       className={`${TD} text-right font-mono tabular-nums max-sm:text-left max-sm:before:font-sans max-sm:before:content-['할_일_']`}
                     >
                       {taskCount.get(m.id) ?? 0}

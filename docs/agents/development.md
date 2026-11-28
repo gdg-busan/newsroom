@@ -95,6 +95,7 @@ Task 1~20 검토와 배포에서 나온 규칙이다. 새 교훈은 「규칙 �
 - Meta 새 앱은 Instagram을 통합 로그인 토큰(`graph.facebook.com`, 만료 없음)으로 연결한다(Task 20, 명세 §8.6.1).
 
 ### 테스트와 검증
+- 좁은 화면에서 표(`table`·`tr`·`td`)의 `display`를 바꿔 쌓을 때는 `role="table"`·`row`·`cell`을 명시하고, Biome `noRedundantRoles`는 파일 첫 줄 `biome-ignore-all`에 이유를 적어 예외로 둔다(2026-11-29 회의 목록 390px).
 
 - 먼저 실패하는 테스트는 예전 코드에서 실제로 실패해야 한다. `NaN` 비교처럼 예전 코드에서도 통과하는 테스트는 회귀 방지용으로만 표시한다(Task 20).
 - `NEXT_PUBLIC_USE_EMULATORS`는 `1`일 때만 에뮬레이터에 붙는다. Vercel에는 넣지 않는다(Task 13).
