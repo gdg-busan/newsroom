@@ -7,6 +7,7 @@ import {
   query,
   runTransaction,
   where,
+  writeBatch,
 } from 'firebase/firestore';
 import { getDb } from '@/shared/lib/firebase';
 import { canEditBlock, LOCK_MS } from '../model/lock';
@@ -90,6 +91,30 @@ export async function addBlock(
   };
   const ref = await addDoc(collection(getDb(), 'meetings', meetingId, 'blocks'), block);
   return ref.id;
+}
+
+/** 잠기지 않은 새 블록을 한 batch로 덧붙인다. */
+export async function addTextBlocks(
+  meetingId: string,
+  section: SectionKey,
+  texts: string[],
+  email: string,
+): Promise<void> {
+  const batch = writeBatch(getDb());
+  const now = Date.now();
+  texts.forEach((text, i) => {
+    const block: Omit<Block, 'id'> = {
+      section,
+      order: now + i,
+      text,
+      authorEmail: email,
+      updatedAt: now,
+      editingBy: null,
+      editingUntil: null,
+    };
+    batch.set(doc(collection(getDb(), 'meetings', meetingId, 'blocks')), block);
+  });
+  await batch.commit();
 }
 
 const blockRef = (meetingId: string, blockId: string) =>

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { type Event, subscribeEvent } from '@/entities/event';
 import {
   addBlock,
   type Block,
@@ -12,7 +13,9 @@ import {
 } from '@/entities/meeting';
 import { carryOverTasks, subscribeTasks, type Task } from '@/entities/task';
 import { useOperator } from '@/features/auth';
+import { saveEvent } from '@/features/edit-event';
 import { BlockEditor, TaskFollowUp } from '@/features/edit-meeting';
+import { ExtractionPanel, type FieldProposal } from '@/features/extract-meeting';
 import { seoulDate } from '@/shared/lib/date';
 import { useFirestoreQuery } from '@/shared/lib/query';
 import { Button } from '@/shared/ui/button';
@@ -30,6 +33,42 @@ function FollowUp({ meeting }: { meeting: Meeting }) {
     (t) => t.meetingId !== meeting.id,
   );
   return <TaskFollowUp tasks={past} meetingId={meeting.id} />;
+}
+
+function Extraction({
+  meeting,
+  email,
+  getIdToken,
+}: {
+  meeting: Meeting;
+  email: string;
+  getIdToken: () => Promise<string>;
+}) {
+  const { eventId } = meeting;
+  const event = useFirestoreQuery<Event | null>(['events', eventId], (onData, onError) => {
+    if (eventId === null) {
+      onData(null);
+      return () => undefined;
+    }
+    return subscribeEvent(eventId, onData, onError);
+  });
+  // 제안은 값만 바꾼다. 확정 여부는 운영진이 행사 화면에서 정한다.
+  async function apply(proposals: FieldProposal[]) {
+    const prev = event.data;
+    if (!prev) throw new Error('행사를 불러오지 못했습니다');
+    const next = structuredClone(prev);
+    for (const p of proposals) next.public[p.key].value = p.value;
+    await saveEvent(prev, next);
+  }
+  return (
+    <ExtractionPanel
+      meetingId={meeting.id}
+      eventId={eventId}
+      email={email}
+      getIdToken={getIdToken}
+      onApplyProposals={apply}
+    />
+  );
 }
 
 export function MeetingBoard({ id }: { id: string }) {
@@ -99,6 +138,7 @@ export function MeetingBoard({ id }: { id: string }) {
           </Button>
         </section>
       ))}
+      <Extraction meeting={current} email={email} getIdToken={operator.getIdToken} />
     </div>
   );
 }
