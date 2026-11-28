@@ -1,0 +1,139 @@
+import { expect, test } from 'vitest';
+import {
+  allText,
+  DEFAULT_BANNED_PHRASES,
+  findBannedPhrases,
+  findFactMismatches,
+  findMissingAlt,
+  findUnbackedFirstPerson,
+  runChecks,
+  sampleContent,
+} from '..';
+
+test('확정 날짜와 다른 날짜를 찾는다', () => {
+  expect(
+    findFactMismatches('11월 22일 엘리스랩에서 만나요', { date: '2026-11-21' }, []),
+  ).toHaveLength(1);
+  expect(findFactMismatches('11월 21일 엘리스랩에서 만나요', { date: '2026-11-21' }, [])).toEqual(
+    [],
+  );
+});
+
+test('여러 날짜 표기를 확정 날짜와 비교한다', () => {
+  const info = { date: '2026-11-21' };
+  for (const ok of [
+    '2026년 11월 21일(토)',
+    '11월21일',
+    '11/21 토요일',
+    '2026-11-21',
+    '2026.11.21',
+    '2026.11.21.',
+  ]) {
+    expect(findFactMismatches(ok, info, []), ok).toEqual([]);
+  }
+  for (const bad of ['2025년 11월 21일', '11/22', '2026-11-22', '2026.12.21', '12월 1일']) {
+    expect(findFactMismatches(bad, info, []), bad).toHaveLength(1);
+  }
+});
+
+test('확정 날짜가 없으면 날짜를 검사하지 않는다', () => {
+  expect(findFactMismatches('11월 22일 공개된 Gemini 소식', {}, [])).toEqual([]);
+});
+
+test('링크 안의 숫자를 날짜로 읽지 않는다', () => {
+  const url = 'https://blog.google/2026/11/22/gemini';
+  expect(findFactMismatches(`원문: ${url}`, { date: '2026-11-21' }, [url])).toEqual([]);
+});
+
+test('허용되지 않은 링크를 찾는다', () => {
+  const info = { signupUrl: 'https://ticketa.co/e/abc' };
+  expect(findFactMismatches('신청: https://ticketa.co/e/abc', info, [])).toEqual([]);
+  expect(findFactMismatches('자세히: https://example.com/x', info, [])).toHaveLength(1);
+});
+
+test('링크 뒤의 조사·문장부호를 떼고 끝 슬래시·http를 맞춰 비교한다', () => {
+  const info = { signupUrl: 'https://ticketa.co/e/abc' };
+  for (const ok of [
+    'https://ticketa.co/e/abc에서 신청하세요',
+    '(https://ticketa.co/e/abc).',
+    'http://ticketa.co/e/abc/ 로 신청',
+    '신청은 https://ticketa.co/e/abc, 마감은 금요일',
+  ]) {
+    expect(findFactMismatches(ok, info, []), ok).toEqual([]);
+  }
+  expect(findFactMismatches('https://ticketa.co/e/abd에서', info, [])).toHaveLength(1);
+});
+
+test('출처 목록의 링크는 허용한다', () => {
+  expect(
+    findFactMismatches('원문 https://developers.googleblog.com/x', {}, [
+      'https://developers.googleblog.com/x/',
+    ]),
+  ).toEqual([]);
+});
+
+test('운영진 메모 없이 쓴 경험담을 찾는다', () => {
+  expect(findUnbackedFirstPerson('직접 써봤는데 빠릅니다', '')).toHaveLength(1);
+  expect(findUnbackedFirstPerson('직접 써봤는데 빠릅니다', '준호: 써봤더니 빠름')).toEqual([]);
+  expect(findUnbackedFirstPerson('새 API가 나왔습니다', '')).toEqual([]);
+});
+
+test('금지 표현을 찾는다', () => {
+  expect(findBannedPhrases('결론적으로 좋습니다', DEFAULT_BANNED_PHRASES)).toEqual(['결론적으로']);
+});
+
+test('금지 표현은 목록 순서로 한 번씩, 영문은 대소문자 없이 찾는다', () => {
+  expect(
+    findBannedPhrases('Game Changer! 게임 체인저. 결론적으로 결론적으로', [
+      '결론적으로',
+      'game changer',
+      '게임 체인저',
+    ]),
+  ).toEqual(['결론적으로', 'game changer', '게임 체인저']);
+});
+
+test('제목을 그대로 쓴 대체 텍스트를 찾는다', () => {
+  const c = sampleContent();
+  c.instagram.slides[0] = { title: 'Builder Day', body: '...', alt: 'Builder Day' };
+  expect(findMissingAlt(c)).toHaveLength(1);
+});
+
+test('10자 미만 대체 텍스트를 찾고, 샘플 글은 통과한다', () => {
+  const c = sampleContent();
+  expect(findMissingAlt(c)).toEqual([]);
+  c.instagram.slides[1].alt = '행사 안내 카드';
+  expect(findMissingAlt(c)).toHaveLength(1);
+});
+
+test('allText는 대체 텍스트를 빼고 글을 모두 잇는다', () => {
+  const c = sampleContent();
+  const text = allText(c);
+  for (const s of c.instagram.slides) {
+    expect(text).toContain(s.title);
+    expect(text).toContain(s.body);
+    expect(text).not.toContain(s.alt);
+  }
+  expect(text).toContain(c.instagram.caption);
+  expect(text).toContain(c.threads.text);
+});
+
+test('runChecks는 모든 검사 결과를 모은다', () => {
+  const c = sampleContent();
+  expect(
+    runChecks(c, {
+      info: {},
+      sources: [],
+      operatorMemo: '',
+      bannedPhrases: DEFAULT_BANNED_PHRASES,
+    }),
+  ).toEqual([]);
+  c.threads.text = '결론적으로 직접 해봤습니다. 11월 22일 https://evil.example';
+  c.instagram.slides[0].alt = '짧음';
+  const issues = runChecks(c, {
+    info: { date: '2026-11-21' },
+    sources: [],
+    operatorMemo: '',
+    bannedPhrases: DEFAULT_BANNED_PHRASES,
+  });
+  expect(issues).toHaveLength(5);
+});

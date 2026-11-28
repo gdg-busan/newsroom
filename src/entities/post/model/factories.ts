@@ -6,7 +6,7 @@ export function sampleContent(): PostContent {
       slides: [1, 2, 3].map((n) => ({
         title: `제목 ${n}`,
         body: `본문 ${n}`,
-        alt: `슬라이드 ${n}`,
+        alt: `「제목 ${n}」과 「본문 ${n}」이 적힌 카드`,
       })),
       caption: '캡션',
     },
