@@ -40,11 +40,17 @@ test('단계마다 제목과 상태, 초안 버튼, 메모 입력이 있다', as
   expect(screen.getAllByRole('heading', { level: 3 })).toHaveLength(5);
   expect(screen.getByText(STATUS_LABELS.draft)).toBeTruthy();
   expect(screen.getByRole('button', { name: '후기 초안 만들기' })).toBeTruthy();
-  expect(screen.getAllByLabelText('운영진 메모(선택)')).toHaveLength(5);
+  expect(screen.getByLabelText('후기 운영진 메모(선택)')).toBeTruthy();
 });
 
 test('만드는 중이면 상태 안내를 읽어 주고 버튼을 막는다', async () => {
-  await setup([makePost({ stage: 'review', status: 'generating' })]);
+  await setup([
+    makePost({
+      stage: 'review',
+      status: 'generating',
+      generationStartedAt: new Date().toISOString(),
+    }),
+  ]);
   expect(screen.getByText('후기 글을 만드는 중입니다')).toBeTruthy();
   expect(screen.getByRole('button', { name: '후기 초안 만들기' }).hasAttribute('disabled')).toBe(
     true,
@@ -60,11 +66,20 @@ test('버튼을 누르면 API에 단계와 메모를 보낸다', async () => {
   const fetchMock = vi.fn().mockResolvedValue(Response.json({ postId: 'p9' }, { status: 202 }));
   vi.stubGlobal('fetch', fetchMock);
   await setup([]);
-  const memo = screen.getAllByLabelText('운영진 메모(선택)')[4];
+  const memo = screen.getByLabelText('후기 운영진 메모(선택)');
   await userEvent.type(memo, '메모');
   await userEvent.click(screen.getByRole('button', { name: '후기 초안 만들기' }));
   const [url, init] = fetchMock.mock.calls[0];
   expect(url).toBe('/api/posts/generate');
   expect(init.headers.authorization).toBe('Bearer tok');
   expect(JSON.parse(init.body)).toEqual({ eventId: 'e1', stage: 'review', operatorMemo: '메모' });
+});
+
+test('35분 넘게 멈춘 작업은 안내하고 버튼을 다시 연다', async () => {
+  const old = new Date(Date.now() - 40 * 60_000).toISOString();
+  await setup([makePost({ stage: 'review', status: 'generating', generationStartedAt: old })]);
+  expect(screen.getByText('작업이 멈춘 것 같습니다. 다시 만들 수 있습니다')).toBeTruthy();
+  expect(screen.getByRole('button', { name: '후기 초안 만들기' }).hasAttribute('disabled')).toBe(
+    false,
+  );
 });

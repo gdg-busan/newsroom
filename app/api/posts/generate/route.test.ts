@@ -18,7 +18,8 @@ vi.mock('@/shared/lib/firebase/admin.server', () => ({
   adminDb: () => (mocks.fs as { db: unknown }).db,
 }));
 vi.mock('@/shared/config/env.server', () => ({
-  serverEnv: () => ({ GITHUB_DISPATCH_TOKEN: 'gh-token' }),
+  serverEnv: () => ({}),
+  githubDispatchToken: () => 'gh-token',
 }));
 
 import { OperatorError } from '@/features/auth/api/verify-operator.server';
@@ -38,7 +39,7 @@ const { id: _id, ...existing } = makePost({ status: 'draft' });
 beforeEach(() => {
   vi.resetAllMocks();
   mocks.verifyOperator.mockResolvedValue({ email: 'a@gdg.dev' });
-  mocks.fs = fakeFirestore({ 'posts/p1': existing });
+  mocks.fs = fakeFirestore({ 'posts/e1__recruitOpen': existing, 'events/e1': { title: 't' } });
   mocks.fetch.mockResolvedValue(new Response(null, { status: 204 }));
   vi.stubGlobal('fetch', mocks.fetch);
 });
@@ -57,7 +58,9 @@ test('새 글은 generating으로 만들고 workflow를 dispatch한다', async (
   const res = await req({ eventId: 'e1', stage: 'review', operatorMemo: '메모' });
   expect(res.status).toBe(202);
   const { postId } = await res.json();
+  expect(postId).toBe('e1__review');
   expect(store().get(`posts/${postId}`)).toMatchObject({
+    generationStartedAt: expect.any(String),
     kind: 'event',
     eventId: 'e1',
     stage: 'review',
@@ -78,30 +81,55 @@ test('새 글은 generating으로 만들고 workflow를 dispatch한다', async (
   expect(JSON.parse(init.body)).toEqual({ ref: 'main', inputs: { postId } });
 });
 
+const ID = 'e1__recruitOpen';
+const minutesAgo = (m: number) => new Date(Date.now() - m * 60_000).toISOString();
+
 test('기존 글은 content를 지우지 않고 generating으로 바꾼다', async () => {
-  const res = await req({ eventId: 'e1', stage: 'recruitOpen', postId: 'p1' });
+  const res = await req({ eventId: 'e1', stage: 'recruitOpen', postId: ID });
   expect(res.status).toBe(202);
-  expect(store().get('posts/p1')).toMatchObject({
+  expect(store().get(`posts/${ID}`)).toMatchObject({
     status: 'generating',
     content: existing.content,
   });
 });
 
-test('이미 만드는 중이면 409', async () => {
-  store().set('posts/p1', { ...existing, status: 'generating' });
-  expect((await req({ eventId: 'e1', stage: 'recruitOpen', postId: 'p1' })).status).toBe(409);
+test('postId 없이 다시 눌러도 같은 글을 쓴다', async () => {
+  const res = await req({ eventId: 'e1', stage: 'recruitOpen' });
+  expect(await res.json()).toEqual({ postId: ID });
+});
+
+test('방금 시작한 작업이 있으면 409', async () => {
+  store().set(`posts/${ID}`, {
+    ...existing,
+    status: 'generating',
+    generationStartedAt: minutesAgo(5),
+  });
+  expect((await req({ eventId: 'e1', stage: 'recruitOpen' })).status).toBe(409);
   expect(mocks.fetch).not.toHaveBeenCalled();
 });
 
-test('다른 행사·단계의 글이면 400', async () => {
-  expect((await req({ eventId: 'e1', stage: 'review', postId: 'p1' })).status).toBe(400);
+test('35분 넘게 멈춘 작업은 다시 요청할 수 있다', async () => {
+  store().set(`posts/${ID}`, {
+    ...existing,
+    status: 'generating',
+    generationStartedAt: minutesAgo(40),
+  });
+  expect((await req({ eventId: 'e1', stage: 'recruitOpen' })).status).toBe(202);
+  expect(mocks.fetch).toHaveBeenCalledOnce();
+});
+
+test('다른 행사·단계의 글 ID나 없는 행사는 404', async () => {
+  expect((await req({ eventId: 'e1', stage: 'review', postId: ID })).status).toBe(404);
+  expect((await req({ eventId: 'nope', stage: 'review' })).status).toBe(404);
+  expect(mocks.fetch).not.toHaveBeenCalled();
 });
 
 test('dispatch 실패하면 이전 상태로 되돌리고 502', async () => {
   mocks.fetch.mockResolvedValue(new Response('no', { status: 404 }));
-  const res = await req({ eventId: 'e1', stage: 'recruitOpen', postId: 'p1' });
+  const res = await req({ eventId: 'e1', stage: 'recruitOpen' });
   expect(res.status).toBe(502);
-  expect(store().get('posts/p1')).toMatchObject({
+  expect(store().get(`posts/${ID}`)).toMatchObject({
+    generationStartedAt: null,
     status: 'draft',
     error: '초안 작업을 시작하지 못했습니다',
     content: existing.content,

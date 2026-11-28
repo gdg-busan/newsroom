@@ -6,6 +6,7 @@ import type { Event } from '@/entities/event';
 import {
   EVENT_STAGES,
   type EventStage,
+  isStaleGeneration,
   type Post,
   PostStatusTag,
   STAGE_LABELS,
@@ -34,7 +35,8 @@ export function StagePosts({ event }: { event: Event }) {
       {EVENT_STAGES.map((stage) => {
         const label = STAGE_LABELS[stage];
         const post = posts.data.find((p) => p.stage === stage);
-        const generating = post?.status === 'generating';
+        const stale = !!post && isStaleGeneration(post);
+        const generating = post?.status === 'generating' && !stale;
         const asking = request.isPending && request.variables?.stage === stage;
         const requestError = request.isError && request.variables?.stage === stage;
         const memo = memos[stage] ?? post?.operatorMemo ?? '';
@@ -59,11 +61,14 @@ export function StagePosts({ event }: { event: Event }) {
                 <p className="text-sm text-muted">{label} 글을 만드는 중입니다</p>
               )}
             </div>
+            {stale && (
+              <p className="text-sm text-muted">작업이 멈춘 것 같습니다. 다시 만들 수 있습니다</p>
+            )}
             {post?.status === 'failed' && post.error && (
               <ErrorText role="alert">{post.error}</ErrorText>
             )}
             {requestError && <ErrorText role="alert">{request.error.message}</ErrorText>}
-            <Label htmlFor={memoId}>운영진 메모(선택)</Label>
+            <Label htmlFor={memoId}>{label} 운영진 메모(선택)</Label>
             <Input
               id={memoId}
               value={memo}

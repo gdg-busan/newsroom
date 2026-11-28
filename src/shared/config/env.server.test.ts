@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest';
-import { serverEnv } from './env.server';
+import { githubDispatchToken, serverEnv } from './env.server';
 
 const server = {
   FIREBASE_SERVICE_ACCOUNT_JSON: '{}',
@@ -27,4 +27,13 @@ test('작업 스크립트는 Firebase·Anthropic 변수만으로 읽는다', () 
   vi.stubEnv('FIREBASE_SERVICE_ACCOUNT_JSON', '{}');
   vi.stubEnv('ANTHROPIC_API_KEY', 'k');
   expect(serverEnv().GITHUB_DISPATCH_TOKEN).toBeUndefined();
+});
+
+test('Vercel 전용 값이 없으면 접근자가 이름을 알려 주며 던진다', () => {
+  vi.stubEnv('FIREBASE_SERVICE_ACCOUNT_JSON', '{}');
+  vi.stubEnv('ANTHROPIC_API_KEY', 'k');
+  vi.stubEnv('GITHUB_DISPATCH_TOKEN', '');
+  expect(() => githubDispatchToken()).toThrow('GITHUB_DISPATCH_TOKEN');
+  vi.stubEnv('GITHUB_DISPATCH_TOKEN', 't');
+  expect(githubDispatchToken()).toBe('t');
 });

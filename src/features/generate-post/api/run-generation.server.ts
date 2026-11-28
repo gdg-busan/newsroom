@@ -39,10 +39,11 @@ export async function runGeneration(postId: string, { db, caller }: Deps): Promi
   const postRef = db.doc(`posts/${postId}`);
   const snap = await postRef.get();
   if (!snap.exists) throw new Error('글을 찾을 수 없습니다');
-  const post = postSchema.parse({ ...snap.data(), id: postId });
-  const fail = (error: string) => postRef.update({ status: 'failed', error });
+  const fail = (error: string) =>
+    postRef.update({ status: 'failed', error, generationStartedAt: null });
 
   try {
+    const post = postSchema.parse({ ...snap.data(), id: postId });
     if (post.kind !== 'event' || !post.eventId || !post.stage) {
       throw new Error('행사 글이 아닙니다');
     }
@@ -64,7 +65,14 @@ export async function runGeneration(postId: string, { db, caller }: Deps): Promi
       styleSamples: samples.docs.map((d) => styleSampleSchema.parse({ ...d.data(), id: d.id })),
       bannedPhrases: settings.data()?.bannedPhrases ?? [],
     });
-    await postRef.update({ content, issues, usedFields, status: 'draft', error: null });
+    await postRef.update({
+      content,
+      issues,
+      usedFields,
+      status: 'draft',
+      error: null,
+      generationStartedAt: null,
+    });
   } catch (e) {
     const reason = reasonOf(e);
     await fail(reason ?? REASONS.unknown);

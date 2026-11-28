@@ -40,6 +40,7 @@ test('성공하면 draft와 content를 저장한다', async () => {
     issues: ['문제'],
     usedFields: ['date'],
     error: null,
+    generationStartedAt: null,
   });
   const input = gen.generatePost.mock.calls[0][1];
   expect(input).toMatchObject({
@@ -84,4 +85,11 @@ test('알 수 없는 오류는 failed로 기록하고 다시 던진다', async (
   await expect(run()).rejects.toThrow('boom');
   expect(store.get('posts/p1')).toMatchObject({ status: 'failed' });
   expect(store.get('posts/p1')?.error).not.toContain('boom');
+});
+
+test('글 문서가 손상돼도 failed로 기록하고 다시 던진다', async () => {
+  const { store, run } = setup();
+  store.set('posts/p1', { status: 'generating', kind: 'bad' });
+  await expect(run()).rejects.toThrow();
+  expect(store.get('posts/p1')).toMatchObject({ status: 'failed', generationStartedAt: null });
 });

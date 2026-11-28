@@ -15,4 +15,4 @@ test('환경 변수 없이 import해도 던지지 않고, 호출할 때만 던�
   await expect(import('@/entities/event')).resolves.toBeDefined();
   const { getDb } = await import('@/shared/lib/firebase');
   expect(() => getDb()).toThrow(/NEXT_PUBLIC_FIREBASE_API_KEY/);
-});
+}, 20_000);

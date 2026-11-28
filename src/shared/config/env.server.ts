@@ -13,3 +13,14 @@ const serverSchema = z.object({
 export function serverEnv() {
   return serverSchema.parse(process.env);
 }
+
+const required = (name: 'CARD_SIGNING_SECRET' | 'GITHUB_DISPATCH_TOKEN' | 'APP_BASE_URL') => () => {
+  const value = serverEnv()[name];
+  if (!value) throw new Error(`${name} 환경 변수가 필요합니다`);
+  return value;
+};
+
+/** Vercel 서버에서만 쓰는 값. 없으면 쓰는 자리에서 바로 던진다. */
+export const cardSigningSecret = required('CARD_SIGNING_SECRET');
+export const githubDispatchToken = required('GITHUB_DISPATCH_TOKEN');
+export const appBaseUrl = required('APP_BASE_URL');

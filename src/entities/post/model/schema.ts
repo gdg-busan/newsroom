@@ -68,5 +68,20 @@ export const postSchema = z.object({
   publishedUrls: z.object({ instagram: z.string().optional(), threads: z.string().optional() }),
   operatorMemo: z.string(),
   error: z.string().nullable(),
+  /** `generating`으로 바꾼 시각(ISO). 작업이 멈췄는지 판단하는 기준이다. */
+  generationStartedAt: z.string().nullable().default(null),
 });
 export type Post = z.infer<typeof postSchema>;
+
+/** GitHub Actions 작업 제한(30분)에 여유를 더한 시간. 이보다 오래 `generating`이면 멈춘 것으로 본다. */
+export const GENERATION_STALE_MS = 35 * 60 * 1000;
+
+/** `generating`인데 시작 시각이 없거나 `GENERATION_STALE_MS`를 넘겼다. */
+export function isStaleGeneration(
+  post: Pick<Post, 'status' | 'generationStartedAt'>,
+  now = Date.now(),
+): boolean {
+  if (post.status !== 'generating') return false;
+  const started = post.generationStartedAt ? Date.parse(post.generationStartedAt) : Number.NaN;
+  return Number.isNaN(started) || now - started > GENERATION_STALE_MS;
+}

@@ -1,11 +1,12 @@
 import type { Firestore } from 'firebase-admin/firestore';
-import { type EventStage, type PostStatus, postSchema } from '@/entities/post';
+import { type EventStage, isStaleGeneration, type PostStatus, postSchema } from '@/entities/post';
 import { nowSeoulIso } from '@/shared/lib/date';
 
 const DISPATCH_URL =
   'https://api.github.com/repos/gdg-busan/newsroom/actions/workflows/generate.yml/dispatches';
 
 export class GenerationConflictError extends Error {}
+/** 행사가 없거나 `postId`가 그 행사·단계의 글이 아니다. */
 export class GenerationTargetError extends Error {}
 export class GenerationDispatchError extends Error {}
 
@@ -20,18 +21,23 @@ export async function requestGeneration(
   { eventId, stage, postId, operatorMemo }: Input,
   { db, token }: Deps,
 ): Promise<{ postId: string }> {
-  const ref = postId ? db.doc(`posts/${postId}`) : db.collection('posts').doc();
+  // 행사·단계마다 글은 하나다. ID를 고정해 두 운영진이 동시에 눌러도 중복이 생기지 않는다.
+  const id = `${eventId}__${stage}`;
+  if (postId !== undefined && postId !== id) throw new GenerationTargetError();
+  if (!(await db.doc(`events/${eventId}`).get()).exists) throw new GenerationTargetError();
+  const ref = db.doc(`posts/${id}`);
+  const startedAt = nowSeoulIso();
   const previous = await db.runTransaction(async (tx): Promise<PostStatus | null> => {
     const snap = await tx.get(ref);
     if (!snap.exists) {
       const { id: _id, ...fields } = postSchema.parse({
-        id: ref.id,
+        id,
         kind: 'event',
         eventId,
         stage,
         status: 'generating',
         scheduledAt: null,
-        createdAt: nowSeoulIso(),
+        createdAt: startedAt,
         usedFields: [],
         content: null,
         sources: [],
@@ -39,6 +45,7 @@ export async function requestGeneration(
         publishedUrls: {},
         operatorMemo: operatorMemo ?? '',
         error: null,
+        generationStartedAt: startedAt,
       });
       tx.set(ref, fields);
       return null;
@@ -47,13 +54,19 @@ export async function requestGeneration(
     if (data.kind !== 'event' || data.eventId !== eventId || data.stage !== stage) {
       throw new GenerationTargetError();
     }
-    if (data.status === 'generating') throw new GenerationConflictError();
+    const stale = isStaleGeneration({
+      status: data.status,
+      generationStartedAt: data.generationStartedAt ?? null,
+    });
+    if (data.status === 'generating' && !stale) throw new GenerationConflictError();
     tx.update(ref, {
       status: 'generating',
       error: null,
+      generationStartedAt: startedAt,
       ...(operatorMemo !== undefined && { operatorMemo }),
     });
-    return data.status as PostStatus;
+    // 멈춘 작업이던 글은 되돌릴 이전 상태가 없으므로 실패로 둔다.
+    return stale ? null : (data.status as PostStatus);
   });
 
   try {
@@ -64,12 +77,19 @@ export async function requestGeneration(
         Accept: 'application/vnd.github+json',
         'X-GitHub-Api-Version': '2022-11-28',
       },
-      body: JSON.stringify({ ref: 'main', inputs: { postId: ref.id } }),
+      body: JSON.stringify({ ref: 'main', inputs: { postId: id } }),
     });
     if (!res.ok) throw new Error(`dispatch ${res.status}`);
   } catch {
-    await ref.update({ status: previous ?? 'failed', error: '초안 작업을 시작하지 못했습니다' });
+    // 복구 쓰기가 실패해도 멈춘 작업 규칙이 풀어 준다.
+    await ref
+      .update({
+        status: previous ?? 'failed',
+        error: '초안 작업을 시작하지 못했습니다',
+        generationStartedAt: null,
+      })
+      .catch(() => {});
     throw new GenerationDispatchError();
   }
-  return { postId: ref.id };
+  return { postId: id };
 }

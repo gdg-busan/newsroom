@@ -30,6 +30,7 @@ export function makePost(overrides: Partial<Post> = {}): Post {
     publishedUrls: {},
     operatorMemo: '',
     error: null,
+    generationStartedAt: null,
     ...overrides,
   };
 }
