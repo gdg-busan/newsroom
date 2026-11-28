@@ -2,6 +2,7 @@
 import { eventSchema } from '@/entities/event';
 import { markGenerating } from '@/features/generate-post/api/request-generation.server';
 import { runGeneration } from '@/features/generate-post/api/run-generation.server';
+import { hasReminderPost } from '@/features/sync-registrations/api/reminder-post.server';
 import { syncRegistrations } from '@/features/sync-registrations/api/sync-registrations.server';
 import { ticketaApiKey } from '@/shared/config/env.server';
 import { defaultClaudeCaller } from '@/shared/lib/claude/usage-repo.server';
@@ -17,22 +18,23 @@ if (!apiKey) {
 
 const db = adminDb();
 const client = createTicketaClient({ apiKey, fetch });
-const reminderId = (eventId: string) => `${eventId}__deadlineReminder`;
+let invalid = 0;
 
 try {
   const result = await syncRegistrations({
     listEvents: async () =>
-      (await db.collection('events').get()).docs.map((d) =>
-        eventSchema.parse({ ...d.data(), id: d.id }),
-      ),
+      (await db.collection('events').get()).docs.flatMap((d) => {
+        const parsed = eventSchema.safeParse({ ...d.data(), id: d.id });
+        if (parsed.success) return [parsed.data];
+        invalid += 1;
+        console.error(`행사 문서 형식 오류, 건너뜁니다: ${d.id}`);
+        return [];
+      }),
     countActiveTickets: client.countActiveTickets,
     savePatch: async (eventId, patch) => {
       await db.doc(`events/${eventId}`).update(patch);
     },
-    hasReminderPost: async (eventId) => {
-      const snap = await db.doc(`posts/${reminderId(eventId)}`).get();
-      return snap.exists && snap.data()?.status !== 'rejected';
-    },
+    hasReminderPost: (eventId) => hasReminderPost(db, eventId),
     requestReminder: async (eventId) => {
       // GitHub 작업을 따로 띄우지 않고 이 작업 안에서 바로 초안을 만든다.
       const { id } = await markGenerating({ eventId, stage: 'deadlineReminder' }, db);
@@ -40,7 +42,9 @@ try {
     },
     now: nowSeoulIso,
   });
-  console.log(result);
+  console.log({ ...result, failed: result.failed + invalid });
+  // 일부 행사가 실패해도 모두 처리한 뒤 실패로 끝내 워크플로에 드러낸다.
+  if (result.failed + invalid > 0) process.exit(1);
 } catch (e) {
   console.error('티켓타코 동기화 실패', e instanceof Error ? e.name : 'unknown');
   process.exit(1);

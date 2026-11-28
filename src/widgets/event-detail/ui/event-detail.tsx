@@ -22,8 +22,11 @@ export function EventDetail({ id }: { id: string }) {
   );
   const [announcement, setAnnouncement] = useState('');
   const [saveError, setSaveError] = useState('');
-  // 제안을 반영하면 폼이 새 값으로 다시 시작하도록 key를 바꾼다.
-  const [formVersion, setFormVersion] = useState(0);
+  // 가져온 제안은 저장하지 않고 폼에 채운다. 저장은 운영진이 「저장」으로 한다.
+  const [applied, setApplied] = useState<{
+    seq: number;
+    values: Partial<Record<PublicFieldKey, string>>;
+  } | null>(null);
 
   if (event.isError) return <ErrorText role="alert">행사를 불러오지 못했습니다.</ErrorText>;
   if (event.isPending || ops.isPending) return <p>불러오는 중입니다.</p>;
@@ -51,26 +54,9 @@ export function EventDetail({ id }: { id: string }) {
         {saveError && <ErrorText role="alert">{saveError}</ErrorText>}
         <TicketaPanel
           event={current}
-          onApplyProposals={async (proposals) => {
-            setSaveError('');
-            // 값만 바꾸고 `confirmed`는 그대로 둔다.
-            const next: Event = {
-              ...current,
-              public: { ...current.public },
-            };
-            for (const [key, value] of Object.entries(proposals)) {
-              next.public[key as PublicFieldKey] = {
-                ...current.public[key as PublicFieldKey],
-                value,
-              };
-            }
-            try {
-              await saveEvent(current, next);
-              setFormVersion((v) => v + 1);
-            } catch {
-              setSaveError('저장하지 못했습니다. 다시 시도해 주세요.');
-            }
-          }}
+          onApplyProposals={(values) =>
+            setApplied((prev) => ({ seq: (prev?.seq ?? 0) + 1, values }))
+          }
           onLink={async (ticketaEventId) => {
             setSaveError('');
             try {
@@ -87,7 +73,7 @@ export function EventDetail({ id }: { id: string }) {
           <ErrorText role="alert">운영 정보를 불러오지 못했습니다.</ErrorText>
         ) : (
           <EventForm
-            key={formVersion}
+            applyValues={applied}
             event={current}
             ops={ops.data}
             status={announcement}

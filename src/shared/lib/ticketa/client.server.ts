@@ -16,6 +16,8 @@ const FIELDS = {
 } as const;
 const CANCELED = 'canceled';
 const PAGE_SIZE = 100;
+const MAX_PAGES = 200;
+const MAX_RETRY_AFTER_SECONDS = 60;
 
 export class TicketaError extends Error {
   constructor(readonly status: number) {
@@ -46,7 +48,10 @@ export function createTicketaClient({
     let res = await request();
     if (res.status === 429) {
       const seconds = Number(res.headers.get('Retry-After'));
-      await sleep((Number.isFinite(seconds) && seconds > 0 ? seconds : 1) * 1000);
+      await sleep(
+        (Number.isFinite(seconds) && seconds > 0 ? Math.min(seconds, MAX_RETRY_AFTER_SECONDS) : 1) *
+          1000,
+      );
       res = await request();
     }
     if (!res.ok) throw new TicketaError(res.status);
@@ -56,12 +61,19 @@ export function createTicketaClient({
   /** 모든 페이지의 항목을 `visit`에 넘긴다. 항목은 모아 두지 않는다. */
   async function eachItem(path: string, visit: (item: Record<string, unknown>) => void) {
     let cursor: string | undefined;
+    const seen = new Set<string>();
+    let pages = 0;
     do {
+      // 서버가 같은 cursor를 되풀이하거나 끝없이 이어 줘도 멈춘다. 상태 코드가 없는 응답 이상이라 0을 쓴다.
+      if (pages >= MAX_PAGES) throw new TicketaError(0);
+      pages += 1;
+      if (cursor) seen.add(cursor);
       const page = await get(path, { limit: String(PAGE_SIZE), ...(cursor && { cursor }) });
       const items = page[FIELDS.items];
       if (Array.isArray(items)) for (const item of items) visit(item as Record<string, unknown>);
       const next = page[FIELDS.nextCursor];
       cursor = page[FIELDS.hasMore] === true && typeof next === 'string' ? next : undefined;
+      if (cursor && seen.has(cursor)) throw new TicketaError(0);
     } while (cursor);
   }
 

@@ -27,4 +27,5 @@ export const githubDispatchToken = required('GITHUB_DISPATCH_TOKEN');
 export const appBaseUrl = required('APP_BASE_URL');
 
 /** 티켓타코 API 키. 없으면 `null`이고 연동 기능은 꺼진다. */
-export const ticketaApiKey = (): string | null => serverEnv().TICKETA_API_KEY ?? null;
+// 다른 서버 변수가 없어도 읽는다. 키가 없는 실행에서 연동을 건너뛰기 위해서다.
+export const ticketaApiKey = (): string | null => process.env.TICKETA_API_KEY || null;

@@ -63,3 +63,33 @@ test('다시 시도해도 실패하거나 그 밖의 오류면 TicketaError(stat
   expect(err).toBeInstanceOf(TicketaError);
   expect(err.status).toBe(410);
 });
+
+test('같은 next_cursor가 반복되면 TicketaError로 멈춘다', async () => {
+  const page = { data: [{ status: 'paid' }], has_more: true, next_cursor: 'same' };
+  const fetch = fakeFetch([page, page, page, page]);
+  await expect(
+    createTicketaClient({ apiKey: 'k', fetch }).countActiveTickets('e'),
+  ).rejects.toBeInstanceOf(TicketaError);
+  expect(fetch.calls.length).toBeLessThanOrEqual(3);
+});
+
+test('페이지가 200개를 넘으면 멈춘다', async () => {
+  const fetch = vi.fn(async (url: string | URL | Request) => {
+    const n = Number(new URL(String(url)).searchParams.get('cursor')?.slice(1) ?? 0);
+    return Response.json({ data: [], has_more: true, next_cursor: `c${n + 1}` });
+  }) as unknown as typeof globalThis.fetch;
+  await expect(createTicketaClient({ apiKey: 'k', fetch }).listEvents()).rejects.toBeInstanceOf(
+    TicketaError,
+  );
+  expect((fetch as unknown as ReturnType<typeof vi.fn>).mock.calls.length).toBe(200);
+});
+
+test('Retry-After는 최대 60초까지만 기다린다', async () => {
+  const sleep = vi.fn(async () => {});
+  const fetch = fakeFetch([
+    { status: 429, headers: { 'Retry-After': '3600' } },
+    { data: [], has_more: false },
+  ]);
+  await createTicketaClient({ apiKey: 'k', fetch, sleep }).countActiveTickets('e');
+  expect(sleep).toHaveBeenCalledWith(60_000);
+});

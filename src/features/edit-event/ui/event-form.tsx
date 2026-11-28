@@ -1,6 +1,7 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
+import { useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import {
@@ -46,11 +47,14 @@ type Props = {
   onSave: (next: Event, ops: EventOps) => void | Promise<void>;
   /** 저장 결과 안내. 저장 버튼 옆 알림 영역에 보인다. */
   status?: string;
+  /** `seq`가 바뀔 때 공개 정보 값(확정 여부는 그대로)을 폼에 채운다. 저장은 하지 않는다. */
+  applyValues?: { seq: number; values: Partial<Record<PublicFieldKey, string>> } | null;
 };
 
-export function EventForm({ event, ops, onSave, status = '' }: Props) {
+export function EventForm({ event, ops, onSave, status = '', applyValues = null }: Props) {
   const {
     register,
+    setValue,
     handleSubmit,
     formState: { errors, isSubmitting },
   } = useForm<FormValues>({
@@ -65,6 +69,14 @@ export function EventForm({ event, ops, onSave, status = '' }: Props) {
       ops,
     },
   });
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: seq가 바뀔 때만 채운다
+  useEffect(() => {
+    if (!applyValues) return;
+    for (const [key, value] of Object.entries(applyValues.values)) {
+      setValue(`public.${key as PublicFieldKey}.value`, value, { shouldDirty: true });
+    }
+  }, [applyValues?.seq, setValue]);
 
   const submit = handleSubmit(async ({ ops: nextOps, ...values }) => {
     await onSave({ ...event, ...values }, nextOps);

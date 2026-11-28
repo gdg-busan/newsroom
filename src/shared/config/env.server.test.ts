@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest';
-import { githubDispatchToken, serverEnv } from './env.server';
+import { githubDispatchToken, serverEnv, ticketaApiKey } from './env.server';
 
 const server = {
   FIREBASE_SERVICE_ACCOUNT_JSON: '{}',
@@ -36,4 +36,13 @@ test('Vercel 전용 값이 없으면 접근자가 이름을 알려 주며 던진
   expect(() => githubDispatchToken()).toThrow('GITHUB_DISPATCH_TOKEN');
   vi.stubEnv('GITHUB_DISPATCH_TOKEN', 't');
   expect(githubDispatchToken()).toBe('t');
+});
+
+test('티켓타코 키는 다른 서버 변수가 없어도 읽고, 없으면 null이다', () => {
+  vi.stubEnv('FIREBASE_SERVICE_ACCOUNT_JSON', '');
+  vi.stubEnv('ANTHROPIC_API_KEY', '');
+  vi.stubEnv('TICKETA_API_KEY', '');
+  expect(ticketaApiKey()).toBeNull();
+  vi.stubEnv('TICKETA_API_KEY', 'ttsk_x');
+  expect(ticketaApiKey()).toBe('ttsk_x');
 });

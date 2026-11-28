@@ -16,7 +16,7 @@ type Deps = {
  */
 export async function syncRegistrations(
   deps: Deps,
-): Promise<{ synced: number; remindersRequested: number }> {
+): Promise<{ synced: number; remindersRequested: number; failed: number }> {
   let synced = 0;
   let remindersRequested = 0;
   const failed: string[] = [];
@@ -32,7 +32,10 @@ export async function syncRegistrations(
       synced += 1;
       const wanted = shouldDraftDeadlineReminder({
         registeredCount,
-        capacity: parseCapacity(event.public.capacity.value),
+        // 공개 확정된 정원만 쓴다. 미확정 값으로는 자동 초안을 만들지 않는다.
+        capacity: event.public.capacity.confirmed
+          ? parseCapacity(event.public.capacity.value)
+          : null,
         hasReminderPost: await deps.hasReminderPost(event.id),
       });
       if (wanted) {
@@ -44,5 +47,5 @@ export async function syncRegistrations(
     }
   }
   if (failed.length) console.error(`티켓타코 동기화 실패 ${failed.length}건: ${failed.join(', ')}`);
-  return { synced, remindersRequested };
+  return { synced, remindersRequested, failed: failed.length };
 }

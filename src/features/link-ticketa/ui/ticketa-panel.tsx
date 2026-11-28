@@ -19,7 +19,7 @@ import { usePrefill, useTicketaEvents } from '../api/use-ticketa';
 
 type Props = {
   event: Event;
-  /** 체크한 제안만 넘긴다. `confirmed`는 호출하는 쪽이 바꾸지 않는다. */
+  /** 체크한 제안만 넘긴다. 저장은 하지 않고 `confirmed`도 바꾸지 않는다. */
   onApplyProposals: (proposals: EventPageProposals) => void;
   /** 연결할 티켓타코 행사 id. 해제하면 `null`. */
   onLink: (ticketaEventId: string | null) => void;
@@ -54,7 +54,7 @@ export function TicketaPanel({ event, onApplyProposals, onLink }: Props) {
     if (!proposals) return;
     onApplyProposals(Object.fromEntries(Object.entries(proposals).filter(([k]) => checked.has(k))));
     setProposals(null);
-    setStatus('선택한 정보를 반영했습니다');
+    setStatus('선택한 정보를 폼에 채웠습니다. 「저장」을 눌러야 저장됩니다');
   };
 
   return (

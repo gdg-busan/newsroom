@@ -5,7 +5,7 @@ import { syncRegistrations } from './sync-registrations.server';
 const linked = (count: number | null = null) => ({
   ticketa: { eventId: 't1', registeredCount: count, syncedAt: null },
 });
-const withCap = (value: string) => ({ capacity: { value, confirmed: true } });
+const withCap = (value: string, confirmed = true) => ({ capacity: { value, confirmed } });
 
 function fakeSyncDeps(o: {
   events: Event[];
@@ -36,7 +36,7 @@ function fakeSyncDeps(o: {
 
 test('동기화는 인원과 시각만 저장하고 80% 이상이면 리마인드를 요청한다', async () => {
   const deps = fakeSyncDeps({ events: [makeEvent(withCap('80명'), linked())], count: 70 });
-  expect(await syncRegistrations(deps)).toEqual({ synced: 1, remindersRequested: 1 });
+  expect(await syncRegistrations(deps)).toEqual({ synced: 1, remindersRequested: 1, failed: 0 });
   expect(Object.keys(deps.saved[0].patch)).toEqual(['ticketa']);
   expect(deps.saved[0].patch.ticketa).toEqual({
     eventId: 't1',
@@ -51,7 +51,7 @@ test('연결되지 않았거나 끝난 행사는 건너뛴다', async () => {
     events: [makeEvent({}, {}), makeEvent({}, { ...linked(), status: 'done' })],
     count: 5,
   });
-  expect(await syncRegistrations(deps)).toEqual({ synced: 0, remindersRequested: 0 });
+  expect(await syncRegistrations(deps)).toEqual({ synced: 0, remindersRequested: 0, failed: 0 });
   expect(deps.countActiveTickets).not.toHaveBeenCalled();
 });
 
@@ -72,7 +72,7 @@ test('한 행사가 실패해도 나머지는 계속하고 로그에는 id만 �
     events: [makeEvent({}, { id: 'bad', ...linked() }), makeEvent({}, { id: 'ok', ...linked() })],
   });
   deps.countActiveTickets.mockRejectedValueOnce(new Error('홍길동 010-1234-5678'));
-  expect(await syncRegistrations(deps)).toEqual({ synced: 1, remindersRequested: 0 });
+  expect(await syncRegistrations(deps)).toEqual({ synced: 1, remindersRequested: 0, failed: 1 });
   expect(JSON.stringify(err.mock.calls)).not.toContain('010');
   err.mockRestore();
 });
@@ -84,6 +84,12 @@ test('리마인드 요청이 실패해도 인원 저장은 남는다', async () 
     count: 9,
     failReminder: true,
   });
-  expect(await syncRegistrations(deps)).toEqual({ synced: 1, remindersRequested: 0 });
+  expect(await syncRegistrations(deps)).toEqual({ synced: 1, remindersRequested: 0, failed: 1 });
+  expect(deps.saved).toHaveLength(1);
+});
+
+test('공개 확정되지 않은 정원으로는 리마인드를 요청하지 않지만 인원은 동기화한다', async () => {
+  const deps = fakeSyncDeps({ events: [makeEvent(withCap('80명', false), linked())], count: 80 });
+  expect(await syncRegistrations(deps)).toEqual({ synced: 1, remindersRequested: 0, failed: 0 });
   expect(deps.saved).toHaveLength(1);
 });

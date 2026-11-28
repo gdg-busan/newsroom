@@ -69,3 +69,25 @@ test('저장 안내는 저장 버튼 옆의 숨기지 않은 알림 영역에 �
   rerender(<EventForm event={makeEvent()} ops={ops} onSave={vi.fn()} status="저장했습니다" />);
   expect(screen.getByRole('status')).toHaveTextContent('저장했습니다');
 });
+
+test('가져온 제안을 폼에 병합해도 저장하지 않은 다른 입력과 공개 확정은 그대로다', async () => {
+  const onSave = vi.fn();
+  const event = makeEvent({ name: { value: '옛 이름', confirmed: true } });
+  const { rerender } = render(<EventForm event={event} ops={ops} onSave={onSave} />);
+  await userEvent.type(screen.getByLabelText('장소'), '직접 쓴 장소');
+  rerender(
+    <EventForm
+      event={event}
+      ops={ops}
+      onSave={onSave}
+      applyValues={{ seq: 1, values: { name: '새 이름' } }}
+    />,
+  );
+  await waitFor(() => expect(screen.getByLabelText('행사명')).toHaveValue('새 이름'));
+  expect(screen.getByLabelText('장소')).toHaveValue('직접 쓴 장소');
+  expect(screen.getByRole('checkbox', { name: '행사명 공개 확정' })).toBeChecked();
+  expect(onSave).not.toHaveBeenCalled();
+  await userEvent.click(screen.getByRole('button', { name: '저장' }));
+  await waitFor(() => expect(onSave).toHaveBeenCalled());
+  expect(onSave.mock.calls[0][0].public.name).toEqual({ value: '새 이름', confirmed: true });
+});
