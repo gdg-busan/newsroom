@@ -14,6 +14,16 @@ const FIELDS = {
   reject: ['status'],
   markPosted: ['status', 'publishedUrls'],
   edit: ['status', 'publishMode', 'content', 'issues'],
+  revise: [
+    'status',
+    'publishMode',
+    'content',
+    'issues',
+    'previousContent',
+    'revisionLog',
+    'checkContext',
+  ],
+  undoRevision: ['status', 'publishMode', 'content', 'issues', 'previousContent'],
 } as const satisfies Record<PostAction['type'], (keyof Post)[]>;
 
 const pick = (next: Post, type: PostAction['type']) =>

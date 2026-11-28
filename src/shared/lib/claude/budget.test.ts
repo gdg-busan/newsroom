@@ -18,6 +18,8 @@ describe('budget', () => {
     expect(canRun('news', 80, 100)).toBe(false);
     expect(canRun('eventPost', 80, 100)).toBe(true);
     expect(canRun('eventPost', 100, 100)).toBe(false);
+    expect(canRun('revise', 80, 100)).toBe(true);
+    expect(canRun('revise', 100, 100)).toBe(false);
   });
 
   test('이번 달은 서울 시간 기준이다', () => {

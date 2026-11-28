@@ -82,6 +82,26 @@ export const generatedContentSchema = postContentSchema.extend({
 });
 export type PostContent = z.infer<typeof postContentSchema>;
 
+/** AI 수정 요청이 고치는 범위. `slide.index`는 0부터다. */
+export const revisionScopeSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('all') }),
+  z.object({ kind: z.literal('slide'), index: z.number().int().min(0) }),
+  z.object({ kind: z.literal('caption') }),
+  z.object({ kind: z.literal('threads') }),
+]);
+export type RevisionScope = z.infer<typeof revisionScopeSchema>;
+
+export const revisionLogEntrySchema = z.object({
+  at: z.string(),
+  by: z.string(),
+  scope: revisionScopeSchema,
+  instruction: z.string(),
+});
+export type RevisionLogEntry = z.infer<typeof revisionLogEntrySchema>;
+
+/** 수정 기록은 최근 이 건수만 남긴다. */
+export const REVISION_LOG_MAX = 20;
+
 export const postSchema = z.object({
   id: z.string(),
   kind: z.enum(['event', 'news']),
@@ -112,6 +132,9 @@ export const postSchema = z.object({
     })
     .nullable()
     .default(null),
+  /** AI 수정 직전의 내용. 한 단계만 남기고, 되돌리면 비운다. */
+  previousContent: postContentSchema.nullable().default(null),
+  revisionLog: z.array(revisionLogEntrySchema).default([]),
 });
 export type Post = z.infer<typeof postSchema>;
 

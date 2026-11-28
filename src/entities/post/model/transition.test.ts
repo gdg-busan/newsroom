@@ -1,5 +1,12 @@
 import { expect, test } from 'vitest';
-import { isValidPostUrl, makePost, sampleContent, TransitionError, transition } from '..';
+import {
+  isValidPostUrl,
+  makePost,
+  type PostAction,
+  sampleContent,
+  TransitionError,
+  transition,
+} from '..';
 
 const approve = {
   type: 'approve',
@@ -112,4 +119,51 @@ test('스레드 주소는 앞뒤 공백을 떼고 경로에 /post/가 있어야 
     urls: { instagram: ' https://www.instagram.com/p/a/ ' },
   });
   expect(p.publishedUrls.instagram).toBe('https://www.instagram.com/p/a/');
+});
+
+const revise = (over: Partial<Extract<PostAction, { type: 'revise' }>> = {}): PostAction => ({
+  type: 'revise',
+  content: sampleContent(),
+  issues: [],
+  previousContent: sampleContent(),
+  log: { at: 'x', by: 'a@gdg.dev', scope: { kind: 'caption' }, instruction: '더 짧게' },
+  ...over,
+});
+
+test('승인된 글을 고치면 초안으로 돌아가고 발행 방식을 비우며 기록을 남긴다', () => {
+  const p = transition(makePost({ status: 'approved', publishMode: 'auto' }), revise());
+  expect(p.status).toBe('draft');
+  expect(p.publishMode).toBeNull();
+  expect(p.revisionLog).toHaveLength(1);
+  expect(p.previousContent).toEqual(sampleContent());
+});
+
+test('수정 기록은 최근 20건만 남긴다', () => {
+  const log = { at: 'x', by: 'a@gdg.dev', scope: { kind: 'all' as const }, instruction: 'i' };
+  const old = Array.from({ length: 20 }, (_, i) => ({ ...log, instruction: `old${i}` }));
+  const p = transition(makePost({ revisionLog: old }), revise());
+  expect(p.revisionLog).toHaveLength(20);
+  expect(p.revisionLog[0].instruction).toBe('old1');
+  expect(p.revisionLog[19].instruction).toBe('더 짧게');
+});
+
+test('게시 완료됐거나 만드는 중인 글은 AI로 고칠 수 없다', () => {
+  for (const status of ['posted', 'generating'] as const)
+    expect(() => transition(makePost({ status }), revise())).toThrow(TransitionError);
+});
+
+test('되돌리면 이전 내용으로 돌아가고 이전 내용은 비우며 검사를 다시 돌린다', () => {
+  const before = sampleContent();
+  before.threads.text = '결론적으로 좋습니다';
+  const p = transition(makePost({ status: 'approved', previousContent: before }), {
+    type: 'undoRevision',
+  });
+  expect(p.content).toEqual(before);
+  expect(p.previousContent).toBeNull();
+  expect(p.status).toBe('draft');
+  expect(p.issues).toContain('금지 표현 「결론적으로」를 썼습니다');
+});
+
+test('되돌릴 내용이 없으면 되돌릴 수 없다', () => {
+  expect(() => transition(makePost(), { type: 'undoRevision' })).toThrow(TransitionError);
 });

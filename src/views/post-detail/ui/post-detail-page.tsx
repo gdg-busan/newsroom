@@ -21,6 +21,7 @@ import {
   PublishRecord,
   savePostEdit,
 } from '@/features/review-post';
+import { RevisePanel } from '@/features/revise-post';
 import { seoulDate, seoulTime } from '@/shared/lib/date';
 import { useFirestoreQuery } from '@/shared/lib/query';
 import { ErrorText } from '@/shared/ui/error-text';
@@ -85,6 +86,7 @@ function PostDetail({ post, cardUrls }: { post: Post; cardUrls: string[] }) {
       <div className="grid gap-x-8 gap-y-10 lg:grid-cols-12">
         <div className="grid content-start gap-10 lg:col-span-8">
           <PostPreview post={post} cardUrls={cardUrls} />
+          {post.content && <RevisePanel post={post} bannedPhrases={settings.data?.bannedPhrases} />}
           {post.content && (
             <PostEditor
               content={post.content}

@@ -1,4 +1,4 @@
-export type UsageKind = 'extract' | 'eventPost' | 'news';
+export type UsageKind = 'extract' | 'eventPost' | 'news' | 'revise';
 
 /** 컬렉션 `usageLogs`의 문서. */
 export type UsageLog = {

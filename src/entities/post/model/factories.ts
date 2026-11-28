@@ -34,6 +34,8 @@ export function makePost(overrides: Partial<Post> = {}): Post {
     updatedAt: null,
     publishMode: null,
     checkContext: null,
+    previousContent: null,
+    revisionLog: [],
     ...overrides,
   };
 }

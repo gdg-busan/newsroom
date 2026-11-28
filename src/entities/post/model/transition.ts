@@ -1,12 +1,21 @@
+import { DEFAULT_BANNED_PHRASES, runChecks } from './checks';
 import { isValidPostUrl } from './post-url';
-import type { Post, PostContent } from './schema';
+import { type Post, type PostContent, REVISION_LOG_MAX, type RevisionLogEntry } from './schema';
 
 export type PostAction =
   | { type: 'approve'; scheduledAt: string; publishMode: 'manual' | 'auto' }
   | { type: 'unapprove' }
   | { type: 'reject' }
   | { type: 'markPosted'; urls: { instagram?: string; threads?: string } }
-  | { type: 'edit'; content: PostContent; issues: string[] };
+  | { type: 'edit'; content: PostContent; issues: string[] }
+  | {
+      type: 'revise';
+      content: PostContent;
+      issues: string[];
+      previousContent: PostContent;
+      log: RevisionLogEntry;
+    }
+  | { type: 'undoRevision'; bannedPhrases?: string[] };
 
 export class TransitionError extends Error {
   constructor(message: string) {
@@ -62,5 +71,35 @@ export function transition(post: Post, action: PostAction): Post {
         content: action.content,
         issues: action.issues,
       };
+    case 'revise':
+      if (status === 'posted' || status === 'generating')
+        throw new TransitionError('게시 완료됐거나 만드는 중인 글은 고칠 수 없습니다');
+      return {
+        ...post,
+        status: 'draft',
+        publishMode: null,
+        content: action.content,
+        issues: action.issues,
+        previousContent: action.previousContent,
+        revisionLog: [...post.revisionLog, action.log].slice(-REVISION_LOG_MAX),
+      };
+    case 'undoRevision': {
+      if (status === 'posted' || status === 'generating')
+        throw new TransitionError('게시 완료됐거나 만드는 중인 글은 고칠 수 없습니다');
+      if (!post.previousContent) throw new TransitionError('되돌릴 이전 내용이 없습니다');
+      const ctx = post.checkContext ?? { info: {}, sources: post.sources, material: '' };
+      return {
+        ...post,
+        status: 'draft',
+        publishMode: null,
+        content: post.previousContent,
+        previousContent: null,
+        issues: runChecks(post.previousContent, {
+          ...ctx,
+          operatorMemo: post.operatorMemo,
+          bannedPhrases: action.bannedPhrases ?? DEFAULT_BANNED_PHRASES,
+        }),
+      };
+    }
   }
 }
