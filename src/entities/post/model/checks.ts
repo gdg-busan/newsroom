@@ -22,10 +22,10 @@ const FIRST_PERSON_RE = /(?:해|써|만들어|돌려)\s?봤(?:는데|더니|고|
 const MIN_ALT_LENGTH = 10;
 
 // 한글·CJK 문장부호(「」→ 등)가 오면 링크가 끝난 것으로 본다(`…/abc에서`). 끝의 문장부호도 뗀다.
-const URL_RE = /(?:https?:\/\/|www\.)[^\s<>"'`()[\]{}ㄱ-ㆎ가-힣←-⇿　-〿＀-￯]+/gi;
-// 맨 `M/D`는 분수·쪽 번호와 섞이므로 요일·조사·시각이 뒤따를 때만 날짜로 본다.
+const URL_RE = /(?<![\w.])(?:https?:\/\/|www\.)[^\s<>"'`()[\]{}ㄱ-ㆎ가-힣—…←-⇿　-〿＀-￯]+/gi;
+// 맨 `M/D`는 분수·쪽 번호와 섞이므로 요일·조사·쉼표·시각·행사 동사가 뒤따를 때만 날짜로 본다.
 const DATE_RE =
-  /(\d{4})[-.](\d{1,2})[-.](\d{1,2})|(?:(\d{4})년\s*)?(\d{1,2})월\s*(\d{1,2})일|(?<![\d./-])(\d{1,2})\/(\d{1,2})(?![\d/])(?=\s*(?:\(|[월화수목금토일]요일|에|까지|부터|\d{1,2}시))/g;
+  /(\d{4})[-.](\d{1,2})[-.](\d{1,2})|(?:(\d{4})년\s*)?(\d{1,2})월\s*(\d{1,2})일|(?<![\d./-])(\d{1,2})\/(\d{1,2})(?![\d/])(?=\s*(?:\(|,|[월화수목금토일]요일|오[전후]|\d{1,2}(?:시|:\d{2})|[은는이가의에]|까지|부터|개최|마감|시작|오픈|진행))/g;
 
 type FoundDate = { text: string; y?: number; m: number; d: number };
 
@@ -60,11 +60,14 @@ export function findBannedPhrases(text: string, phrases: string[]): string[] {
 
 const extractUrls = (text: string) =>
   [...text.matchAll(URL_RE)].map((m) => m[0].replace(/[.,!?;:]+$/, ''));
-const normalizeUrl = (url: string) =>
-  url
-    .replace(/^www\./i, 'https://www.')
-    .replace(/^http:\/\//i, 'https://')
-    .replace(/\/+$/, '');
+// 스킴·`www.`를 떼고 호스트를 소문자로 맞춘 뒤 비교한다.
+const normalizeUrl = (url: string) => {
+  const [host, ...path] = url
+    .replace(/^(?:https?:\/\/)?(?:www\.)?/i, '')
+    .replace(/\/+$/, '')
+    .split('/');
+  return [host.toLowerCase(), ...path].join('/');
+};
 
 /** `info.date`가 있으면 확정 정보·재료(`material`)에 없는 날짜를, 그리고 신청 링크·출처에 없는 링크를 찾는다. */
 export function findFactMismatches(

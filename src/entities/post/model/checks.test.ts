@@ -185,21 +185,39 @@ test('경험을 주장하는 과거형만 찾고, 권유·질문은 넘긴다', 
   }
 });
 
-test('홑낫표·화살표로 끝나는 링크와 www 링크도 허용 목록과 비교한다', () => {
+test('홑낫표·화살표·말줄임표·줄표로 끝나는 링크와 www 링크도 허용 목록과 비교한다', () => {
   const info = { signupUrl: 'https://ticketa.co/e/abc' };
   for (const ok of [
     '「https://ticketa.co/e/abc」에서',
     'https://ticketa.co/e/abc→신청',
+    'https://ticketa.co/e/abc… 서두르세요',
+    'https://ticketa.co/e/abc—선착순',
     'www.ticketa.co/e/abc',
+    'https://WWW.Ticketa.co/e/abc',
   ]) {
-    expect(
-      findFactMismatches(
-        ok,
-        { signupUrl: ok.startsWith('www') ? 'https://www.ticketa.co/e/abc' : info.signupUrl },
-        [],
-      ),
-      ok,
-    ).toEqual([]);
+    expect(findFactMismatches(ok, info, []), ok).toEqual([]);
   }
   expect(findFactMismatches('신청은 www.evil.co/x', info, [])).toHaveLength(1);
+  expect(findFactMismatches('https://www.evil.co/e/abc', info, [])).toHaveLength(1);
+});
+
+test('단어 중간의 www.는 링크로 읽지 않는다', () => {
+  expect(findFactMismatches('awww.foo 귀엽다', {}, [])).toEqual([]);
+});
+
+test('맨 M/D 뒤에 시각·조사·쉼표·행사 동사가 와도 날짜로 본다', () => {
+  const info = { date: '2026-11-21' };
+  for (const bad of [
+    '11/22 오후 2시',
+    '11/22 19:00',
+    '11/22는',
+    '11/22이',
+    '11/22, 엘리스랩',
+    '11/22 개최',
+  ]) {
+    expect(findFactMismatches(bad, info, []), bad).toHaveLength(1);
+  }
+  for (const ok of ['11/21 오후 2시', '11/21 19:00', '11/21는']) {
+    expect(findFactMismatches(ok, info, []), ok).toEqual([]);
+  }
 });
