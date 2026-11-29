@@ -33,24 +33,24 @@
 
 ### 5.1 서버 경로
 
-`POST /api/events/[id]/album-photos`(목록)와 `POST /api/events/[id]/album-photos/import`(가져오기)를 둔다. 둘 다 Firebase ID 토큰으로 운영진을 확인하고, 앨범 링크는 요청 본문이 아니라 저장된 행사 문서(`review.albumUrl`)에서 읽는다(「외부에서 오는 요청은 본문을 믿지 않는다」).
+`GET /api/events/[id]/album-photos`(목록)와 `GET /api/events/[id]/album-photos/[photoId]`(사진 받기)를 둔다. 둘 다 Firebase ID 토큰으로 운영진을 확인하고, 앨범 링크는 요청 본문이 아니라 저장된 행사 문서(`review.albumUrl`)에서 읽는다(「외부에서 오는 요청은 본문을 믿지 않는다」).
 
 목록:
 
 1. 앨범 링크는 `https://photos.app.goo.gl/…` 또는 `https://photos.google.com/share/…`만 받는다.
 2. 짧은 링크는 리다이렉트를 수동으로 따라간다. 최대 3번이고, `https://photos.google.com/share/`로 가는 이동만 따른다.
-3. 공유 페이지 HTML의 초기 데이터에서 사진마다 `{ id, baseUrl, width, height }`를 읽는다. 읽는 위치(배열 인덱스)는 한 모듈 `parse-shared-album.ts`에만 두고 「비공식 구조, 2026-11-29 실측」 주석을 단다.
+3. 공유 페이지 HTML의 초기 데이터에서 사진마다 `{ id, baseUrl, width, height }`를 읽는다. 읽는 위치(배열 인덱스)는 한 모듈 `parse-shared-album.ts`에만 두고 「비공식 구조, 2026-11-29 실측」 주석을 단다. 이 모양이 아닌 항목(동영상 등)은 건너뛰고 건너뛴 수만 로그에 남긴다.
 4. 화면에는 `id`와 미리보기 주소(`baseUrl=w300-h375-c`)만 돌려준다.
 
-가져오기:
+가져오기(설계자 판단: 저장은 서버가 아니라 브라우저가 한다. 기존 저장 형식·보안 규칙·정리 작업을 그대로 쓰고, Vercel 라우트 응답 마감을 사진 한 장 단위로 나눈다):
 
-1. 화면은 고른 `id` 목록만 보낸다. 서버가 앨범을 다시 읽어 그 `id`의 `baseUrl`을 찾는다. 화면이 보낸 주소로는 요청하지 않는다(SSRF 방지).
-2. `baseUrl=w1080-h1350-c`를 받는다. 호스트는 `lh3.googleusercontent.com`만 허용하고, 응답은 `image/jpeg`, 2MB 이하만 받는다.
-3. 받은 JPEG가 800KB를 넘으면 기존 `sharp`로 품질을 낮춘다. 미리보기(270×338)도 서버에서 만든다. 저장은 지금의 사진 문서 형식과 같고, 기존 보안 규칙·정리 작업이 그대로 적용된다(설계자 판단: 저장 경로를 서버로 옮기면 Admin SDK로 쓰므로, 문서 형식은 `entities/review-photo`의 스키마를 함께 쓴다).
+1. 화면은 고른 사진마다 `id`로 사진 받기 경로를 부른다. 서버가 앨범을 다시 읽어 그 `id`의 `baseUrl`을 찾는다. 화면이 보낸 주소로는 요청하지 않는다(SSRF 방지). 앨범에 없는 `id`는 404다.
+2. 서버는 `baseUrl=w1080-h1350-c`를 받아 JPEG 바이트를 그대로 돌려준다(`Cache-Control: private, no-store`). 호스트는 `lh3.googleusercontent.com`만 허용하고 리다이렉트는 따르지 않는다. 응답은 `image/jpeg`만 받고(아니면 415 `not_photo`), 2MB를 넘으면 받다가 멈춘다(502).
+3. 브라우저가 받은 JPEG를 「사진 올리기」와 같은 `compressPhoto`(가운데 4:5, 1080×1350, 800KB 이하, 미리보기)와 `uploadPhoto`로 저장한다. 사진 문서 형식, 보안 규칙, 정리 작업은 지금과 같다.
 
 ### 5.2 외부 호출 제한
 
-- 각 외부 요청의 제한 시간은 10초다. 가져오기는 한 번에 남은 장수(최대 8장)까지 차례로 받으며, Vercel 라우트 응답 마감 안에 끝나야 한다.
+- 각 외부 요청의 제한 시간은 10초다. 가져오기는 남은 장수(최대 8장)까지 한 장씩 사진 받기 경로를 부르므로, 요청마다 앨범 읽기와 사진 한 장만 Vercel 라우트 응답 마감 안에 끝나면 된다.
 - 로그에는 행사 id, 결과, 오류 이름, 장수만 남긴다. 앨범 링크와 `key`, 사진 주소는 남기지 않는다.
 
 ### 5.3 깨졌을 때
