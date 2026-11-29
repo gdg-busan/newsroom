@@ -109,6 +109,22 @@ test('토큰이 철회되면 reauth로 표시하고 연결 오류로 던진다',
   expect(s.store.get('system/google')?.status).toBe('reauth');
 });
 
+test('Sheets API가 꺼져 있으면 연결 오류로 던지고 다시 연결로 표시하지 않는다', async () => {
+  const s = setup({ answer });
+  s.deps.google.fetch = fakeGoogleFetch({
+    'POST https://oauth2.googleapis.com/token': () => Response.json({ access_token: 'a' }),
+    [`GET ${BASE}`]: () =>
+      Response.json(
+        { error: { code: 403, errors: [{ reason: 'accessNotConfigured' }] } },
+        { status: 403 },
+      ),
+  });
+  await expect(classifySurvey(s.deps, 'e1', SHEET_URL)).rejects.toBeInstanceOf(
+    SheetsUnavailableError,
+  );
+  expect(s.store.get('system/google')?.status).not.toBe('reauth');
+});
+
 test('닉네임·값이 모두 다른 열의 값은 Claude 요청에 없다', async () => {
   const rows = [
     ['타임스탬프', '닉네임', '발표자 이름은?', '전반 만족도', '참가 경로'],

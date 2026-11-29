@@ -10,7 +10,15 @@ import { saveSurvey } from '@/features/import-survey/api/save-survey.server';
 
 export const maxDuration = 300;
 
-const bodySchema = z.object({ sheetUrl: z.string(), columns: z.array(surveyColumnSchema) });
+// 저장 스키마는 느슨하게 두고, 운영진이 보낸 점수 대응은 여기서 1~5 정수만 받는다.
+const bodySchema = z.object({
+  sheetUrl: z.string(),
+  columns: z.array(
+    surveyColumnSchema.extend({
+      scale: z.record(z.string(), z.number().int().min(1).max(5)).optional(),
+    }),
+  ),
+});
 
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   try {

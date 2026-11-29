@@ -116,3 +116,13 @@ test('오류 상태와 문구', async () => {
   expect(res.status).toBe(409);
   expect(await res.json()).toEqual({ error: '시트의 문항이 바뀌었습니다. 다시 가져와 주세요.' });
 });
+
+test.each([0, 6, 2.5])(
+  '점수 대응이 1~5 정수가 아니면(%s) 400이고 저장하지 않는다',
+  async (score) => {
+    const scaleCol = { header: 'h', kind: 'scale', category: 'overall', scale: { 보통: score } };
+    const res = await save(req({ sheetUrl: 'u', columns: [scaleCol] }), p);
+    expect(res.status).toBe(400);
+    expect(mocks.saveSurvey).not.toHaveBeenCalled();
+  },
+);

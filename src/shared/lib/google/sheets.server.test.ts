@@ -6,6 +6,7 @@ import {
   readResponseSheet,
   SheetAccessError,
   SheetFormatError,
+  SheetsApiDisabledError,
 } from './sheets.server';
 
 const BASE = 'https://sheets.googleapis.com/v4/spreadsheets/sid';
@@ -70,4 +71,27 @@ test('그 밖의 실패는 GoogleApiError이고 메시지에 access token이 없
   const err = await readResponseSheet(deps, 'rt-fake', 'sid').catch((e) => e);
   expect(err).toBeInstanceOf(GoogleApiError);
   expect(err.message).not.toContain('at-fake');
+});
+
+test.each([
+  { errors: [{ reason: 'accessNotConfigured', message: 'body-secret' }] },
+  {
+    details: [{ '@type': 'type.googleapis.com/google.rpc.ErrorInfo', reason: 'SERVICE_DISABLED' }],
+  },
+])('Sheets API가 꺼진 403은 SheetsApiDisabledError이고 본문을 싣지 않는다', async (error) => {
+  const { deps } = setup({
+    meta: () =>
+      Response.json({ error: { code: 403, message: 'body-secret', ...error } }, { status: 403 }),
+  });
+  const err = await readResponseSheet(deps, 'rt-fake', 'sid').catch((e) => e);
+  expect(err).toBeInstanceOf(SheetsApiDisabledError);
+  expect(err.message).not.toContain('body-secret');
+});
+
+test('영어 Forms 응답 탭(A1 Timestamp)도 응답 탭으로 고른다', async () => {
+  const { deps } = setup({
+    batch: () =>
+      Response.json({ valueRanges: [{ values: [['메모']] }, { values: [['Timestamp']] }] }),
+  });
+  await expect(readResponseSheet(deps, 'rt-fake', 'sid')).resolves.toMatchObject({ tab: "응답's" });
 });

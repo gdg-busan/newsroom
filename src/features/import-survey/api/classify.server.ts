@@ -12,7 +12,11 @@ import {
 import type { ClaudeCaller } from '@/shared/lib/claude/client.server';
 import type { GoogleDeps } from '@/shared/lib/google/oauth.server';
 import { GoogleReauthError } from '@/shared/lib/google/oauth.server';
-import { parseSpreadsheetId, readResponseSheet } from '@/shared/lib/google/sheets.server';
+import {
+  parseSpreadsheetId,
+  readResponseSheet,
+  SheetsApiDisabledError,
+} from '@/shared/lib/google/sheets.server';
 import {
   markGoogleReauth,
   readGoogleConnection,
@@ -42,6 +46,8 @@ export async function loadSheet(
   try {
     return await readResponseSheet(google, conn.refreshToken, id);
   } catch (e) {
+    // API가 꺼진 것은 다시 연결로 풀리지 않으므로 표시만 연결 오류로 바꾼다.
+    if (e instanceof SheetsApiDisabledError) throw new SheetsUnavailableError();
     if (!(e instanceof GoogleReauthError)) throw e;
     await markGoogleReauth(db, conn.refreshToken);
     throw new SheetsUnavailableError();

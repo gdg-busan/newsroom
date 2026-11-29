@@ -160,14 +160,17 @@ function Detail({
   onChange: (next: Partial<SurveyColumn>) => void;
 }) {
   const [added, setAdded] = useState('');
+  // 비운 점수는 대응에서 빼지만 칸은 남겨 다시 넣을 수 있게 처음 값 목록을 기억한다.
+  const [initialValues] = useState(() => Object.keys(column.scale ?? {}));
   const id = useId();
   if (column.kind === 'scale') {
-    const entries = Object.entries(column.scale ?? {});
-    if (entries.length === 0)
+    const scale = column.scale ?? {};
+    const values = [...new Set([...initialValues, ...Object.keys(scale)])];
+    if (values.length === 0)
       return <p className="mt-2 text-[13px] text-muted">점수 대응이 없습니다.</p>;
     return (
       <ul className="mt-2 grid gap-1.5">
-        {entries.map(([value, score]) => (
+        {values.map((value) => (
           <li key={value}>
             <div className="flex items-center gap-2 text-[13px]">
               <span className="min-w-0 flex-1 break-words">{value}</span>
@@ -176,12 +179,14 @@ function Detail({
                 min={1}
                 max={5}
                 step={1}
-                value={score}
+                value={scale[value] ?? ''}
                 aria-label={`${value} 점수`}
                 className="h-8 w-16"
-                onChange={(e) =>
-                  onChange({ scale: { ...column.scale, [value]: Number(e.target.value) } })
-                }
+                onChange={(e) => {
+                  const { [value]: _, ...rest } = scale;
+                  const v = e.target.value;
+                  onChange({ scale: v === '' ? rest : { ...rest, [value]: Number(v) } });
+                }}
               />
             </div>
           </li>

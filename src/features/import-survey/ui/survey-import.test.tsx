@@ -121,6 +121,17 @@ test('고친 종류와 점수·긍정 값이 저장 본문에 들어가고 응�
   expect(screen.queryByRole('table')).toBeNull();
 });
 
+test('점수 칸을 비우면 0이 아니라 그 대응을 빼고 저장하며 칸은 남는다', async () => {
+  const { user } = setup();
+  await fetchTable(user);
+  await user.click(screen.getByRole('button', { name: /전반 만족도 점수 대응 펼치기/ }));
+  await user.clear(screen.getByLabelText('보통 점수'));
+  expect(screen.getByLabelText('보통 점수')).toHaveValue(null);
+  await user.click(screen.getByRole('button', { name: '저장' }));
+  await waitFor(() => expect(saveSurveyRequest).toHaveBeenCalledOnce());
+  expect(saveSurveyRequest.mock.calls[0][1].columns[1].scale).toEqual({ '매우 만족': 5 });
+});
+
 test('저장이 409면 서버 문구를 alert로 보이고 표를 유지한다', async () => {
   saveSurveyRequest.mockRejectedValue(new Error('분류가 바뀌었습니다. 다시 가져와 주세요.'));
   const { user } = setup();
