@@ -14,6 +14,8 @@ vi.mock('@/widgets/event-detail', async () => {
   };
 });
 
+vi.mock('@/widgets/survey-dashboard', () => ({ EventSurveyDashboard: () => null }));
+
 import { EventDetailPage } from './event-detail-page';
 
 afterEach(cleanup);

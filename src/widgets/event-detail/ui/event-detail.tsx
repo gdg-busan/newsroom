@@ -3,7 +3,7 @@
 import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { type Event, getEventOps, type PublicFieldKey, subscribeEvent } from '@/entities/event';
 import { type Meeting, subscribeMeetings } from '@/entities/meeting';
 import { type Survey, subscribeSurvey } from '@/entities/survey';
@@ -35,11 +35,13 @@ const SECTIONS = [
   ['sec-meetings', '회의'],
   ['sec-ops', '운영'],
   ['sec-retro', '후기 재료'],
+  ['sec-survey', '만족도'],
 ] as const;
 
 const stamp = (iso: string) => `${seoulDate(iso).slice(5).replace('-', '.')} ${seoulTime(iso)}`;
 
-export function EventDetail({ id }: { id: string }) {
+/** `surveyDashboard`는 위젯끼리 import하지 않으려고 views 계층이 끼워 넣는다. */
+export function EventDetail({ id, surveyDashboard }: { id: string; surveyDashboard?: ReactNode }) {
   const event = useFirestoreQuery<Event | null>(['events', id], (onData, onError) =>
     subscribeEvent(id, onData, onError),
   );
@@ -293,6 +295,11 @@ export function EventDetail({ id }: { id: string }) {
               />
             )}
           />
+        </section>
+
+        <section aria-labelledby="sec-survey" className="grid gap-4 border-t border-line pt-8">
+          <h2 id="sec-survey">만족도</h2>
+          {surveyDashboard}
         </section>
       </SectionIndex>
     </div>

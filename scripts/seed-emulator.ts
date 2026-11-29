@@ -132,6 +132,62 @@ batch.set(
   db.doc(`posts/${SEED.countdownPostId}`),
   post({ stage: 'countdown', countdownDay: 7, status: 'draft', usedFields: [], scheduledAt: null }),
 );
+// 만족도 대시보드 화면용 가짜 설문. 응답 값은 모두 지어낸 것이다.
+batch.set(db.doc(`surveys/${SEED.eventId}`), {
+  eventId: SEED.eventId,
+  sheetUrl: 'https://docs.google.com/spreadsheets/d/fake-sheet-id/edit',
+  sheetTitle: '가짜 응답 시트 (예시)',
+  importedAt: now,
+  importedBy: SEED.operator,
+  responseCount: 5,
+  columns: [
+    { header: '전반 만족도', kind: 'scale', category: 'overall' },
+    { header: '세션 내용·구성', kind: 'scale', category: 'content' },
+    { header: '주제 적합도', kind: 'scale', category: 'relevance' },
+    { header: '도움 정도', kind: 'scale', category: 'usefulness' },
+    { header: '이해도', kind: 'scale', category: 'difficulty' },
+    { header: '운영 [다과]', kind: 'scale', category: 'ops', opsLabel: '다과' },
+    { header: '운영 [안내]', kind: 'scale', category: 'ops', opsLabel: '안내' },
+    { header: '다시 참여하시겠어요?', kind: 'choice', category: 'revisit', positiveValues: ['예'] },
+    { header: '좋았던 점', kind: 'text', category: 'good' },
+    { header: '개선할 점', kind: 'text', category: 'improve' },
+  ],
+  responses: [
+    { '0': 5, '1': 5, '2': 5, '3': 5, '4': 3, '5': 4, '6': 5, '7': '예', '8': '발표가 쉬웠습니다' },
+    {
+      '0': 5,
+      '1': 4,
+      '2': 5,
+      '3': 4,
+      '4': 3,
+      '5': 5,
+      '6': 4,
+      '7': '예',
+      '9': '시간이 모자랐습니다',
+    },
+    { '0': 4, '1': 4, '2': 4, '3': 4, '4': 2, '5': 3, '6': 4, '7': '예', '8': '간식이 좋았습니다' },
+    { '0': 5, '1': 5, '2': 4, '3': 5, '4': 4, '5': 3, '6': 5, '7': '예' },
+    {
+      '0': 3,
+      '1': 3,
+      '2': 3,
+      '3': 3,
+      '4': 5,
+      '5': 2,
+      '6': 3,
+      '7': '아니오',
+      '9': '자리가 좁았습니다',
+    },
+  ],
+  truncated: false,
+  themes: {
+    good: [{ keyword: '발표', summary: '발표가 쉽고 명확했다는 의견', count: 2 }],
+    improve: [{ keyword: '시간', summary: '질의응답 시간이 모자랐다는 의견', count: 2 }],
+    topics: [{ keyword: '실습', summary: '직접 해 보는 순서를 바란다는 의견', count: 1 }],
+    insights: ['질의응답 시간을 늘리고 좌석 배치를 넓게 잡습니다.'],
+  },
+  themesAt: now,
+});
 // 삭제 흐름 전용 행사. 다른 흐름 테스트와 데이터를 나누려고 따로 둔다.
 batch.set(db.doc(`events/${SEED.deleteEventId}`), {
   title: '삭제 시험 행사 (예시)',
