@@ -128,6 +128,7 @@ Task 1~20 검토와 배포에서 나온 규칙이다. 새 교훈은 「규칙 �
 - 스타일 금지 규칙은 임의 값(`rounded-[50%]`)으로 피하지 않는다. 필요하면 예외를 `src/shared/ui`의 이름 있는 컴포넌트(`Dot`)로 만들고 `no-generic-styles.test.ts`에 이유와 함께 적는다(Task 27 검토).
 - 섹션이 많은 긴 화면(설정)은 `SectionIndex`(`src/shared/ui`)로 왼쪽 목차를 두고, 섹션마다 자기 값만 검사해 저장한다. 저장은 구독으로 받은 최신 문서 위에 그 섹션 값만 얹는다(Task 28).
 - 행사 상세는 탭(`?tab=overview|posts|meetings|ops|review`)으로 나누고 `TabsContent`를 `forceMount`+`data-[state=inactive]:hidden`으로 둔다. 비활성 탭을 언마운트하면 쓰던 입력과 저장 바 구성원이 사라진다. 숨은 탭 안의 요소는 E2E에서 누를 수 없으므로 탭을 먼저 누르거나 `?tab=`으로 연다(2026-11-29 차분한 작업 도구 Task 4).
+- 글 상세는 넓은 화면(`lg`)에서 탭 목록을 숨기고 모든 `TabsContent`를 두 열로 보인다(`lg:data-[state=inactive]:grid`). 좁은 화면의 아래 고정 바는 숨은 탭(`display: none`) 안에서는 보이지 않으므로 그 버튼이 속한 탭에서만 보인다. 고정 바처럼 내용을 덮는 요소에는 `html`의 `scroll-padding`과 탭 내용 아래 여백을 함께 준다(2026-11-29 차분한 작업 도구 Task 5).
 - 흐름 E2E가 데이터를 더할 때는 전용 id의 행사·문서를 만들고 `afterAll`에서 지운다. 시드 행사에 더하면 `screens.spec.ts` 캡처와 다른 흐름이 달라진다. `pnpm test:e2e`는 인자를 받지 않으므로 한 파일만 돌리려면 `firebase emulators:exec --only auth,firestore --project demo-newsroom "pnpm exec tsx scripts/seed-emulator.ts && playwright test <파일>"`을 쓴다(Task 45, 인자를 넘기면 `Too many arguments`로 실패).
 - 화면 점검 E2E(`tests/e2e/screens.spec.ts`)는 화면을 고칠 때마다 다시 돌리고 `test-results/screens/*.png`를 직접 열어 본다. 전체 캡처 전에 「불러오는 중」 표시가 사라지고 이미지가 다 받아질 때까지 기다린다. 기다리지 않으면 카드 미리보기가 빈 칸으로 찍힌다(Task 28).
 - 보이는 글자와 다른 `aria-label`을 주지 않는다. axe `label-content-name-mismatch`(WCAG 2.5.3)가 실패한다. 이름에 더할 말(날짜 등)은 `sr-only`로 보이는 글자 앞에 붙인다(Task 33, 달력 「12월 3일 회의 만들기」).

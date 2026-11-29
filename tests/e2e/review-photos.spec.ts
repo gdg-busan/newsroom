@@ -126,13 +126,13 @@ test('사진을 줄여 올리고 키보드로 고르고 순서를 바꾸며, 사
       },
     });
   await page.goto(`/posts/${POST_ID}`);
-  const cards = page.getByRole('list', { name: '카드 목록' }).getByRole('img');
+  // 넓은 화면에서는 「카드」 패널에 카드마다 이미지와 편집 칸이 함께 있다.
+  const cardPanel = page.getByRole('region', { name: '카드', exact: true });
+  const cards = cardPanel.getByRole('img');
   await expect(cards).toHaveCount(4);
   const photoCard = page.getByAltText('행사장 모습을 담은 가짜 사진').first();
   await expect
     .poll(() => photoCard.evaluate((img: HTMLImageElement) => img.naturalWidth))
     .toBe(1080);
-  await page
-    .getByRole('list', { name: '카드 목록' })
-    .screenshot({ path: `${OUT}/post-preview.png` });
+  await cardPanel.screenshot({ path: `${OUT}/post-preview.png` });
 });

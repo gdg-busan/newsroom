@@ -35,10 +35,11 @@ import { EmptyState } from '@/shared/ui/empty-state';
 import { ErrorState } from '@/shared/ui/error-state';
 import { ErrorText } from '@/shared/ui/error-text';
 import { EVENT_TONES, NEWS_COLOR } from '@/shared/ui/event-color';
-import { Label } from '@/shared/ui/label';
+import { Panel } from '@/shared/ui/panel';
 import { Skeleton } from '@/shared/ui/skeleton';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs';
 import { Textarea } from '@/shared/ui/textarea';
-import { PostPreview } from '@/widgets/post-preview';
+import { CardPreview, CopyTextButtons, PostPreview, useCopyNotice } from '@/widgets/post-preview';
 
 const stamp = (iso: string) => `${seoulDate(iso).slice(5).replace('-', '.')} ${seoulTime(iso)}`;
 
@@ -82,6 +83,7 @@ function PostDetail({ post, cardUrls }: { post: Post; cardUrls: string[] }) {
   const request = post.kind === 'event' ? eventRequest : standaloneRequest;
   const meta = useMetaConnection();
   const [memo, setMemo] = useState(post.operatorMemo);
+  const { notice, copy } = useCopyNotice();
 
   const isEvent = post.kind === 'event';
   const eventTitle =
@@ -95,8 +97,32 @@ function PostDetail({ post, cardUrls }: { post: Post; cardUrls: string[] }) {
   const editable = post.status !== 'posted' && post.status !== 'generating';
   const autoInProgress = post.publishMode === 'auto' && post.status !== 'posted';
 
+  const regenerate =
+    post.kind !== 'event'
+      ? () => standaloneRequest.mutate(post.id)
+      : post.eventId && post.stage
+        ? () =>
+            eventRequest.mutate({
+              eventId: post.eventId as string,
+              stage: post.stage as NonNullable<Post['stage']>,
+              // 카운트다운 글은 D-값이 있어야 같은 글을 찾는다.
+              ...(post.countdownDay !== undefined && { day: post.countdownDay }),
+              postId: post.id,
+              operatorMemo: memo,
+            })
+        : undefined;
+  const regenerateState = request.isPending
+    ? 'pending'
+    : request.isSuccess
+      ? 'success'
+      : request.isError
+        ? { error: request.error.message }
+        : 'idle';
+  // 넓은 화면에서는 탭 없이 모든 탭 내용을 두 열로 보인다. 좁은 화면에서는 고른 탭만 보인다.
+  const tabPanel = 'grid min-w-0 content-start gap-6 data-[state=inactive]:hidden';
+
   return (
-    <div className="grid gap-8">
+    <div className="grid gap-6">
       <div className="grid gap-2.5 border-t-4 pt-4" style={{ borderTopColor: tone.core }}>
         <nav aria-label="현재 위치" className="text-[13px] text-muted">
           <Link href="/posts" className="text-muted">
@@ -113,23 +139,40 @@ function PostDetail({ post, cardUrls }: { post: Post; cardUrls: string[] }) {
         </div>
         <h1>{title}</h1>
         {post.status === 'failed' && post.error && <ErrorText role="alert">{post.error}</ErrorText>}
+        {/* 복사 결과를 늘 같은 자리에서 읽어 주도록 항상 렌더링한다. */}
+        <p role="status" className="min-h-5 text-sm text-muted">
+          {notice}
+        </p>
       </div>
 
-      <div className="grid gap-x-8 gap-y-10 lg:grid-cols-12">
-        <div className="grid content-start gap-10 lg:col-span-8">
-          <PostPreview post={post} cardUrls={cardUrls} />
-          {post.content && (
-            <RevisePanel
-              post={post}
-              bannedPhrases={settings.data?.bannedPhrases}
-              maxChars={effectiveLimits(settings.data).reviseInstructionMaxChars}
-            />
-          )}
-          {post.content && (
+      <Tabs
+        defaultValue="edit"
+        className="lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start lg:gap-8"
+      >
+        <TabsList className="lg:hidden">
+          <TabsTrigger value="preview">미리보기</TabsTrigger>
+          <TabsTrigger value="edit">편집</TabsTrigger>
+          <TabsTrigger value="approve">승인</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="preview" forceMount className={`${tabPanel} lg:hidden`}>
+          <PostPreview post={post} cardUrls={cardUrls} onCopy={copy} />
+        </TabsContent>
+
+        <TabsContent
+          value="edit"
+          forceMount
+          className={`${tabPanel} lg:data-[state=inactive]:grid`}
+        >
+          {post.content ? (
             <PostEditor
               content={post.content}
               updatedAt={post.updatedAt}
               readOnly={!editable}
+              renderSlidePreview={(i) => (
+                <CardPreview post={post} index={i} cardUrl={cardUrls[i]} onCopy={copy} />
+              )}
+              bodyActions={<CopyTextButtons post={post} onCopy={copy} />}
               onSave={(content) =>
                 savePostEdit(post, {
                   content,
@@ -138,22 +181,67 @@ function PostDetail({ post, cardUrls }: { post: Post; cardUrls: string[] }) {
                 })
               }
             />
+          ) : (
+            <p>아직 만든 내용이 없습니다</p>
           )}
-        </div>
+          <RevisePanel
+            post={post}
+            bannedPhrases={settings.data?.bannedPhrases}
+            maxChars={effectiveLimits(settings.data).reviseInstructionMaxChars}
+            onRegenerate={regenerate}
+            regenerateState={regenerateState}
+          />
+        </TabsContent>
 
-        <aside aria-label="검토와 발행" className="grid content-start gap-9 lg:col-span-4">
-          <section aria-labelledby="sec-checks">
-            <h2 id="sec-checks" className="mb-2 text-base">
-              검사 결과
-            </h2>
-            <p className="mb-1 text-[13px] text-muted">마지막으로 저장한 내용의 검사 결과입니다.</p>
-            <PostChecks issues={post.issues} />
-          </section>
+        <TabsContent
+          value="approve"
+          forceMount
+          className={`${tabPanel} max-lg:pb-24 lg:sticky lg:top-4 lg:data-[state=inactive]:grid`}
+        >
+          <Panel title="승인">
+            <div className="grid gap-5">
+              <div className="grid gap-1">
+                <h3 className="text-[15px] font-semibold">검사 결과</h3>
+                <p className="text-[13px] text-muted">마지막으로 저장한 내용의 검사 결과입니다.</p>
+                <PostChecks issues={post.issues} />
+              </div>
+              <ApprovalActions
+                post={post}
+                onAction={act}
+                autoPublishReady={canAutoPublish(meta.data, new Date())}
+                // 좁은 화면에서는 승인·반려 버튼 줄을 화면 아래에 고정한다.
+                actionsClassName="max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-40 max-lg:flex-nowrap max-lg:border-t max-lg:border-line max-lg:bg-sheet max-lg:px-4 max-lg:pt-3 max-lg:pb-[max(12px,env(safe-area-inset-bottom))] max-lg:shadow-[0_-4px_12px_rgba(24,24,27,0.06)] max-lg:[&>button]:h-11 max-lg:[&>button]:flex-1"
+              />
+            </div>
+          </Panel>
 
-          <section aria-labelledby="sec-sources" className="grid gap-2">
-            <h2 id="sec-sources" className="text-base">
-              출처
-            </h2>
+          <Panel title="운영진 메모 (선택)" titleId="sec-memo">
+            <div className="grid gap-1.5">
+              <Textarea
+                id="post-memo"
+                rows={3}
+                value={memo}
+                readOnly={!editable}
+                aria-labelledby="sec-memo"
+                aria-describedby="memo-help"
+                onChange={(e) => setMemo(e.target.value)}
+              />
+              <span id="memo-help" className="text-[13px] text-muted">
+                직접 써 본 경험을 적으면 다시 만들 때 글에 넣습니다. 「수정 저장」을 누르면 검사에
+                반영됩니다.
+              </span>
+            </div>
+          </Panel>
+
+          <Panel title={autoInProgress ? '자동 발행' : '게시 기록'}>
+            {autoInProgress ? (
+              <PublishStatus post={post} onAction={act} />
+            ) : (
+              <PublishRecord post={post} onAction={act} />
+            )}
+          </Panel>
+
+          <Panel title="출처">
             {post.sources.length ? (
               <ul className="grid gap-1 text-sm">
                 {post.sources.map((s) => (
@@ -165,71 +253,9 @@ function PostDetail({ post, cardUrls }: { post: Post; cardUrls: string[] }) {
             ) : (
               <p className="text-sm text-muted">출처가 없습니다.</p>
             )}
-          </section>
-
-          <section aria-labelledby="sec-memo" className="grid gap-1.5">
-            <h2 id="sec-memo" className="text-base">
-              <Label htmlFor="post-memo" className="text-base font-bold">
-                운영진 메모 (선택)
-              </Label>
-            </h2>
-            <Textarea
-              id="post-memo"
-              rows={3}
-              value={memo}
-              readOnly={!editable}
-              aria-describedby="memo-help"
-              onChange={(e) => setMemo(e.target.value)}
-            />
-            <span id="memo-help" className="text-[13px] text-muted">
-              직접 써 본 경험을 적으면 다시 만들 때 글에 넣습니다. 「수정 저장」을 누르면 검사에
-              반영됩니다.
-            </span>
-          </section>
-
-          <section aria-labelledby="sec-approval" className="grid gap-2.5">
-            <h2 id="sec-approval" className="text-base">
-              승인
-            </h2>
-            <ApprovalActions
-              post={post}
-              onAction={act}
-              autoPublishReady={canAutoPublish(meta.data, new Date())}
-              onRegenerate={
-                post.kind !== 'event'
-                  ? () => standaloneRequest.mutate(post.id)
-                  : post.eventId && post.stage
-                    ? () =>
-                        eventRequest.mutate({
-                          eventId: post.eventId as string,
-                          stage: post.stage as NonNullable<Post['stage']>,
-                          // 카운트다운 글은 D-값이 있어야 같은 글을 찾는다.
-                          ...(post.countdownDay !== undefined && { day: post.countdownDay }),
-                          postId: post.id,
-                          operatorMemo: memo,
-                        })
-                    : undefined
-              }
-            />
-            <div role="status" className="text-[13px] text-muted">
-              {request.isPending && '다시 만들고 있습니다'}
-              {request.isSuccess && '다시 만들기를 시작했습니다'}
-            </div>
-            {request.isError && <ErrorText role="alert">{request.error.message}</ErrorText>}
-          </section>
-
-          <section aria-labelledby="sec-record" className="grid gap-2.5">
-            <h2 id="sec-record" className="text-base">
-              {autoInProgress ? '자동 발행' : '게시 기록'}
-            </h2>
-            {autoInProgress ? (
-              <PublishStatus post={post} onAction={act} />
-            ) : (
-              <PublishRecord post={post} onAction={act} />
-            )}
-          </section>
-        </aside>
-      </div>
+          </Panel>
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }

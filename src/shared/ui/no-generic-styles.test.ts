@@ -19,6 +19,8 @@ const SHADOW_ALLOWED: Record<string, string> = {
   'shared/ui/dialog.tsx': '대화상자는 배경 위에 떠 있어 경계가 필요하다',
   'shared/ui/select.tsx': '선택 목록(팝오버)은 내용 위에 떠 있어 경계가 필요하다',
   'shared/ui/save-bar.tsx': '화면 아래 고정 바는 스크롤되는 내용과 구분해야 한다',
+  'views/post-detail/ui/post-detail-page.tsx':
+    '좁은 화면의 아래 고정 승인 바도 내용과 구분해야 한다',
 };
 
 function sources(dir: string): string[] {

@@ -138,3 +138,53 @@ test('패널 제목도 「AI로 다시 쓰기」이다', () => {
   render(<RevisePanel post={makePost()} />);
   expect(screen.getByRole('heading', { level: 2, name: 'AI로 다시 쓰기' })).toBeInTheDocument();
 });
+
+test('「처음부터 다시 만들기」를 누르면 onRegenerate를 부르고 진행 상태를 알린다', async () => {
+  const onRegenerate = vi.fn();
+  const { rerender } = render(<RevisePanel post={makePost()} />);
+  expect(screen.queryByRole('button', { name: '처음부터 다시 만들기' })).toBeNull();
+  rerender(<RevisePanel post={makePost()} onRegenerate={onRegenerate} />);
+  await userEvent.setup().click(screen.getByRole('button', { name: '처음부터 다시 만들기' }));
+  expect(onRegenerate).toHaveBeenCalled();
+  rerender(<RevisePanel post={makePost()} onRegenerate={onRegenerate} regenerateState="pending" />);
+  expect(screen.getByRole('status')).toHaveTextContent('다시 만들고 있습니다');
+  rerender(<RevisePanel post={makePost()} onRegenerate={onRegenerate} regenerateState="success" />);
+  expect(screen.getByRole('status')).toHaveTextContent('다시 만들기를 시작했습니다');
+  rerender(
+    <RevisePanel
+      post={makePost()}
+      onRegenerate={onRegenerate}
+      regenerateState={{ error: '이번 달 Claude 사용 한도에 도달했습니다' }}
+    />,
+  );
+  expect(screen.getByRole('alert')).toHaveTextContent('이번 달 Claude 사용 한도에 도달했습니다');
+});
+
+test('채널로 보내기 시작한 글은 「처음부터 다시 만들기」를 막고 이유를 연결한다', async () => {
+  const onRegenerate = vi.fn();
+  const post = makePost({
+    status: 'failed',
+    publish: {
+      instagram: { state: 'failed', containerId: 'c1' } as never,
+      threads: null,
+      lockedUntil: null,
+      lockedBy: null,
+    },
+  });
+  render(<RevisePanel post={post} onRegenerate={onRegenerate} />);
+  const button = screen.getByRole('button', { name: '처음부터 다시 만들기' });
+  expect(button).toHaveAttribute('aria-disabled', 'true');
+  expect(button).toHaveAccessibleDescription(
+    '이미 인스타그램·스레드로 보내기 시작한 글은 다시 만들 수 없습니다',
+  );
+  expect(button).toHaveAttribute('data-variant', 'outline');
+  await userEvent.setup().click(button);
+  expect(onRegenerate).not.toHaveBeenCalled();
+});
+
+test('내용이 없는 실패 글도 다시 만들 수 있다', () => {
+  render(
+    <RevisePanel post={makePost({ status: 'failed', content: null })} onRegenerate={vi.fn()} />,
+  );
+  expect(screen.getByRole('button', { name: '처음부터 다시 만들기' })).toBeEnabled();
+});

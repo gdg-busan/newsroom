@@ -60,13 +60,26 @@ test('승인한 글은 승인 취소와 반려를 보이고 승인은 숨긴다'
   expect(screen.queryByRole('button', { name: '승인' })).not.toBeInTheDocument();
 });
 
-test('다시 만들기는 onRegenerate가 있을 때만 보인다', async () => {
-  const onRegenerate = vi.fn();
-  const { rerender } = render(<ApprovalActions post={makePost()} onAction={vi.fn()} />);
-  expect(screen.queryByRole('button', { name: '다시 만들기' })).not.toBeInTheDocument();
-  rerender(<ApprovalActions post={makePost()} onAction={vi.fn()} onRegenerate={onRegenerate} />);
-  await userEvent.setup().click(screen.getByRole('button', { name: '다시 만들기' }));
-  expect(onRegenerate).toHaveBeenCalled();
+test('「반려」는 일반(outline) 버튼이고 「다시 만들기」는 없다', () => {
+  render(<ApprovalActions post={makePost()} onAction={vi.fn()} />);
+  expect(screen.getByRole('button', { name: '반려' })).toHaveAttribute('data-variant', 'outline');
+  expect(screen.queryByRole('button', { name: /다시 만들기/ })).toBeNull();
+});
+
+test('actionsClassName은 승인·반려 버튼 줄에 붙는다', () => {
+  render(<ApprovalActions post={makePost()} onAction={vi.fn()} actionsClassName="bar" />);
+  expect(screen.getByRole('button', { name: '승인' }).parentElement).toHaveClass('bar');
+});
+
+test('누를 버튼이 없으면 버튼 줄을 그리지 않는다', () => {
+  const { container } = render(
+    <ApprovalActions
+      post={makePost({ status: 'rejected' })}
+      onAction={vi.fn()}
+      actionsClassName="bar"
+    />,
+  );
+  expect(container.querySelector('.bar')).toBeNull();
 });
 
 test('두 플랫폼이 연결되면 자동 발행을 골라 승인할 수 있다', async () => {
@@ -91,25 +104,4 @@ test('예약이 없으면 「새 글」의 희망 시각을 예약 일시에 채
     />,
   );
   expect(screen.getByLabelText('예약 일시')).toHaveValue('2026-12-04T19:30');
-});
-
-test('채널로 보내기 시작한 글은 「다시 만들기」를 막고 이유를 연결한다', async () => {
-  const onRegenerate = vi.fn();
-  const post = makePost({
-    status: 'failed',
-    publish: {
-      instagram: { state: 'failed', containerId: 'c1' } as never,
-      threads: null,
-      lockedUntil: null,
-      lockedBy: null,
-    },
-  });
-  render(<ApprovalActions post={post} onAction={vi.fn()} onRegenerate={onRegenerate} />);
-  const button = screen.getByRole('button', { name: '다시 만들기' });
-  expect(button).toHaveAttribute('aria-disabled', 'true');
-  expect(button).toHaveAccessibleDescription(
-    '이미 인스타그램·스레드로 보내기 시작한 글은 다시 만들 수 없습니다',
-  );
-  await userEvent.setup().click(button);
-  expect(onRegenerate).not.toHaveBeenCalled();
 });
