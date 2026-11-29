@@ -123,7 +123,10 @@ export function MarkedTitle({
   );
 }
 
-/** 패널 위쪽: 왼쪽 로고 락업, 가운데 3줄 타이틀(연도 / 행사명 / GDG Busan). */
+/**
+ * 패널 위쪽: 왼쪽 로고, 오른쪽 3줄 타이틀(연도 / 행사명 / GDG Busan).
+ * 가운데에 두면 로고 폭 때문에 타이틀이 로고 옆에 끼어 오른쪽 정렬로 둔다(2026-11-29 사용자 지적).
+ */
 export function PanelHeader({
   facts,
   tone,
@@ -135,15 +138,21 @@ export function PanelHeader({
 }) {
   const lines = [facts.year, facts.eventName, 'GDG Busan'].filter(Boolean) as string[];
   return (
-    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-      <div style={{ display: 'flex', width: 300 }}>
-        <CardLogo src={logo} onInk={tone.onInk} />
-      </div>
+    <div
+      style={{
+        display: 'flex',
+        justifyContent: 'space-between',
+        alignItems: 'flex-start',
+        marginTop: 16,
+        marginBottom: 24,
+      }}
+    >
+      <CardLogo src={logo} onInk={tone.onInk} />
       <div
         style={{
           display: 'flex',
           flexDirection: 'column',
-          alignItems: 'center',
+          alignItems: 'flex-end',
           fontSize: 22,
           lineHeight: 1.35,
           color: tone.fg,
@@ -156,7 +165,6 @@ export function PanelHeader({
           </span>
         ))}
       </div>
-      <div style={{ display: 'flex', width: 300 }} />
     </div>
   );
 }
