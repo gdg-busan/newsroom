@@ -33,11 +33,10 @@ test('행사 날짜를 바꾸면 승인 글이 재확인 필요가 되고, 다�
   const date = page.getByLabel('날짜', { exact: true });
   await expect(date).toHaveValue('2026-12-05');
 
-  // 날짜 입력은 연·월·일 칸으로 나뉜다. Tab으로 들어오면 연 칸에 있고, 연 칸은 네 자리를 넘게 받으므로 →로 넘긴다.
+  // 키보드로 닿는지만 확인하고 값은 fill로 넣는다. 연·월·일 칸을 키로 치면 Chromium 빌드마다 칸 이동이 달라
+  // CI에서 `61212-02-02`가 들어갔다(PR #14).
   await tabTo(page, date);
-  await page.keyboard.type('2026');
-  await page.keyboard.press('ArrowRight');
-  await page.keyboard.type('1212');
+  await date.fill('2026-12-12');
   await expect(date).toHaveValue('2026-12-12');
   // 시드의 날짜는 이미 확정이다.
   await expect(page.getByRole('button', { name: '날짜 확정 취소' })).toBeVisible();

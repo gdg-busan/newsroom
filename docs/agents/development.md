@@ -122,6 +122,7 @@ Task 1~20 검토와 배포에서 나온 규칙이다. 새 교훈은 「규칙 �
 - 서버가 외부 API를 부르는 흐름의 E2E는 앱 코드에 테스트 분기를 두지 않고, 기준 주소 환경 변수(`GITHUB_API_URL`)를 Playwright `webServer`로 띄운 가짜 서버로 돌린다. 비밀값을 함께 보내는 주소는 에뮬레이터 실행(`NEXT_PUBLIC_USE_EMULATORS=1`)에서만 바꿀 수 있게 한다. 에뮬레이터 데이터를 비우는 E2E는 `firebase-admin`으로 지운 문서를 `afterAll`에서 되돌린다. E2E는 전체 Chromium(`channel: 'chromium'`)으로 돈다. 기본 headless shell은 언어 설정을 무시해 날짜 입력칸을 미국식으로 그린다(Task 25).
 - 가로로 넘치는 표는 `overflow-x-auto` 영역에 `relative`를 함께 준다. 안의 `sr-only`(absolute)가 스크롤 영역 밖 기준으로 놓여 화면 전체를 넓힌다. 화면 캡처 E2E에서 `document.documentElement.scrollWidth`가 화면 폭 이하인지 확인한다(Task 26).
 - 네이티브 `<select>`는 가장 긴 `<option>` 글자만큼 최소 너비를 가져 `grid` 열을 넓히고 대화상자 오른쪽이 잘린다. `<select>`에 `w-full min-w-0`, 폼 `grid`에 `grid-cols-1`을 주고 E2E에서 긴 행사 이름으로 `scrollWidth <= clientWidth`를 확인한다(Task 36, 회의 만들기).
+- E2E에서 `type="date"`·`type="time"` 값은 키를 쳐서 넣지 않고 `fill('YYYY-MM-DD')`로 넣는다. 키보드로 닿는지는 `tabTo`로 따로 확인한다. 연·월·일 칸 사이 이동이 Chromium 빌드마다 달라, 로컬에서는 통과한 테스트가 CI에서 `61212-02-02`를 넣었다(PR #14).
 - 보이는 글자와 이름이 어긋나지 않게 버튼은 `aria-label` 대신 `sr-only`를 쓴다는 규칙의 유일한 예외는 Radix `Select` 트리거(`combobox`)다. `combobox`는 안의 글자로 이름을 얻지 못하므로 `aria-label`을 주되, 보이는 선택값을 반드시 포함한다(「열 제목 종류 점수」). 펼치기 같은 일반 버튼은 계속 `sr-only`로 붙인다(Task 40, 설문 분류 표).
 - 막힌 단추를 `aria-disabled`로 두는 곳은 따로 스타일을 주지 않는다. 공용 `Button`이 `aria-disabled:` 스타일을 가지고 있어 `disabled`와 똑같이 보인다(Task 27).
 - 링크가 없어야 함을 확인할 때 `queryByRole('link')`만 쓰지 않는다. React 19는 `href=""`를 지워 빈 링크가 role 조회에 잡히지 않으므로 글자(`queryByText`)로도 센다(2026-11-29 회의 캘린더 최종 검토, `event-detail.test.tsx`).
