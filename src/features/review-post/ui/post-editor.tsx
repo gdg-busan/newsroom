@@ -6,6 +6,7 @@ import {
   CAPTION_MAX,
   type CardLayout,
   type EventStage,
+  hasPhotoSlides,
   type PostContent,
   type PostKind,
   slideLayout,
@@ -72,7 +73,7 @@ function LayoutSelect({
   const options = allowed.includes(current) ? allowed : [...allowed, current];
   return (
     <div className="grid gap-1.5">
-      <Label htmlFor={`c${n - 1}-layout`}>카드 {n} 카드 틀</Label>
+      <Label htmlFor={`c${n - 1}-layout`}>카드 틀</Label>
       <Select value={current} disabled={disabled} onValueChange={(v) => onChange(v as CardLayout)}>
         <SelectTrigger
           id={`c${n - 1}-layout`}
@@ -109,7 +110,8 @@ export function PostEditor({
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
   const { slides, caption } = draft.instagram;
-  const isPhotoPost = slides.some((s) => s.photo || s.layout === 'photoCover');
+  // 카드 라우트와 같은 규칙으로 틀을 정한다.
+  const isPhotoPost = hasPhotoSlides(draft);
   const allowed = allowedLayouts(kind, stage);
 
   // 저장된 글이 바뀌면 고치던 내용이 없을 때만(내 저장이 돌아온 경우 포함) 다시 채운다.

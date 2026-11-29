@@ -116,3 +116,37 @@ test('사진 카드와 사진 글의 표지·마무리 카드에는 카드 틀�
   );
   expect(screen.queryByRole('combobox')).toBeNull();
 });
+
+test('지금 틀이 글 종류가 허용하는 틀 밖이어도 선택지에 남는다', async () => {
+  const user = userEvent.setup();
+  const content = sampleContent();
+  content.instagram.slides[0].layout = 'dday';
+  render(
+    <PostEditor
+      kind="event"
+      stage="recruitOpen"
+      content={content}
+      updatedAt="t1"
+      onSave={vi.fn()}
+    />,
+  );
+  const card = screen.getByRole('group', { name: '카드 1' });
+  expect(within(card).getByText('카드 틀')).toBeInTheDocument();
+  await user.click(within(card).getByRole('combobox', { name: '1번 카드 틀 D-Day' }));
+  expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual([
+    '표지',
+    '본문',
+    '행사 정보',
+    '신청 안내',
+    'D-Day',
+  ]);
+});
+
+test('사진이 없는 글은 카드 라우트처럼 사진 글로 보지 않는다', () => {
+  // 사진 참조 없이 표지만 photoCover인 글: 라우트(hasPhotoSlides)는 마지막 카드를 「신청 안내」로 그린다.
+  const content = sampleContent();
+  content.instagram.slides[0].layout = 'photoCover';
+  delete content.instagram.slides[2].layout;
+  render(<PostEditor kind="news" content={content} updatedAt="t1" onSave={vi.fn()} />);
+  expect(screen.getByRole('combobox', { name: '3번 카드 틀 신청 안내' })).toBeInTheDocument();
+});
