@@ -12,14 +12,8 @@ import {
 type EventInfo = Partial<Record<PublicFieldKey, string>>;
 
 export const DEFAULT_BANNED_PHRASES = [
-  '결론적으로',
-  '이를 통해',
-  '정리하자면',
   '시사하는 바가 크다',
   '할 때입니다',
-  '중요한 것은',
-  '핵심은',
-  '에 있어서',
   '게임 체인저',
   '혁신적인',
   '놀라운',

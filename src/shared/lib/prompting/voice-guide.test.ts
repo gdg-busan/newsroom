@@ -1,0 +1,56 @@
+import { describe, expect, test } from 'vitest';
+import { VOICE_GUIDE, VOICE_PATTERNS } from './voice-guide';
+
+test('기본 문체 기준은 2,000자 이하다', () => {
+  expect(VOICE_GUIDE.length).toBeLessThanOrEqual(2000);
+});
+
+test('기본 문체 기준에 여섯 절이 있다', () => {
+  for (const title of ['원칙', '말투', '피할 표현', '표기', '채널 형식', '참고 출처']) {
+    expect(VOICE_GUIDE).toContain(`## ${title}\n`);
+  }
+});
+
+test('개인 지침 경로를 담지 않는다', () => {
+  expect(VOICE_GUIDE).not.toContain('agent-guidelines');
+  expect(VOICE_GUIDE).not.toContain('~/');
+});
+
+// [label, 걸려야 하는 예문, 걸리면 안 되는 예문]
+const CASES: [string, string[], string[]][] = [
+  [
+    '~에 있어서',
+    ['개발에 있어서 테스트가 중요해요'],
+    ['있어서 좋았어요', '자리가 있어서 다행이에요'],
+  ],
+  [
+    '~를 가지고 있다',
+    ['많은 경험을 가지고 있어요', '기능을 가지고 있는 도구'],
+    ['노트북을 가지고 오세요'],
+  ],
+  [
+    '~되어진다',
+    ['자동으로 생성되어집니다', '공개되어진 자료'],
+    ['준비되어 있어요', '공개되었어요'],
+  ],
+  ['~에 의해', ['운영진에 의해 결정됐어요', '팀에 의한 발표'], ['주간 회의해요', '회의해 보세요']],
+  ['~에서의', ['부산에서의 첫 모임'], ['부산에서 의견을 나눠요']],
+  ['~으로의', ['클라우드으로의 이전', 'Kotlin으로의 전환'], ['앞으로의 일정', '도로의 상태']],
+  ['결론적으로', ['결론적으로 좋아요'], ['결론부터 말하면']],
+  ['이를 통해', ['이를 통해 배워요', '이를통해 배워요'], ['이를 닦아요']],
+  ['정리하자면', ['정리하자면 이래요'], ['자리를 정리해요']],
+  ['중요한 것은', ['중요한 것은 연습이에요', '중요한 점은 연습이에요'], ['중요한 일정이에요']],
+  ['핵심은', ['핵심은 속도예요'], ['핵심 기능을 봐요']],
+];
+
+describe.each(CASES)('%s', (label, hits, misses) => {
+  const pattern = VOICE_PATTERNS.find((p) => p.label === label);
+  test('패턴이 있다', () => expect(pattern).toBeDefined());
+  test.each(hits)('「%s」에 걸린다', (s) => expect(pattern?.re.test(s)).toBe(true));
+  test.each(misses)('「%s」에 걸리지 않는다', (s) => expect(pattern?.re.test(s)).toBe(false));
+});
+
+test('패턴 id는 겹치지 않는다', () => {
+  const ids = VOICE_PATTERNS.map((p) => p.id);
+  expect(new Set(ids).size).toBe(ids.length);
+});

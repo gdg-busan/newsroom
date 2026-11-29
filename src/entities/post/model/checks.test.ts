@@ -89,7 +89,7 @@ test('운영진 메모 없이 쓴 경험담을 찾는다', () => {
 });
 
 test('금지 표현을 찾는다', () => {
-  expect(findBannedPhrases('결론적으로 좋습니다', DEFAULT_BANNED_PHRASES)).toEqual(['결론적으로']);
+  expect(findBannedPhrases('혁신적인 도구입니다', DEFAULT_BANNED_PHRASES)).toEqual(['혁신적인']);
 });
 
 test('금지 표현은 목록 순서로 한 번씩, 영문은 대소문자 없이 찾는다', () => {
@@ -138,7 +138,7 @@ test('runChecks는 모든 검사 결과를 모은다', () => {
       bannedPhrases: DEFAULT_BANNED_PHRASES,
     }),
   ).toEqual([]);
-  c.threads.text = '결론적으로 직접 해봤습니다. 11월 22일 https://evil.example';
+  c.threads.text = '혁신적인 도구를 직접 해봤습니다. 11월 22일 https://evil.example';
   c.instagram.slides[0].alt = '짧음';
   const issues = runChecks(c, {
     info: { date: '2026-11-21' },
