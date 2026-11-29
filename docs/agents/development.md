@@ -32,8 +32,8 @@
 
 동작·범위·인터페이스·화면·명령·환경 변수가 바뀌면 같은 작업 안에서 관련 문서도 고친다. 커밋하기 전에 아래 문서에서 바뀐 내용을 찾아 맞춘다.
 
-- 설계 명세([편집실](../superpowers/specs/2026-11-28-newsroom-design.md), [회의 Calendar 초대](../superpowers/specs/2026-11-29-meeting-calendar-design.md)): 동작·범위·결정이 바뀌었을 때
-- 구현 계획([MVP](../superpowers/plans/2026-11-28-newsroom-mvp.md), [화면 개편](../superpowers/plans/2026-11-28-editorial-redesign.md), [회의 Calendar 초대](../superpowers/plans/2026-11-29-meeting-calendar.md)): Task 내용·인터페이스·실행 순서가 바뀌었을 때. 끝의 ‘Spec 대응표’도 맞춘다. 새 기능 묶음은 새 명세·계획 파일로 만들고 여기에 링크한다.
+- 설계 명세([편집실](../superpowers/specs/2026-11-28-newsroom-design.md), [회의 Calendar 초대](../superpowers/specs/2026-11-29-meeting-calendar-design.md), [후기 재료·만족도](../superpowers/specs/2026-11-29-event-review-design.md)): 동작·범위·결정이 바뀌었을 때
+- 구현 계획([MVP](../superpowers/plans/2026-11-28-newsroom-mvp.md), [화면 개편](../superpowers/plans/2026-11-28-editorial-redesign.md), [회의 Calendar 초대](../superpowers/plans/2026-11-29-meeting-calendar.md), [후기 재료·만족도](../superpowers/plans/2026-11-29-event-review.md)): Task 내용·인터페이스·실행 순서가 바뀌었을 때. 끝의 ‘Spec 대응표’도 맞춘다. 새 기능 묶음은 새 명세·계획 파일로 만들고 여기에 링크한다.
 - `docs/agents/*.md`, `AGENTS.md`: 개발 절차·규칙·이슈 기준이 바뀌었을 때
 - `README.md`, `.env.example`: 설치·실행 명령이나 환경 변수가 바뀌었을 때
 
@@ -124,6 +124,7 @@ Task 1~20 검토와 배포에서 나온 규칙이다. 새 교훈은 「규칙 �
 - 범례와 칠하는 쪽이 같은 색을 써야 하면 상수 하나를 함께 읽고, 범례 스워치와 칠한 요소의 색이 같은지 테스트로 비교한다(Task 27, 달력 범례 불일치).
 - 스타일 금지 규칙은 임의 값(`rounded-[50%]`)으로 피하지 않는다. 필요하면 예외를 `src/shared/ui`의 이름 있는 컴포넌트(`Dot`)로 만들고 `no-generic-styles.test.ts`에 이유와 함께 적는다(Task 27 검토).
 - 섹션이 많은 긴 화면(설정, 행사 상세)은 `SectionIndex`(`src/shared/ui`)로 왼쪽 목차를 두고, 섹션마다 자기 값만 검사해 저장한다. 저장은 구독으로 받은 최신 문서 위에 그 섹션 값만 얹는다(Task 28).
+- 흐름 E2E가 데이터를 더할 때는 전용 id의 행사·문서를 만들고 `afterAll`에서 지운다. 시드 행사에 더하면 `screens.spec.ts` 캡처와 다른 흐름이 달라진다. `pnpm test:e2e`는 인자를 받지 않으므로 한 파일만 돌리려면 `firebase emulators:exec --only auth,firestore --project demo-newsroom "pnpm exec tsx scripts/seed-emulator.ts && playwright test <파일>"`을 쓴다(Task 45, 인자를 넘기면 `Too many arguments`로 실패).
 - 화면 점검 E2E(`tests/e2e/screens.spec.ts`)는 화면을 고칠 때마다 다시 돌리고 `test-results/screens/*.png`를 직접 열어 본다. 전체 캡처 전에 「불러오는 중」 표시가 사라지고 이미지가 다 받아질 때까지 기다린다. 기다리지 않으면 카드 미리보기가 빈 칸으로 찍힌다(Task 28).
 - 보이는 글자와 다른 `aria-label`을 주지 않는다. axe `label-content-name-mismatch`(WCAG 2.5.3)가 실패한다. 이름에 더할 말(날짜 등)은 `sr-only`로 보이는 글자 앞에 붙인다(Task 33, 달력 「12월 3일 회의 만들기」).
 - 빈 `role="alert"` 영역을 `grid gap-*`의 칸으로 두면 빈 줄 간격이 생긴다. 제목과 같은 칸으로 묶는다(Task 28).
