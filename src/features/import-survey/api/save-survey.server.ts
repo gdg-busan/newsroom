@@ -66,7 +66,7 @@ export async function saveSurvey(
 
   await deps.db.doc(`surveys/${eventId}`).set(survey);
   const review = (event.data()?.review ?? {}) as Record<string, unknown>;
-  await eventRef.update({ review: { ...review, sheetUrl: input.sheetUrl } });
+  await eventRef.update({ review: { albumUrl: '', ...review, sheetUrl: input.sheetUrl } });
 
   try {
     await buildThemes(deps, eventId);
