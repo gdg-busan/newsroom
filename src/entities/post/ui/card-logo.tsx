@@ -1,3 +1,5 @@
+import { CARD_COLORS } from '../model/card-tokens';
+
 /** 로고 파일(data URL). 렌더러가 `public/brand/`에서 읽어 넘긴다. */
 export type CardLogoSrc = { lockup: string; lockupRatio: number; mark: string };
 
@@ -17,7 +19,7 @@ export function CardLogo({ src, onInk }: { src: CardLogoSrc; onInk: boolean }) {
       />
     );
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 14, color: '#FFFFFF' }}>
+    <div style={{ display: 'flex', alignItems: 'center', gap: 14, color: CARD_COLORS.white }}>
       {/* biome-ignore lint/performance/noImgElement: Satori 이미지다 */}
       <img src={src.mark} width={72} height={35} alt="" />
       <div style={{ display: 'flex', flexDirection: 'column', fontSize: 20, lineHeight: 1.3 }}>

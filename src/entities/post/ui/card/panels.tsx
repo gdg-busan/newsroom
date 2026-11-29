@@ -125,7 +125,7 @@ export function InfoCard({ slide, index, total, theme, facts, logo }: CardProps)
           >
             {title}
           </div>
-          <div style={{ ...textBlock, lineClamp: 3, fontSize: 30, lineHeight: 1.6, opacity: 0.8 }}>
+          <div style={{ ...textBlock, lineClamp: 3, fontSize: 30, lineHeight: 1.6, opacity: 0.6 }}>
             {paragraphs(slide.body).join(' ')}
           </div>
         </div>
@@ -160,7 +160,7 @@ export function CtaCard({ slide, index, total, theme, facts, logo }: CardProps) 
           marker={accent(index)}
         />
         {body && (
-          <div style={{ ...textBlock, lineClamp: 3, fontSize: 34, lineHeight: 1.6, opacity: 0.8 }}>
+          <div style={{ ...textBlock, lineClamp: 3, fontSize: 34, lineHeight: 1.6, opacity: 0.6 }}>
             {body}
           </div>
         )}
@@ -206,7 +206,7 @@ export function PhotoCoverCard({ slide, index, total, theme, facts, photoSrc }: 
           marker={accent(index)}
         />
         {body && (
-          <div style={{ ...textBlock, lineClamp: 2, fontSize: 32, lineHeight: 1.5, opacity: 0.8 }}>
+          <div style={{ ...textBlock, lineClamp: 2, fontSize: 32, lineHeight: 1.5, opacity: 0.6 }}>
             {body}
           </div>
         )}

@@ -147,7 +147,7 @@ export function PanelHeader({
           fontSize: 22,
           lineHeight: 1.35,
           color: tone.fg,
-          opacity: 0.8,
+          opacity: 0.6,
         }}
       >
         {lines.map((l) => (

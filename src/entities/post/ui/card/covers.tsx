@@ -180,7 +180,7 @@ function Subtitle({ body, size = 38 }: { body: string; size?: number }) {
   const text = paragraphs(body).join(' ');
   if (!text) return null;
   return (
-    <div style={{ ...textBlock, lineClamp: 3, fontSize: size, lineHeight: 1.5, opacity: 0.8 }}>
+    <div style={{ ...textBlock, lineClamp: 3, fontSize: size, lineHeight: 1.5, opacity: 0.6 }}>
       {text}
     </div>
   );
