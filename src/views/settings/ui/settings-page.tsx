@@ -12,9 +12,11 @@ import {
   GoogleConnectionPanel,
   LimitsForm,
   MetaConnectionPanel,
+  ModelForm,
   PhrasesForm,
   StyleSamplesForm,
   usageSummary,
+  useClaudeModels,
   useMonthUsage,
   useSettings,
   useSettingsActions,
@@ -40,6 +42,8 @@ export function SettingsPage({
   const settings = useSettings();
   const samples = useStyleSamples();
   const usage = useMonthUsage(now);
+  // Models API를 부를 수 있으므로 「자동화」 하위 화면에서만 받는다.
+  const claudeModels = useClaudeModels(section === 'automation');
   const act = useSettingsActions();
   const [error, setError] = useState('');
 
@@ -151,6 +155,12 @@ export function SettingsPage({
                   spentUsd={spentUsd}
                   byKind={byKind}
                   onSave={(v) => save({ monthlyCapUsd: v })}
+                />
+                <ModelForm
+                  stored={s.claudeModels}
+                  list={claudeModels.data}
+                  listFailed={claudeModels.isError}
+                  onSave={act.saveClaudeModels}
                 />
                 <AutoScheduleForm value={effectiveAutoSchedule(s)} onSave={act.saveAutoSchedule} />
               </>

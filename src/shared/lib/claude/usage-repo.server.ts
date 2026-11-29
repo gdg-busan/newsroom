@@ -2,6 +2,7 @@ import { seoulMonthKey } from '@/shared/lib/date';
 import { adminDb } from '@/shared/lib/firebase/admin.server';
 import { type ClaudeCaller, createAnthropic, createClaudeCaller } from './client.server';
 import { type ClaudeModelSettings, claudeModelSettingsSchema } from './model-choice';
+import { modelInfoFromCache } from './models.server';
 import type { UsageLog } from './usage';
 
 const DEFAULT_CAP_USD = 100;
@@ -38,5 +39,6 @@ export function defaultClaudeCaller(): ClaudeCaller {
     recordUsage,
     getSpentAndCap,
     getModelSettings,
+    getModelInfo: (model) => modelInfoFromCache(adminDb(), model),
   });
 }

@@ -35,7 +35,7 @@ export const fallbackModelOf = (s: ClaudeModelSettings) => s.default ?? DEFAULT_
 export const modelFor = (kind: UsageKind, s: ClaudeModelSettings): string =>
   s.byKind[kind] ?? fallbackModelOf(s);
 
-const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
+export const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
 
 /** 지원하면 그대로, 아니면 가장 가까운 낮은 값, 그것도 없으면 가장 가까운 높은 값. */
 export function clampEffort(effort: string, supported: string[]): string {
@@ -46,3 +46,13 @@ export function clampEffort(effort: string, supported: string[]): string {
     .find((e) => supported.includes(e));
   return lower ?? EFFORTS.slice(i + 1).find((e) => supported.includes(e)) ?? effort;
 }
+
+/** `GET /api/claude/models`가 주는 모델 하나. `eligible`이 false인 작업 종류에는 고를 수 없다. */
+export type ModelInfo = {
+  id: string;
+  displayName: string;
+  createdAt: string;
+  eligible: Record<UsageKind, boolean>;
+  efforts: string[];
+  priceKnown: boolean;
+};

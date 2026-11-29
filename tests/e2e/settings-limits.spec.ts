@@ -79,3 +79,55 @@ test('메뉴로 하위 화면을 옮기고, 저장하지 않은 변경이 있으
   await expect(page.getByRole('heading', { level: 2, name: '자동화' })).toBeVisible();
   await expect(menu.getByRole('link', { name: '자동화' })).toHaveAttribute('aria-current', 'page');
 });
+
+test('Claude 모델: 가짜 목록에서 작업 모델을 골라 저장하면 새로 고쳐도 남는다', async ({
+  page,
+}) => {
+  const all = { extract: true, eventPost: true, news: true, revise: true, survey: true };
+  // Models API는 부르지 않는다. 서버 경로를 가짜 목록으로 바꾼다.
+  await page.route('**/api/claude/models', (route) =>
+    route.fulfill({
+      json: {
+        fetchedAt: '2026-11-29T00:00:00.000Z',
+        stale: false,
+        models: [
+          {
+            id: 'claude-opus-5-5',
+            displayName: 'Claude Opus 5.5',
+            createdAt: '',
+            eligible: all,
+            efforts: ['medium', 'high'],
+            priceKnown: true,
+          },
+          {
+            id: 'claude-new-9',
+            displayName: 'Claude New 9',
+            createdAt: '',
+            eligible: { ...all, eventPost: false },
+            efforts: ['high'],
+            priceKnown: false,
+          },
+        ],
+      },
+    }),
+  );
+  await open(page, 'automation', 'Claude 모델');
+  const news = page.getByLabel('소식 글');
+  await expect(news).toHaveValue('');
+  await expect(page.getByLabel('행사 글').locator('option')).toHaveText([
+    '기본 모델 따름',
+    'Claude Opus 5.5',
+  ]);
+  await news.selectOption({ label: 'Claude New 9 (가격 미확인)' });
+  await barSave(page).click();
+  await expect(saved(page)).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel('소식 글')).toHaveValue('claude-new-9');
+
+  // 「기본 모델 따름」으로 되돌리면 저장값이 빠진다.
+  await page.getByLabel('소식 글').selectOption('');
+  await barSave(page).click();
+  await expect(saved(page)).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel('소식 글')).toHaveValue('');
+});

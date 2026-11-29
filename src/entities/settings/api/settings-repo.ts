@@ -42,6 +42,11 @@ export function saveSettingsSection(
   return setDoc(ref(), patch, { merge: true });
 }
 
+/** Claude 모델. `claudeModels` 필드를 통째로 바꿔 「기본 모델 따름」으로 돌린 작업 종류의 저장값을 지운다. */
+export function saveClaudeModels(claudeModels: Settings['claudeModels']) {
+  return setDoc(ref(), { claudeModels }, { mergeFields: ['claudeModels'] });
+}
+
 /** 입력 제한. 값이 없는 항목은 저장된 값을 지워 기본값으로 돌린다. */
 export function saveLimits(values: Partial<Limits>) {
   const limits = Object.fromEntries(

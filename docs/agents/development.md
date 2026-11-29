@@ -123,6 +123,7 @@ Task 1~20 검토와 배포에서 나온 규칙이다. 새 교훈은 「규칙 �
 - `useFirestoreQuery`는 첫 요청보다 먼저 온 구독 오류와 데이터 뒤에 온 오류도 오류 상태로 넘긴다. 예전에는 이 오류가 버려져 화면이 「불러오는 중」에 멈췄다(Task 23, 2026-11-29 장애에서 수정).
 - 알 수 없는 주소는 `app/(missing)/[...slug]/page.tsx`에서 `notFound()`를 불러 화면 틀 안의 404(상태 코드 404)로 그린다. 본문을 `AuthGate` 안에 두면 로그인 확인 중인 서버 렌더링이 본문을 그리지 않아 `notFound()`가 소비되지 않고 200이 나간다. 그래서 `(missing)`은 머리글만 `AuthGate fallback="header"`로 지키고 본문은 밖에 둔다(Task 23·28).
 - 서버가 외부 API를 부르는 흐름의 E2E는 앱 코드에 테스트 분기를 두지 않고, 기준 주소 환경 변수(`GITHUB_API_URL`)를 Playwright `webServer`로 띄운 가짜 서버로 돌린다. 비밀값을 함께 보내는 주소는 에뮬레이터 실행(`NEXT_PUBLIC_USE_EMULATORS=1`)에서만 바꿀 수 있게 한다. 에뮬레이터 데이터를 비우는 E2E는 `firebase-admin`으로 지운 문서를 `afterAll`에서 되돌린다. E2E는 전체 Chromium(`channel: 'chromium'`)으로 돈다. 기본 headless shell은 언어 설정을 무시해 날짜 입력칸을 미국식으로 그린다(Task 25).
+- 화면이 서버 경로의 결과만 보여 주고 외부 호출 판단(캐시·실패 대체)은 서버 모듈 단위 테스트가 맡으면, E2E는 그 서버 경로를 `page.route`로 가짜 응답으로 바꾼다(`/api/claude/models`). 외부 API까지 흐름 전체를 보는 E2E는 위의 가짜 서버 방식을 쓴다(2026-11-29 Claude 모델 설정 Task 6).
 - 가로로 넘치는 표는 `overflow-x-auto` 영역에 `relative`를 함께 준다. 안의 `sr-only`(absolute)가 스크롤 영역 밖 기준으로 놓여 화면 전체를 넓힌다. 화면 캡처 E2E에서 `document.documentElement.scrollWidth`가 화면 폭 이하인지 확인한다(Task 26).
 - 네이티브 `<select>`는 가장 긴 `<option>` 글자만큼 최소 너비를 가져 `grid` 열을 넓히고 대화상자 오른쪽이 잘린다. `<select>`에 `w-full min-w-0`, 폼 `grid`에 `grid-cols-1`을 주고 E2E에서 긴 행사 이름으로 `scrollWidth <= clientWidth`를 확인한다(Task 36, 회의 만들기).
 - E2E에서 `type="date"`·`type="time"` 값은 키를 쳐서 넣지 않고 `fill('YYYY-MM-DD')`로 넣는다. 키보드로 닿는지는 `tabTo`로 따로 확인한다. 연·월·일 칸 사이 이동이 Chromium 빌드마다 달라, 로컬에서는 통과한 테스트가 CI에서 `61212-02-02`를 넣었다(PR #14).

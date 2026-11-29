@@ -107,6 +107,35 @@ test('usageLogs는 운영진이 읽을 수만 있고 쓰거나 지우지 못한�
   await assertFails(deleteDoc(doc(db, 'usageLogs/l1')));
 });
 
+test('Claude 모델: 운영진은 config/settings.claudeModels를 쓰지만 system/claudeModels는 읽고 쓰지 못한다', async () => {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(doc(ctx.firestore(), 'system/claudeModels'), { fetchedAt: 'x', models: [] });
+  });
+  const op = env
+    .authenticatedContext('u1', { email: 'a@gdg.dev', email_verified: true })
+    .firestore();
+  await assertSucceeds(
+    setDoc(
+      doc(op, 'config/settings'),
+      { claudeModels: { default: 'claude-sonnet-5-5', byKind: { news: 'claude-opus-5-5' } } },
+      { mergeFields: ['claudeModels'] },
+    ),
+  );
+  await assertFails(getDoc(doc(op, 'system/claudeModels')));
+  await assertFails(setDoc(doc(op, 'system/claudeModels'), { fetchedAt: 'y', models: [] }));
+
+  const other = env
+    .authenticatedContext('u2', { email: 'x@gmail.com', email_verified: true })
+    .firestore();
+  await assertFails(
+    setDoc(
+      doc(other, 'config/settings'),
+      { claudeModels: { default: 'x', byKind: {} } },
+      { mergeFields: ['claudeModels'] },
+    ),
+  );
+});
+
 test('config는 settings 문서만 쓸 수 있다', async () => {
   const db = env
     .authenticatedContext('u1', { email: 'a@gdg.dev', email_verified: true })
