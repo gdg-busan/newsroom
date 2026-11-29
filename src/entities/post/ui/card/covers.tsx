@@ -1,6 +1,7 @@
 import type { CardTheme } from '@/entities/event/@x/post';
 import type { CardFacts } from '../../model/card-facts';
 import { BRAND_CYCLE, CARD_COLORS } from '../../model/card-tokens';
+import { CardLogo, type CardLogoSrc } from '../card-logo';
 import { fitFontSize } from '../fit-font-size';
 import {
   CARD_SIZE,
@@ -121,10 +122,13 @@ function Backdrop({ theme }: { theme: CardTheme }) {
 function Stage({
   tone,
   theme,
+  logo,
   children,
 }: {
   tone: Tone;
   theme: CardTheme;
+  /** 주면 오른쪽 위에 로고를 그린다(표지만). */
+  logo?: CardLogoSrc;
   children: React.ReactNode;
 }) {
   return (
@@ -140,6 +144,11 @@ function Stage({
       }}
     >
       <Backdrop theme={theme} />
+      {logo && (
+        <div style={{ position: 'absolute', right: 96, top: 56, display: 'flex' }}>
+          <CardLogo src={logo} onInk={tone.onInk} />
+        </div>
+      )}
       <div
         style={{
           position: 'absolute',
@@ -200,7 +209,7 @@ const COVER_STEPS = [
 ] as const;
 
 /** 첫 카드. 테마마다 배치가 다르다(견본: 표지 Build with AI / I/O Extended / DevFest). */
-export function CoverCard({ slide, theme, facts }: CardProps) {
+export function CoverCard({ slide, theme, facts, logo }: CardProps) {
   const tone = toneOf(theme);
   const title = oneLine(slide.title);
   const words = title.split(' ').filter(Boolean);
@@ -213,7 +222,7 @@ export function CoverCard({ slide, theme, facts }: CardProps) {
       slide.highlight ? words.findIndex((w) => w.includes(slide.highlight as string)) : 0,
     );
     return (
-      <Stage tone={tone} theme={theme}>
+      <Stage tone={tone} theme={theme} logo={logo}>
         <span style={{ fontSize: 34, fontWeight: 700 }}>
           {[facts.year, 'GDG Busan'].filter(Boolean).join(' · ')}
         </span>
@@ -262,7 +271,7 @@ export function CoverCard({ slide, theme, facts }: CardProps) {
 
   if (theme === 'devfest') {
     return (
-      <Stage tone={tone} theme={theme}>
+      <Stage tone={tone} theme={theme} logo={logo}>
         <span
           style={{
             alignSelf: 'flex-start',
@@ -297,7 +306,7 @@ export function CoverCard({ slide, theme, facts }: CardProps) {
   }
 
   return (
-    <Stage tone={tone} theme={theme}>
+    <Stage tone={tone} theme={theme} logo={logo}>
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
         {facts.year && <span style={{ fontSize: 34, fontWeight: 700 }}>{facts.year}</span>}
         <span style={{ marginTop: 8, fontSize: 30, opacity: 0.6 }}>GDG Busan</span>

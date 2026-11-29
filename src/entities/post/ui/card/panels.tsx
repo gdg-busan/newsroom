@@ -1,5 +1,6 @@
 import { planBodyLayout } from '../../model/card-layout';
 import { BRAND_CYCLE, CARD_COLORS } from '../../model/card-tokens';
+import { CardLogo } from '../card-logo';
 import { fitFontSize } from '../fit-font-size';
 import {
   accent,
@@ -177,7 +178,7 @@ export function CtaCard({ slide, index, total, theme, facts, logo }: CardProps) 
 }
 
 /** 사진 글 첫 카드: 표지 사진, 「후기」 라벨, 형광펜 제목(견본: 후기 표지). */
-export function PhotoCoverCard({ slide, index, total, theme, facts, photoSrc }: CardProps) {
+export function PhotoCoverCard({ slide, index, total, theme, facts, photoSrc, logo }: CardProps) {
   const tone = toneOf(theme);
   const title = oneLine(slide.title);
   const body = paragraphs(slide.body).join(' ');
@@ -193,7 +194,10 @@ export function PhotoCoverCard({ slide, index, total, theme, facts, photoSrc }: 
           padding: '0 16px',
         }}
       >
-        <Pill size={28}>후기</Pill>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <Pill size={28}>후기</Pill>
+          <CardLogo src={logo} onInk={tone.onInk} />
+        </div>
         <MarkedTitle
           title={title}
           highlight={slide.highlight}
