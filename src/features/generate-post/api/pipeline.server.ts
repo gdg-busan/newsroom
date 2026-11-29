@@ -15,7 +15,8 @@ import {
   systemPrompt,
 } from '../model/prompts';
 
-export type GenerateInput = PromptInput;
+/** `maxEmoji`는 캡션 이모지 한도다(`captionMaxEmoji`). 없으면 3. */
+export type GenerateInput = PromptInput & { maxEmoji?: number };
 
 const reviewSchema = z.object({
   problems: z.array(z.object({ quote: z.string(), problem: z.string(), fix: z.string() })),
@@ -46,6 +47,7 @@ export async function generatePost(
       memo: input.memo,
       allowedUrls: input.allowedUrls,
       bannedPhrases: input.bannedPhrases,
+      maxEmoji: input.maxEmoji,
     });
   // 사진 글은 Claude가 쓴 형식(초안)으로 주고받고, 검사와 결과는 조립한 글로 한다.
   const write = async <D>(schema: z.ZodType<D>, assemble: (d: D) => PostContent) => {

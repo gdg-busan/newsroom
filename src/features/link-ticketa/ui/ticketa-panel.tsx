@@ -59,7 +59,7 @@ export function TicketaPanel({ event, onApplyProposals, onLink }: Props) {
     if (!proposals) return;
     onApplyProposals(Object.fromEntries(Object.entries(proposals).filter(([k]) => checked.has(k))));
     setProposals(null);
-    setStatus('선택한 정보를 폼에 채웠습니다. 「개요 저장」을 눌러야 저장됩니다');
+    setStatus('선택한 정보를 폼에 채웠습니다. 아래 「저장」을 눌러야 저장됩니다');
   };
 
   const link = async (next: string | null) => {
@@ -77,9 +77,10 @@ export function TicketaPanel({ event, onApplyProposals, onLink }: Props) {
 
   return (
     <section aria-labelledby="sec-ticketa" className="grid gap-4">
-      <h3 id="sec-ticketa" className="text-base">
+      {/* 행사 상세 「일정·글」 탭에서 h1 다음 단계다. 글자 크기는 그대로 둔다. */}
+      <h2 id="sec-ticketa" className="text-base">
         티켓타코
-      </h3>
+      </h2>
 
       <div className="grid gap-2">
         <Label htmlFor="ticketa-url">티켓타코 행사 링크</Label>

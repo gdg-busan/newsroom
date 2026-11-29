@@ -56,6 +56,16 @@ test('성공하면 draft와 content를 저장한다', async () => {
   });
 });
 
+test('캡션 이모지 한도는 인스타그램 문체 샘플로 정해 검사와 검사 재료에 쓴다', async () => {
+  gen.generatePost.mockResolvedValue({ content: sampleContent(), issues: [] });
+  const { store, run } = setup();
+  store.set('styleSamples/s2', { channel: 'instagram', text: '모임 🎉🚀' });
+  store.set('styleSamples/s3', { channel: 'threads', text: '🎉🎉🎉🎉🎉' });
+  await run();
+  expect(gen.generatePost.mock.calls.at(-1)?.[1].maxEmoji).toBe(2);
+  expect(store.get('posts/p1')?.checkContext).toMatchObject({ maxEmoji: 2 });
+});
+
 test('거부되면 기존 content를 두고 failed로 바꾼다', async () => {
   gen.generatePost.mockRejectedValue(new ClaudeRefusalError('원문'));
   const { store, run } = setup();

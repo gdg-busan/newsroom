@@ -10,6 +10,7 @@ import {
   metaWarning,
 } from '@/shared/lib/meta';
 import { ErrorText } from '@/shared/ui/error-text';
+import { Panel } from '@/shared/ui/panel';
 import { Skeleton } from '@/shared/ui/skeleton';
 import { useMetaConnection } from '../api/use-meta-connection';
 
@@ -27,26 +28,24 @@ function Stamp({ iso }: { iso: string }) {
 export function MetaConnectionPanel({ now = new Date() }: { now?: Date }) {
   const connection = useMetaConnection();
   return (
-    <section aria-labelledby="sec-meta" className="grid gap-6">
-      <div className="grid gap-1">
-        <h2 id="sec-meta" className="text-base">
-          Meta 연결
-        </h2>
-        <p className="text-[13px] text-muted">
-          두 플랫폼이 모두 연결돼 있으면 승인할 때 「자동 발행」을 고를 수 있습니다. 연결과 갱신은
-          서비스가 알아서 합니다.
-        </p>
+    <Panel
+      title="Meta 연결"
+      titleId="sec-meta"
+      level={3}
+      description="두 플랫폼이 모두 연결돼 있으면 승인할 때 「자동 발행」을 고를 수 있습니다. 연결과 갱신은 서비스가 알아서 합니다."
+    >
+      <div className="grid gap-6">
+        {connection.isError ? (
+          <ErrorText role="alert">Meta 연결 상태를 불러오지 못했습니다.</ErrorText>
+        ) : connection.isPending ? (
+          <Skeleton lines={2} label="Meta 연결 상태를 불러오는 중입니다" />
+        ) : (
+          META_PLATFORMS.map((p) => (
+            <PlatformStatus key={p} platform={p} account={connection.data[p]} now={now} />
+          ))
+        )}
       </div>
-      {connection.isError ? (
-        <ErrorText role="alert">Meta 연결 상태를 불러오지 못했습니다.</ErrorText>
-      ) : connection.isPending ? (
-        <Skeleton lines={2} label="Meta 연결 상태를 불러오는 중입니다" />
-      ) : (
-        META_PLATFORMS.map((p) => (
-          <PlatformStatus key={p} platform={p} account={connection.data[p]} now={now} />
-        ))
-      )}
-    </section>
+    </Panel>
   );
 }
 
@@ -83,9 +82,9 @@ function PlatformStatus({
   const warning = account && metaWarning(account, now);
   return (
     <section aria-labelledby={headingId} className="grid gap-2.5 border-t border-line pt-4">
-      <h3 id={headingId} className="text-sm font-bold">
+      <h4 id={headingId} className="text-sm font-bold">
         {META_PLATFORM_LABELS[platform]}
-      </h3>
+      </h4>
       {account ? (
         <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
           <dt className="text-muted">계정</dt>

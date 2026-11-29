@@ -28,6 +28,7 @@ import {
   DEFAULT_BANNED_PHRASES,
   makePost,
   photoRefsOf,
+  postSchema,
   sampleContent,
   samplePhotoContent,
 } from '@/entities/post';
@@ -156,9 +157,25 @@ test('수정 저장은 검사 재료의 허용 링크(후기 앨범 링크)를 �
       sources: [],
       material: '앨범 링크: https://photos.example.com/a',
       allowedUrls: ['https://photos.example.com/a'],
+      maxEmoji: 3,
     },
   });
   await savePostEdit(post, { content, operatorMemo: '', bannedPhrases: [] });
   const patch = repo.calls[0].build(post) as { issues: string[] };
   expect(patch.issues.filter((i) => i.includes('링크'))).toEqual([]);
+});
+
+test('수정 저장은 이모지 한도가 없는 예전 글을 3으로, 있는 글은 저장된 한도로 검사한다', async () => {
+  const content = sampleContent();
+  content.instagram.caption = '모임 🎉🎉🎉🎉';
+  const saved = (checkContext: object) =>
+    postSchema.parse({ ...makePost({ sources: [] }), checkContext });
+  const issuesFor = async (post: ReturnType<typeof saved>) => {
+    repo.calls = [];
+    await savePostEdit(post, { content, operatorMemo: '', bannedPhrases: [] });
+    return (repo.calls[0].build(post) as { issues: string[] }).issues;
+  };
+  const old = { info: {}, sources: [], material: '' };
+  expect(await issuesFor(saved(old))).toEqual(['이모지가 4개입니다(3개까지)']);
+  expect(await issuesFor(saved({ ...old, maxEmoji: 4 }))).toEqual([]);
 });

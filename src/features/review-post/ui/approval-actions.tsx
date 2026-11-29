@@ -1,45 +1,56 @@
 'use client';
 
-import { useState } from 'react';
-import { type Post, type PostAction, regenerateBlockedReason } from '@/entities/post';
+import { useRef, useState } from 'react';
+import type { Post, PostAction } from '@/entities/post';
 import { seoulDate, seoulDateTimeToIso, seoulTime } from '@/shared/lib/date';
+import { cn } from '@/shared/lib/utils';
 import { Button } from '@/shared/ui/button';
 import { ErrorText } from '@/shared/ui/error-text';
 import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
 import { POST_ISSUES_ID } from './post-checks';
 
-const REGENERATE_BLOCKED_ID = 'regenerate-blocked';
+/** 예약 일시 입력과 승인·반려 버튼 줄의 id. 다른 곳에서 이리로 포커스를 옮길 때 쓴다. */
+export const APPROVAL_WHEN_ID = 'post-when';
+export const APPROVAL_ACTIONS_ID = 'approval-actions';
+
+/** 이 상태에서 승인·승인 취소·반려 버튼 줄을 그리는지. */
+export const hasApprovalActions = (status: Post['status']) =>
+  status !== 'posted' && status !== 'generating' && status !== 'rejected';
+/** 이 상태에서 「승인」 버튼을 그리는지. */
+export const canApprove = (status: Post['status']) =>
+  status === 'draft' || status === 'needsRecheck';
 
 type Props = {
   post: Post;
   onAction: (action: PostAction) => Promise<void> | void;
-  /** 없으면 「다시 만들기」를 숨긴다. */
-  onRegenerate?: () => void;
   issuesId?: string;
   /** 두 플랫폼이 모두 Meta에 연결돼 있으면 「자동 발행」을 고를 수 있다. */
   autoPublishReady?: boolean;
+  /** 승인·반려 버튼 줄에 붙는 클래스(좁은 화면의 아래 고정 바 등). */
+  actionsClassName?: string;
 };
 
-/** 예약 일시, 발행 방식, 승인·승인 취소·반려·다시 만들기. */
+/** 예약 일시, 발행 방식, 승인·승인 취소·반려. */
 export function ApprovalActions({
   post,
   onAction,
-  onRegenerate,
   issuesId = POST_ISSUES_ID,
   autoPublishReady = false,
+  actionsClassName,
 }: Props) {
   // 예약이 없으면 「새 글」에서 넣은 희망 시각을 채운다.
   const initial = post.scheduledAt ?? post.desiredAt;
   const [when, setWhen] = useState(initial ? `${seoulDate(initial)}T${seoulTime(initial)}` : '');
   const [error, setError] = useState('');
+  const whenRef = useRef<HTMLInputElement>(null);
   const [mode, setMode] = useState<'manual' | 'auto'>('manual');
   const publishMode = autoPublishReady ? mode : 'manual';
   const { status } = post;
-  const canApprove = status === 'draft' || status === 'needsRecheck';
+  const approvable = canApprove(status);
   const blocked = post.issues.length > 0;
-  // 서버도 같은 이유로 막는다(409). 화면에서 먼저 알린다.
-  const regenerateBlocked = regenerateBlockedReason(post);
+  // 반려는 버튼 줄이 있는 모든 상태에서 보인다.
+  const canReject = hasApprovalActions(status);
 
   async function run(action: PostAction) {
     setError('');
@@ -52,7 +63,12 @@ export function ApprovalActions({
 
   function approve() {
     if (blocked) return;
-    if (!when) return setError('예약 일시를 입력해 주세요');
+    if (!when) {
+      setError('예약 일시를 입력해 주세요');
+      // 좁은 화면의 아래 고정 바에 가리지 않게 입력으로 옮긴다(scroll-padding이 바 높이만큼 띄운다).
+      whenRef.current?.focus();
+      return;
+    }
     const [date, time] = when.split('T');
     void run({
       type: 'approve',
@@ -63,11 +79,12 @@ export function ApprovalActions({
 
   return (
     <div className="grid gap-2.5">
-      {canApprove && (
+      {approvable && (
         <>
-          <Label htmlFor="post-when">예약 일시</Label>
+          <Label htmlFor={APPROVAL_WHEN_ID}>예약 일시</Label>
           <Input
-            id="post-when"
+            ref={whenRef}
+            id={APPROVAL_WHEN_ID}
             type="datetime-local"
             value={when}
             onChange={(e) => setWhen(e.target.value)}
@@ -106,45 +123,32 @@ export function ApprovalActions({
           </fieldset>
         </>
       )}
-      <div className="flex flex-wrap gap-2">
-        {canApprove && (
-          <Button
-            type="button"
-            aria-disabled={blocked}
-            aria-describedby={blocked ? issuesId : undefined}
-            onClick={approve}
-          >
-            승인
-          </Button>
-        )}
-        {status === 'approved' && (
-          <Button type="button" variant="outline" onClick={() => run({ type: 'unapprove' })}>
-            승인 취소
-          </Button>
-        )}
-        {status !== 'posted' && status !== 'generating' && status !== 'rejected' && (
-          <Button type="button" variant="destructive" onClick={() => run({ type: 'reject' })}>
-            반려
-          </Button>
-        )}
-        {onRegenerate && status !== 'generating' && status !== 'posted' && (
-          <Button
-            type="button"
-            variant="outline"
-            aria-disabled={regenerateBlocked ? true : undefined}
-            aria-describedby={regenerateBlocked ? REGENERATE_BLOCKED_ID : undefined}
-            onClick={() => !regenerateBlocked && onRegenerate()}
-          >
-            다시 만들기
-          </Button>
-        )}
-      </div>
-      {onRegenerate && regenerateBlocked && status !== 'posted' && (
-        <p id={REGENERATE_BLOCKED_ID} className="text-[13px] text-muted">
-          {regenerateBlocked}
-        </p>
+      {/* 누를 버튼이 없으면 빈 고정 바가 남지 않게 줄을 그리지 않는다. */}
+      {hasApprovalActions(status) && (
+        <div id={APPROVAL_ACTIONS_ID} className={cn('flex flex-wrap gap-2', actionsClassName)}>
+          {approvable && (
+            <Button
+              type="button"
+              aria-disabled={blocked}
+              aria-describedby={blocked ? issuesId : undefined}
+              onClick={approve}
+            >
+              승인
+            </Button>
+          )}
+          {status === 'approved' && (
+            <Button type="button" variant="outline" onClick={() => run({ type: 'unapprove' })}>
+              승인 취소
+            </Button>
+          )}
+          {canReject && (
+            <Button type="button" variant="outline" onClick={() => run({ type: 'reject' })}>
+              반려
+            </Button>
+          )}
+        </div>
       )}
-      {canApprove && blocked && (
+      {approvable && blocked && (
         <p className="text-[13px] text-muted">검사 결과의 문제를 고치면 승인할 수 있습니다.</p>
       )}
       <div role="alert">{error && <ErrorText>{error}</ErrorText>}</div>

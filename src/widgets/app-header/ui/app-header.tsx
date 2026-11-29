@@ -24,11 +24,11 @@ export function AppHeader() {
   const user = getClientAuth().currentUser;
 
   return (
-    <header className="border-b border-line px-4 sm:px-10">
+    <header className="border-b border-line bg-sheet px-4 sm:px-10">
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 py-3 sm:h-16 sm:py-0">
         <div className="flex items-baseline gap-4">
           <p className="font-serif text-[22px] font-bold tracking-[-0.02em]">GDG 부산 편집실</p>
-          <p className="font-mono text-[13px] text-muted">
+          <p className="text-[13px] text-muted">
             <time dateTime={new Date().toISOString()}>{seoulDateLine(new Date())}</time>
           </p>
         </div>

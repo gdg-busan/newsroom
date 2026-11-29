@@ -35,7 +35,8 @@ test.describe('운영진 화면', () => {
     },
     {
       name: '행사 상세',
-      path: `/events/${SEED.eventId}`,
+      // 티켓타코·게시글 표가 있는 「일정·글」 탭을 본다.
+      path: `/events/${SEED.eventId}?tab=posts`,
       ready: async (p) => {
         await expect(p.getByLabel('행사 제목')).toHaveValue('Builder Day 부산 (예시)');
         // 서버 경로가 에뮬레이터 ID 토큰을 받아들이고, 키가 없으니 티켓타코 연동은 꺼진다.
@@ -71,8 +72,12 @@ test.describe('운영진 화면', () => {
     {
       name: '설정',
       path: '/settings',
+      ready: (p) => expect(p.getByRole('button', { name: `${SEED.operator} 삭제` })).toBeVisible(),
+    },
+    {
+      name: '설정 연결',
+      path: '/settings?section=connections',
       ready: async (p) => {
-        await expect(p.getByRole('button', { name: `${SEED.operator} 삭제` })).toBeVisible();
         // `/api/meta/connection`이 Admin SDK로 에뮬레이터 토큰을 검증해 응답한다.
         await expect(
           p.getByText('아직 연결되지 않았습니다. 개발 담당에게 알려 주세요'),
@@ -100,7 +105,7 @@ test.describe('운영진 화면', () => {
   });
 
   test('설정: 문체 샘플 삭제 확인은 키보드로 열고 Escape로 닫힌다', async ({ page }) => {
-    await page.goto('/settings');
+    await page.goto('/settings?section=quality');
     const remove = page.getByRole('button', { name: /^Instagram 샘플 삭제/ });
     await tabTo(page, remove);
     await page.keyboard.press('Enter');

@@ -52,7 +52,7 @@ test('후기 재료에서 사진을 고르고, 만족도 숫자와 비교표가 
   await loginAs(page, SEED.operator);
 
   // 1. 후기 재료: 사진 격자에서 두 장을 고른다.
-  await page.goto(`/events/${EVENT_ID}`);
+  await page.goto(`/events/${EVENT_ID}?tab=review`);
   await expect(page.getByText('고른 사진 0장 / 올린 사진 3장')).toBeVisible();
   await page.getByRole('button', { name: '사진 1', exact: true }).click();
   await page.getByRole('button', { name: '사진 3', exact: true }).click();
@@ -65,7 +65,7 @@ test('후기 재료에서 사진을 고르고, 만족도 숫자와 비교표가 
 
   // 2. 만족도: 시드 설문(5명, 전반 5·5·4·5·3, 도움 긍정 4명, 재참여 4명)의 핵심 숫자.
   await page.setViewportSize({ width: 1280, height: 900 });
-  await page.goto(`/events/${SEED.eventId}`);
+  await page.goto(`/events/${SEED.eventId}?tab=review`);
   const survey = page.getByRole('region', { name: '만족도' });
   await expect(survey.getByText('응답 5명')).toBeVisible();
   const tile = (label: string) => survey.getByText(label, { exact: true }).locator('xpath=..');

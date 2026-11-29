@@ -71,7 +71,7 @@ export function SurveyImport({ eventId, sheetUrl, survey, onApplySummary }: Prop
   });
 
   return (
-    // 폼 안에 들어가므로 입력칸의 Enter가 「후기 재료 저장」을 제출하지 않게 막는다.
+    // 폼 안에 들어가므로 입력칸의 Enter가 바깥 폼을 제출하지 않게 막는다.
     <fieldset
       className="m-0 grid min-w-0 gap-4 border-0 p-0"
       onKeyDown={(e) => {
@@ -139,7 +139,7 @@ export function SurveyImport({ eventId, sheetUrl, survey, onApplySummary }: Prop
               variant="outline"
               onClick={() => {
                 onApplySummary(themesToSummaryText(shownThemes));
-                setStatus('만족도 요약 칸에 넣었습니다. 「후기 재료 저장」을 눌러 저장해 주세요.');
+                setStatus('만족도 요약 칸에 넣었습니다. 아래 「저장」을 눌러 저장해 주세요.');
               }}
             >
               만족도 요약에 넣기

@@ -4,15 +4,15 @@ import type * as React from 'react';
 import { cn } from '@/shared/lib/utils';
 
 const buttonVariants = cva(
-  "inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 rounded-[4px] border text-sm font-semibold whitespace-nowrap transition-colors duration-100 disabled:cursor-not-allowed disabled:border-line disabled:bg-line disabled:text-muted aria-disabled:cursor-not-allowed aria-disabled:border-line aria-disabled:bg-line aria-disabled:text-muted aria-disabled:hover:bg-line aria-invalid:border-error [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 rounded-md border text-sm font-semibold whitespace-nowrap transition-colors duration-100 disabled:cursor-not-allowed disabled:border-line disabled:bg-line disabled:text-muted aria-disabled:cursor-not-allowed aria-disabled:border-line aria-disabled:bg-line aria-disabled:text-muted aria-disabled:hover:bg-line aria-invalid:border-error [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
         default: 'border-ink bg-ink text-sheet hover:bg-ink/85',
         destructive: 'border-error bg-sheet font-normal text-error hover:bg-paper',
-        outline: 'border-border bg-sheet font-normal text-ink hover:bg-paper',
-        secondary: 'border-border bg-sheet font-normal text-ink hover:bg-paper',
-        ghost: 'border-transparent font-normal text-ink hover:bg-sheet',
+        outline: 'border-border bg-sheet font-normal text-ink hover:bg-hover',
+        secondary: 'border-border bg-sheet font-normal text-ink hover:bg-hover',
+        ghost: 'border-transparent font-normal text-ink hover:bg-hover',
         link: 'border-transparent font-normal text-ink underline decoration-border underline-offset-4 hover:decoration-ink',
       },
       size: {

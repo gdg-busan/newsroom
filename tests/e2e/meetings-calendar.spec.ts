@@ -129,12 +129,12 @@ test('글 상세의 AI 패널 이름과 막힌 버튼 모양', async ({ page }) 
   await expect(page.getByRole('button', { name: 'AI로 다시 쓰기' })).toBeVisible();
   await capture(page, 'post-detail');
 
-  // aria-disabled 단추는 disabled와 같은 배경(`line`, #D8D3C8)으로 보인다.
+  // aria-disabled 단추는 disabled와 같은 배경(`line`, #E4E4E7)으로 보인다.
   await page.goto('/settings');
   const remove = page.getByRole('button', { name: `${SEED.operator} 삭제` });
   await expect(remove).toHaveAttribute('aria-disabled', 'true');
   expect(await remove.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(
-    'rgb(216, 211, 200)',
+    'rgb(228, 228, 231)',
   );
 });
 

@@ -26,6 +26,7 @@ export type ReviseInput = {
     material: string;
     memo?: string;
     allowedUrls?: string[];
+    maxEmoji?: number;
   };
   styleSamples: StyleSample[];
   bannedPhrases: string[];
@@ -81,6 +82,7 @@ export async function revisePost(
       memo: material.memo,
       allowedUrls: material.allowedUrls,
       bannedPhrases,
+      maxEmoji: material.maxEmoji,
     });
 
   let content = await ask(revisePrompt({ ...base, current: shown(current) }));

@@ -89,7 +89,7 @@ test('운영진 메모 없이 쓴 경험담을 찾는다', () => {
 });
 
 test('금지 표현을 찾는다', () => {
-  expect(findBannedPhrases('결론적으로 좋습니다', DEFAULT_BANNED_PHRASES)).toEqual(['결론적으로']);
+  expect(findBannedPhrases('혁신적인 도구입니다', DEFAULT_BANNED_PHRASES)).toEqual(['혁신적인']);
 });
 
 test('금지 표현은 목록 순서로 한 번씩, 영문은 대소문자 없이 찾는다', () => {
@@ -138,7 +138,7 @@ test('runChecks는 모든 검사 결과를 모은다', () => {
       bannedPhrases: DEFAULT_BANNED_PHRASES,
     }),
   ).toEqual([]);
-  c.threads.text = '결론적으로 직접 해봤습니다. 11월 22일 https://evil.example';
+  c.threads.text = '혁신적인 도구를 직접 해봤습니다. 11월 22일 https://evil.example';
   c.instagram.slides[0].alt = '짧음';
   const issues = runChecks(c, {
     info: { date: '2026-11-21' },
@@ -327,4 +327,22 @@ test('재료에 적힌 링크는 근거가 아니고, 허용 링크(후기 앨�
   expect(runChecks(c, album).filter((i) => i.includes('링크'))).toHaveLength(1);
   const allowed = { ...album, allowedUrls: ['https://photos.example.com/a'] };
   expect(runChecks(c, allowed).filter((i) => i.includes('링크'))).toEqual([]);
+});
+
+test('설정 금지 표현이 문체 패턴과 겹치면 문체 검사 문구로 한 번만 보인다', () => {
+  const c = sampleContent();
+  c.threads.text = '결론적으로 혁신적인 도구예요';
+  const ctx = { info: {}, sources: [], operatorMemo: '', material: '' };
+  expect(runChecks(c, { ...ctx, bannedPhrases: ['결론적으로', '혁신적인'] })).toEqual([
+    '금지 표현 「혁신적인」을 썼습니다',
+    '상투 표현 「결론적으로」를 썼습니다',
+  ]);
+});
+
+test('문체 검사의 이모지 한도는 없으면 3이다', () => {
+  const c = sampleContent();
+  c.instagram.caption = '모임 🎉🎉🎉🎉';
+  const ctx = { info: {}, sources: [], operatorMemo: '', material: '', bannedPhrases: [] };
+  expect(runChecks(c, ctx)).toEqual(['이모지가 4개입니다(3개까지)']);
+  expect(runChecks(c, { ...ctx, maxEmoji: 4 })).toEqual([]);
 });

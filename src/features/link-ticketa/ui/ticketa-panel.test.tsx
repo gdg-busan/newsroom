@@ -46,6 +46,12 @@ function setup(
   return { onApplyProposals, onLink };
 }
 
+test('행사 상세의 h1 바로 아래 구역이라 제목은 h2다', () => {
+  stubApi({});
+  setup();
+  expect(screen.getByRole('heading', { level: 2, name: '티켓타코' })).toBeInTheDocument();
+});
+
 test('링크를 label로 찾고 제안 중 체크한 것만 넘긴다', async () => {
   stubApi({
     prefill: {

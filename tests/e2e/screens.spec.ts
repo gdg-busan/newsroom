@@ -16,12 +16,22 @@ const SCREEN_LIST: { name: string; path: string; h1?: string | RegExp }[] = [
   { name: 'post-detail', path: `/posts/${SEED.draftPostId}` },
   { name: 'events', path: '/events', h1: '행사' },
   { name: 'event-detail', path: `/events/${SEED.eventId}` },
+  // 숨은 탭은 첫 캡처·axe 검사에 들지 않으므로 탭마다 연다.
+  ...(['posts', 'meetings', 'ops', 'review'] as const).map((tab) => ({
+    name: `event-detail-${tab}`,
+    path: `/events/${SEED.eventId}?tab=${tab}`,
+  })),
   { name: 'meetings', path: '/meetings', h1: '회의' },
   { name: 'meeting', path: `/meetings/${SEED.meetingId}` },
   { name: 'meeting-new', path: '/meetings/new?date=2026-12-03', h1: '새 회의' },
   { name: 'calendar', path: '/calendar', h1: '달력' },
   { name: 'surveys', path: '/surveys', h1: '만족도' },
-  { name: 'settings', path: '/settings', h1: '설정' },
+  // 설정은 하위 화면마다 연다.
+  ...(['team', 'quality', 'automation', 'connections'] as const).map((section) => ({
+    name: `settings-${section}`,
+    path: `/settings?section=${section}`,
+    h1: '설정',
+  })),
   { name: 'not-found', path: '/없는/주소', h1: '찾을 수 없는 화면입니다' },
 ];
 
@@ -141,7 +151,8 @@ test.describe('빈 데이터', () => {
     for (const [path, data] of saved) await db().doc(path).set(data);
   });
 
-  for (const { name, path, h1 } of SCREEN_LIST) {
+  // 행사 상세 탭 캡처는 빈 데이터에서 모두 같은 「찾을 수 없습니다」라 하나만 본다.
+  for (const { name, path, h1 } of SCREEN_LIST.filter((s) => !s.name.startsWith('event-detail-'))) {
     // 상세 화면은 문서가 없는 상태(「찾을 수 없습니다」)를 본다.
     const emptyH1 = h1 && !path.includes(SEED.draftPostId) ? h1 : undefined;
     test(`${name} (빈 데이터)`, async ({ page }) => {

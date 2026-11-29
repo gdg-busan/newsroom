@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, test, vi } from 'vitest';
 import { sampleContent, samplePhotoContent } from '@/entities/post';
@@ -51,4 +51,23 @@ test('사진 카드는 제목·본문 없이 대체 텍스트만 고치고, 저�
     ...content.instagram.slides[1],
     alt: '무대에서 발표하는 사람을 찍은 사진',
   });
+});
+
+test('renderSlidePreview를 주면 카드마다 미리보기를 그 카드 편집 칸과 같은 묶음에 둔다', () => {
+  render(
+    <PostEditor
+      content={sampleContent()}
+      updatedAt="t1"
+      onSave={vi.fn()}
+      renderSlidePreview={(i) => <p>미리보기 {i + 1}</p>}
+    />,
+  );
+  const card = screen.getByRole('group', { name: '카드 1' });
+  expect(within(card).getByText('미리보기 1')).toBeInTheDocument();
+  expect(within(card).getByLabelText('카드 1 제목')).toBeInTheDocument();
+  expect(
+    within(screen.getByRole('group', { name: '카드 2' })).getByText('미리보기 2'),
+  ).toBeInTheDocument();
+  expect(screen.getByRole('heading', { level: 2, name: '카드' })).toBeInTheDocument();
+  expect(screen.getByText('3장')).toBeInTheDocument();
 });

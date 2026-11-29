@@ -1,4 +1,5 @@
 import type { PublicFieldKey } from '@/entities/event/@x/post';
+import { objectParticle } from '@/shared/lib/utils';
 import {
   bodyParagraphCount,
   CAPTION_MAX,
@@ -8,18 +9,13 @@ import {
   SLIDE_TITLE_MAX,
   THREADS_MAX,
 } from './schema';
+import { DEFAULT_MAX_EMOJI, findVoiceIssues } from './voice-checks';
 
 type EventInfo = Partial<Record<PublicFieldKey, string>>;
 
 export const DEFAULT_BANNED_PHRASES = [
-  '결론적으로',
-  '이를 통해',
-  '정리하자면',
   '시사하는 바가 크다',
   '할 때입니다',
-  '중요한 것은',
-  '핵심은',
-  '에 있어서',
   '게임 체인저',
   '혁신적인',
   '놀라운',
@@ -205,14 +201,25 @@ export function runChecks(
     /** 출처 말고 글에 써도 되는 링크(후기 앨범 링크). 재료 속 다른 링크는 근거로 받지 않는다. */
     allowedUrls?: string[];
     bannedPhrases: string[];
+    /** 캡션 이모지 한도(생성 때 인스타그램 문체 샘플로 정한 값). 없으면 3. */
+    maxEmoji?: number;
   },
 ): string[] {
   const text = allText(c);
+  const voice = findVoiceIssues(c, { maxEmoji: ctx.maxEmoji ?? DEFAULT_MAX_EMOJI });
+  // 문체 패턴과 겹친 금지 표현은 문체 검사 문구로 한 번만 보인다(명세 §5.3).
+  const overlaps = (p: string) => {
+    const lp = p.toLowerCase();
+    return voice.matched.some((m) => m.toLowerCase().includes(lp) || lp.includes(m.toLowerCase()));
+  };
   const urls = extractUrls(text).map(normalizeUrl);
   const missingSource =
     ctx.sources.length > 0 && !ctx.sources.some((s) => urls.includes(normalizeUrl(s)));
   return [
-    ...findBannedPhrases(text, ctx.bannedPhrases).map((p) => `금지 표현 「${p}」를 썼습니다`),
+    ...findBannedPhrases(text, ctx.bannedPhrases)
+      .filter((p) => !overlaps(p))
+      .map((p) => `금지 표현 「${p}」${objectParticle(p)} 썼습니다`),
+    ...voice.issues,
     ...findFactMismatches(
       text,
       ctx.info,

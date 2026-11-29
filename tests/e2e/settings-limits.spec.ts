@@ -1,81 +1,81 @@
-import { expect, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 import { loginAs, SEED } from './fixtures';
-
-const SCREENS = '.superpowers/sdd/2026-11-28-editorial-redesign/task-24-screens';
 
 test.beforeEach(async ({ page }) => {
   await loginAs(page, SEED.operator);
   await expect(page).toHaveURL(/\/$/);
-  await page.goto('/settings');
-  await expect(page.getByRole('heading', { level: 2, name: '입력 제한' })).toBeVisible();
 });
 
+/** 하위 화면의 저장은 아래 저장 바 하나로 한다. */
+const barSave = (page: Page) => page.getByRole('button', { name: '저장', exact: true });
+const saved = (page: Page) => page.getByRole('status').filter({ hasText: '저장했습니다' });
+
+async function open(page: Page, section: string, panel: string) {
+  await page.goto(`/settings?section=${section}`);
+  await expect(page.getByRole('heading', { level: 3, name: panel })).toBeVisible();
+}
+
 test('입력 제한: 범위 밖 값은 거부하고 저장한 값은 새로 고쳐도 남는다', async ({ page }) => {
+  await open(page, 'quality', '입력 제한');
   const memo = page.getByLabel('운영진 메모 최대 글자 수');
   await memo.fill('100');
-  await limitsSave(page).click();
+  await barSave(page).click();
   await expect(page.getByText('200 이상 10000 이하의 정수를 넣어 주세요')).toBeVisible();
   await expect(memo).toHaveAttribute('aria-invalid', 'true');
 
   await memo.fill('3000');
-  await limitsSave(page).click();
-  await expect(sectionOf(page, '입력 제한').getByText('저장했습니다')).toBeVisible();
+  await barSave(page).click();
+  await expect(saved(page)).toBeVisible();
   await page.reload();
   await expect(page.getByLabel('운영진 메모 최대 글자 수')).toHaveValue('3000');
 
   // 비우면 기본값으로 돌아간다.
   await page.getByLabel('운영진 메모 최대 글자 수').fill('');
-  await limitsSave(page).click();
-  await expect(sectionOf(page, '입력 제한').getByText('저장했습니다')).toBeVisible();
+  await barSave(page).click();
+  await expect(saved(page)).toBeVisible();
   await page.reload();
   await expect(page.getByLabel('운영진 메모 최대 글자 수')).toHaveValue('');
 });
 
 test('자동 일정: 저장한 일수는 새로 고쳐도 남고 범위 밖은 거부한다', async ({ page }) => {
+  await open(page, 'automation', '자동 일정');
   const days = page.getByLabel('광고 일수');
   await days.fill('0');
-  await scheduleSave(page).click();
+  await barSave(page).click();
   await expect(page.getByText('1일부터 90일까지 정수로 넣어 주세요').first()).toBeVisible();
 
   await days.fill('30');
-  await scheduleSave(page).click();
-  await expect(sectionOf(page, '자동 일정').getByText('저장했습니다')).toBeVisible();
+  await barSave(page).click();
+  await expect(saved(page)).toBeVisible();
   await page.reload();
   await expect(page.getByLabel('광고 일수')).toHaveValue('30');
 
   await page.getByLabel('광고 일수').fill('21');
-  await scheduleSave(page).click();
-  await expect(sectionOf(page, '자동 일정').getByText('저장했습니다')).toBeVisible();
+  await barSave(page).click();
+  await expect(saved(page)).toBeVisible();
   await page.reload();
   await expect(page.getByLabel('광고 일수')).toHaveValue('21');
 });
 
-test('설정 화면 캡처와 가로 넘침 없음', async ({ page }) => {
-  for (const [name, width, height] of [
-    ['1280', 1280, 900],
-    ['390', 390, 844],
-  ] as const) {
-    await page.setViewportSize({ width, height });
-    await page.goto('/settings');
-    await expect(page.getByRole('heading', { level: 2, name: '자동 일정' })).toBeVisible();
-    const overflow = await page.evaluate(
-      () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
-    );
-    expect(overflow).toBe(false);
-    await page.screenshot({ path: `${SCREENS}/settings-${name}.png`, fullPage: true });
-  }
-  await page.setViewportSize({ width: 1280, height: 900 });
-  await page.goto('/settings');
-  await page
-    .getByRole('navigation', { name: '설정 섹션' })
-    .getByRole('link', { name: '입력 제한' })
-    .click();
-  await expect(page).toHaveURL(/#sec-limits$/);
-});
+test('메뉴로 하위 화면을 옮기고, 저장하지 않은 변경이 있으면 먼저 묻는다', async ({ page }) => {
+  await open(page, 'quality', '입력 제한');
+  const menu = page.getByRole('navigation', { name: '설정 메뉴' });
+  await expect(menu.getByRole('link', { name: '글 품질' })).toHaveAttribute('aria-current', 'page');
 
-const sectionOf = (page: import('@playwright/test').Page, name: string) =>
-  page.getByRole('region', { name });
-const limitsSave = (page: import('@playwright/test').Page) =>
-  sectionOf(page, '입력 제한').getByRole('button', { name: '저장' });
-const scheduleSave = (page: import('@playwright/test').Page) =>
-  sectionOf(page, '자동 일정').getByRole('button', { name: '저장' });
+  await page.getByLabel('운영진 메모 최대 글자 수').fill('3000');
+  const messages: string[] = [];
+  page.once('dialog', (d) => {
+    messages.push(d.message());
+    void d.dismiss();
+  });
+  await menu.getByRole('link', { name: '자동화' }).click();
+  expect(messages).toEqual(['저장하지 않은 변경이 있습니다. 이 화면을 떠날까요?']);
+  await expect(page).toHaveURL(/section=quality$/);
+  await expect(page.getByLabel('운영진 메모 최대 글자 수')).toHaveValue('3000');
+
+  page.once('dialog', (d) => void d.accept());
+  await menu.getByRole('link', { name: '자동화' }).click();
+  await expect(page).toHaveURL(/section=automation$/);
+  await expect(page.getByRole('heading', { level: 2, name: '자동화' })).toBeVisible();
+  await expect(menu.getByRole('link', { name: '자동화' })).toHaveAttribute('aria-current', 'page');
+});

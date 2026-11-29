@@ -4,6 +4,7 @@ import {
   isValidPostUrl,
   makePost,
   type PostAction,
+  postSchema,
   sampleContent,
   TransitionError,
   transition,
@@ -155,14 +156,27 @@ test('게시 완료됐거나 만드는 중인 글은 AI로 고칠 수 없다', (
 
 test('되돌리면 이전 내용으로 돌아가고 이전 내용은 비우며 검사를 다시 돌린다', () => {
   const before = sampleContent();
-  before.threads.text = '결론적으로 좋습니다';
+  before.threads.text = '혁신적인 도구입니다';
   const p = transition(makePost({ status: 'approved', previousContent: before }), {
     type: 'undoRevision',
   });
   expect(p.content).toEqual(before);
   expect(p.previousContent).toBeNull();
   expect(p.status).toBe('draft');
-  expect(p.issues).toContain('금지 표현 「결론적으로」를 썼습니다');
+  expect(p.issues).toContain('금지 표현 「혁신적인」을 썼습니다');
+});
+
+test('되돌리기는 이모지 한도가 없는 예전 글을 3으로, 있는 글은 저장된 한도로 검사한다', () => {
+  const before = sampleContent();
+  before.instagram.caption = '모임 🎉🎉🎉🎉';
+  const undo = (checkContext: object) =>
+    transition(
+      postSchema.parse({ ...makePost({ sources: [], previousContent: before }), checkContext }),
+      { type: 'undoRevision' },
+    ).issues;
+  const old = { info: {}, sources: [], material: '' };
+  expect(undo(old)).toEqual(['이모지가 4개입니다(3개까지)']);
+  expect(undo({ ...old, maxEmoji: 4 })).toEqual([]);
 });
 
 test('되돌릴 내용이 없으면 되돌릴 수 없다', () => {

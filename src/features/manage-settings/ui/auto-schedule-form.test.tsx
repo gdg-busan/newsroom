@@ -1,14 +1,24 @@
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, render as rtlRender, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, test, vi } from 'vitest';
 import { DEFAULT_AUTO_SCHEDULE } from '@/entities/settings';
+import { SaveBar, SaveGroup } from '@/shared/ui/save-bar';
 import { AutoScheduleForm } from './auto-schedule-form';
 
 afterEach(cleanup);
 
+/** 폼은 저장 버튼 없이 저장 바에 등록한다. */
+const render = (ui: React.ReactElement) =>
+  rtlRender(
+    <SaveGroup>
+      {ui}
+      <SaveBar />
+    </SaveGroup>,
+  );
+
 test('기본값을 일상어로 보인다', () => {
   render(<AutoScheduleForm value={DEFAULT_AUTO_SCHEDULE} onSave={vi.fn()} />);
-  expect(screen.getByRole('heading', { level: 2, name: '자동 일정' })).toBeInTheDocument();
+  expect(screen.getByRole('heading', { level: 3, name: '자동 일정' })).toBeInTheDocument();
   expect(screen.getByLabelText('광고 일수')).toHaveValue(21);
   expect(
     within(screen.getByRole('group', { name: '광고' })).getByText('일 전'),
@@ -77,4 +87,16 @@ test('기본값으로 되돌린 항목은 저장하지 않는다', async () => {
   await user.type(days, '21');
   await user.click(screen.getByRole('button', { name: '저장' }));
   expect(onSave).toHaveBeenCalledWith({});
+});
+
+test('틀린 칸이 있으면 저장하지 않고 첫 틀린 칸으로 포커스한다', async () => {
+  const user = userEvent.setup();
+  const onSave = vi.fn();
+  render(<AutoScheduleForm value={DEFAULT_AUTO_SCHEDULE} onSave={onSave} />);
+  await user.clear(screen.getByLabelText('카운트다운 D-값'));
+  await user.clear(screen.getByLabelText('회고 일수'));
+  await user.click(screen.getByRole('button', { name: '저장' }));
+  expect(await screen.findByText('입력한 값을 확인해 주세요.')).toBeInTheDocument();
+  expect(onSave).not.toHaveBeenCalled();
+  expect(screen.getByLabelText('회고 일수')).toHaveFocus();
 });

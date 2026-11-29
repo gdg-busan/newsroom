@@ -32,8 +32,8 @@
 
 동작·범위·인터페이스·화면·명령·환경 변수가 바뀌면 같은 작업 안에서 관련 문서도 고친다. 커밋하기 전에 아래 문서에서 바뀐 내용을 찾아 맞춘다.
 
-- 설계 명세([편집실](../superpowers/specs/2026-11-28-newsroom-design.md), [회의 Calendar 초대](../superpowers/specs/2026-11-29-meeting-calendar-design.md), [후기 재료·만족도](../superpowers/specs/2026-11-29-event-review-design.md)): 동작·범위·결정이 바뀌었을 때
-- 구현 계획([MVP](../superpowers/plans/2026-11-28-newsroom-mvp.md), [화면 개편](../superpowers/plans/2026-11-28-editorial-redesign.md), [회의 Calendar 초대](../superpowers/plans/2026-11-29-meeting-calendar.md), [후기 재료·만족도](../superpowers/plans/2026-11-29-event-review.md)): Task 내용·인터페이스·실행 순서가 바뀌었을 때. 끝의 ‘Spec 대응표’도 맞춘다. 새 기능 묶음은 새 명세·계획 파일로 만들고 여기에 링크한다.
+- 설계 명세([편집실](../superpowers/specs/2026-11-28-newsroom-design.md), [회의 Calendar 초대](../superpowers/specs/2026-11-29-meeting-calendar-design.md), [후기 재료·만족도](../superpowers/specs/2026-11-29-event-review-design.md), [화면 개편 「차분한 작업 도구」](../superpowers/specs/2026-11-29-calm-workspace-design.md), [기본 문체 기준](../superpowers/specs/2026-11-29-voice-guide-design.md)): 동작·범위·결정이 바뀌었을 때
+- 구현 계획([MVP](../superpowers/plans/2026-11-28-newsroom-mvp.md), [화면 개편](../superpowers/plans/2026-11-28-editorial-redesign.md), [회의 Calendar 초대](../superpowers/plans/2026-11-29-meeting-calendar.md), [후기 재료·만족도](../superpowers/plans/2026-11-29-event-review.md), [화면 개편·문체 기준](../superpowers/plans/2026-11-29-calm-workspace-voice.md)): Task 내용·인터페이스·실행 순서가 바뀌었을 때. 끝의 ‘Spec 대응표’도 맞춘다. 새 기능 묶음은 새 명세·계획 파일로 만들고 여기에 링크한다.
 - `docs/agents/*.md`, `AGENTS.md`: 개발 절차·규칙·이슈 기준이 바뀌었을 때
 - `README.md`, `.env.example`: 설치·실행 명령이나 환경 변수가 바뀌었을 때
 
@@ -53,7 +53,7 @@
 
 - **구조:** Feature-Sliced Design. Next.js 라우트는 루트 `app/`에 두고 `src/` 계층을 `app → views → widgets → features → entities → shared` 방향으로만 import한다. 기능끼리 필요한 것은 위 계층(위젯)에서 연결하거나 엔티티로 내린다. `pnpm lint`의 steiger가 이 규칙을 검사한다.
 - **서버 코드:** 서버 전용 모듈은 `*.server.ts`로 쓴다. GitHub Actions 스크립트도 이 모듈을 가져다 쓰므로, 클라이언트 Firebase와 클라이언트 환경 변수는 처음 호출할 때 초기화한다(`getDb()`, `getClientAuth()`, `getClientEnv()`).
-- **화면:** 설계 명세 §11.2의 디자인 시스템 토큰과 `src/shared/ui` 컴포넌트만 쓴다. 상태 표시는 `PostStatusTag`, 행사 색은 `EVENT_TONES`를 쓴다. 접근성 기준은 명세 §11.1이다.
+- **화면:** [「차분한 작업 도구」 명세](../superpowers/specs/2026-11-29-calm-workspace-design.md) §5의 디자인 토큰과 `src/shared/ui` 컴포넌트만 쓴다. 상태 표시는 `PostStatusTag`, 행사 색은 `EVENT_TONES`를 쓴다. 접근성 기준은 [편집실 명세](../superpowers/specs/2026-11-28-newsroom-design.md) §11.1이다.
 - **데이터 경계:** SNS 생성 재료에는 공개 확정 정보만 넘긴다. 공개 저장소이므로 코드·테스트·문서·이슈에는 가상 데이터만 쓴다.
 - **Claude 호출:** `@/shared/lib/claude`의 호출기를 통해서만 부른다. 사용량 기록과 월 한도 확인이 그 안에 있다.
 
@@ -78,6 +78,7 @@ Task 1~20 검토와 배포에서 나온 규칙이다. 새 교훈은 「규칙 �
 - 앞의 값에서 다음 값을 계산하는 클릭(고른 순서 번호)은 구독 응답을 기다리지 말고 바뀐 값을 Query 캐시에 바로 넣고, 처리기에서는 렌더 때 값이 아니라 캐시의 최신 값을 읽는다. 빠르게 두 번 누르면 둘 다 예전 값으로 계산해 번호가 겹친다(Task 43 E2E에서 발생, `review-photo-grid.tsx`).
 - Firestore 바이트 필드는 `instanceof Uint8Array`로 검사하지 않고 `ArrayBuffer.isView`로 본다. jsdom 테스트와 Admin SDK(`Buffer`)의 실행 환경이 달라 `instanceof`가 틀린다(Task 43).
 - 생성 재료(`material`)에 새 링크를 넣으면 `runChecks`의 링크 검사가 그 링크를 받는지 함께 확인한다. 재료 속 링크를 통째로 근거로 받지 않는다(기술 소식 요약 속 링크까지 통과한다). 받을 링크만 `allowedUrls`로 넘기고 `checkContext`에 저장해 수정·되돌리기 검사도 같은 값을 쓰게 한다(Task 44: 후기 앨범 링크가 검사에 걸려 매번 다시 쓰기로 돌았고, 재료 링크를 모두 받게 한 첫 수정은 검토에서 되돌렸다).
+- 생성 때 정하는 검사 값(이모지 한도 `maxEmoji` 등)도 `checkContext`에 저장하고 스키마 기본값을 둔다. AI 수정이 행사 글의 검사 재료를 새로 만들 때는 저장된 값을 옮겨 담는다. 빠뜨리면 예전 값 없이 다시 계산되거나 기본값으로 바뀐다(2026-11-29 문체 검사).
 - 되돌릴 수 없는 정리(사진 지우기)는 그 대상을 더는 가리키지 않는 내용을 저장한 뒤에 한다. 저장한 내용이 쓰는 사진은 남기고 되돌릴 이전 내용(`previousContent`)은 비운다. 생성 전에 지우면 생성이 실패했을 때 예전 글이 지운 사진을 가리킨다(최종 검토, `run-generation.server.ts`).
 - 게시 완료 뒤의 정리(사진 지우기)는 게시 결과와 분리한다. 실패해도 `posted`를 바꾸지 않고 글 id·오류 이름만 남기며, 남은 것은 매일 정리 작업이 지운다. 승인·생성 중인 글, 채널에 보내기 시작한 실패 글, 발행 잠금 중인 글이 쓰는 사진은 기간이 지나도 지우지 않는다. 생성만 실패한 글(채널 상태 없음)의 사진은 30일 규칙을 따른다(Task 44 검토 판정).
 - 행사를 지울 때 게시했거나 외부에 닿았을 수 있는 글(`posted`, `publish.instagram|threads` 있음)은 지우지 않고 `eventTitle`만 남긴다. 삭제는 한 트랜잭션(쓰기 500건 제한, 행사 하나의 글·회의·할 일은 그보다 적다)이고 읽은 글을 트랜잭션 안에서 다시 읽어 잠금(`lockedUntil`)을 확인한다(Task 22).
@@ -121,13 +122,18 @@ Task 1~20 검토와 배포에서 나온 규칙이다. 새 교훈은 「규칙 �
 - 서버가 외부 API를 부르는 흐름의 E2E는 앱 코드에 테스트 분기를 두지 않고, 기준 주소 환경 변수(`GITHUB_API_URL`)를 Playwright `webServer`로 띄운 가짜 서버로 돌린다. 비밀값을 함께 보내는 주소는 에뮬레이터 실행(`NEXT_PUBLIC_USE_EMULATORS=1`)에서만 바꿀 수 있게 한다. 에뮬레이터 데이터를 비우는 E2E는 `firebase-admin`으로 지운 문서를 `afterAll`에서 되돌린다. E2E는 전체 Chromium(`channel: 'chromium'`)으로 돈다. 기본 headless shell은 언어 설정을 무시해 날짜 입력칸을 미국식으로 그린다(Task 25).
 - 가로로 넘치는 표는 `overflow-x-auto` 영역에 `relative`를 함께 준다. 안의 `sr-only`(absolute)가 스크롤 영역 밖 기준으로 놓여 화면 전체를 넓힌다. 화면 캡처 E2E에서 `document.documentElement.scrollWidth`가 화면 폭 이하인지 확인한다(Task 26).
 - 네이티브 `<select>`는 가장 긴 `<option>` 글자만큼 최소 너비를 가져 `grid` 열을 넓히고 대화상자 오른쪽이 잘린다. `<select>`에 `w-full min-w-0`, 폼 `grid`에 `grid-cols-1`을 주고 E2E에서 긴 행사 이름으로 `scrollWidth <= clientWidth`를 확인한다(Task 36, 회의 만들기).
+- E2E에서 `type="date"`·`type="time"` 값은 키를 쳐서 넣지 않고 `fill('YYYY-MM-DD')`로 넣는다. 키보드로 닿는지는 `tabTo`로 따로 확인한다. 연·월·일 칸 사이 이동이 Chromium 빌드마다 달라, 로컬에서는 통과한 테스트가 CI에서 `61212-02-02`를 넣었다(PR #14).
 - 보이는 글자와 이름이 어긋나지 않게 버튼은 `aria-label` 대신 `sr-only`를 쓴다는 규칙의 유일한 예외는 Radix `Select` 트리거(`combobox`)다. `combobox`는 안의 글자로 이름을 얻지 못하므로 `aria-label`을 주되, 보이는 선택값을 반드시 포함한다(「열 제목 종류 점수」). 펼치기 같은 일반 버튼은 계속 `sr-only`로 붙인다(Task 40, 설문 분류 표).
 - 막힌 단추를 `aria-disabled`로 두는 곳은 따로 스타일을 주지 않는다. 공용 `Button`이 `aria-disabled:` 스타일을 가지고 있어 `disabled`와 똑같이 보인다(Task 27).
 - 링크가 없어야 함을 확인할 때 `queryByRole('link')`만 쓰지 않는다. React 19는 `href=""`를 지워 빈 링크가 role 조회에 잡히지 않으므로 글자(`queryByText`)로도 센다(2026-11-29 회의 캘린더 최종 검토, `event-detail.test.tsx`).
 - 범례와 칠하는 쪽이 같은 색을 써야 하면 상수 하나를 함께 읽고, 범례 스워치와 칠한 요소의 색이 같은지 테스트로 비교한다(Task 27, 달력 범례 불일치).
 - 스타일 금지 규칙은 임의 값(`rounded-[50%]`)으로 피하지 않는다. 필요하면 예외를 `src/shared/ui`의 이름 있는 컴포넌트(`Dot`)로 만들고 `no-generic-styles.test.ts`에 이유와 함께 적는다(Task 27 검토).
-- 섹션이 많은 긴 화면(설정, 행사 상세)은 `SectionIndex`(`src/shared/ui`)로 왼쪽 목차를 두고, 섹션마다 자기 값만 검사해 저장한다. 저장은 구독으로 받은 최신 문서 위에 그 섹션 값만 얹는다(Task 28).
-- 흐름 E2E가 데이터를 더할 때는 전용 id의 행사·문서를 만들고 `afterAll`에서 지운다. 시드 행사에 더하면 `screens.spec.ts` 캡처와 다른 흐름이 달라진다. `pnpm test:e2e`는 인자를 받지 않으므로 한 파일만 돌리려면 `firebase emulators:exec --only auth,firestore --project demo-newsroom "pnpm exec tsx scripts/seed-emulator.ts && playwright test <파일>"`을 쓴다(Task 45, 인자를 넘기면 `Too many arguments`로 실패).
+- 설정은 하위 화면(`?section=team|quality|automation|connections`)과 왼쪽 「설정 메뉴」로 나누고, 하위 화면의 폼은 저장 바 구성원(`useSaveMember`)으로 등록해 섹션마다 자기 값만 검사해 저장한다. 저장은 구독으로 받은 최신 문서 위에 그 섹션 값만 얹는다. 저장 바의 떠나기 확인은 경로나 검색어(`?section=`)가 다른 링크에서 뜬다(Task 28, 2026-11-29 차분한 작업 도구 Task 6).
+- 서버 컴포넌트(`app/**/page.tsx`)가 읽는 상수는 `'use client'` 모듈에서 내보내지 않는다. 서버에서는 클라이언트 참조로 바뀌어 배열 메서드가 실패하고 화면이 「화면을 불러오지 못했습니다」가 된다(단위 테스트는 통과). `model/` 같은 일반 모듈에 둔다(2026-11-29 차분한 작업 도구 Task 6, `SETTINGS_SECTIONS` E2E에서 발생).
+- 행사 상세는 탭(`?tab=overview|posts|meetings|ops|review`)으로 나누고 `TabsContent`를 `forceMount`+`data-[state=inactive]:hidden`으로 둔다. 비활성 탭을 언마운트하면 쓰던 입력과 저장 바 구성원이 사라진다. 숨은 탭 안의 요소는 E2E에서 누를 수 없으므로 탭을 먼저 누르거나 `?tab=`으로 연다(2026-11-29 차분한 작업 도구 Task 4).
+- 저장 바 구성원은 `validate`·`focusInvalid`를 함께 넘긴다. 「저장」은 바뀐 구성원을 모두 먼저 검사하고 하나라도 실패하면 아무것도 저장하지 않으며 「입력한 값을 확인해 주세요.」를 보인다. 숨은 탭·구역의 필드는 `display:none`이라 포커스가 옮겨지지 않으므로 `SaveGroup`의 `onInvalid`에서 `flushSync`로 그 탭을 먼저 그린 뒤 `focusInvalid`로 첫 오류 필드에 포커스한다. 포커스할 필드는 렌더 전이라 오류 상태 대신 같은 검사기로 다시 찾는다(2026-11-29 차분한 작업 도구 최종 검토).
+- 글 상세는 넓은 화면(`lg`)에서 탭 목록을 숨기고 모든 `TabsContent`를 두 열로 보인다(`lg:data-[state=inactive]:grid`). 숨은 탭(`display: none`) 안의 고정 요소는 보이지 않는다. 그래서 다른 탭에는 페이지가 그리는 고정 바(「승인하기」)를 따로 두고, 누르면 `flushSync`로 탭을 먼저 바꾼 뒤 포커스를 옮긴다. 고정 바처럼 내용을 덮는 요소에는 `html`의 `scroll-padding`(`calc(바 높이 + env(safe-area-inset-bottom))`)과 탭 내용 아래 여백을 함께 준다(2026-11-29 차분한 작업 도구 Task 5).
+- 흐름 E2E가 데이터를 더할 때는 전용 id의 행사·문서를 만들고 `afterAll`에서 지운다. 시드 행사에 더하면 `screens.spec.ts` 캡처와 다른 흐름이 달라진다. `pnpm test:e2e`는 인자를 받지 않으므로 한 파일만 돌리려면 `firebase emulators:exec --only auth,firestore --project demo-newsroom "pnpm exec tsx scripts/seed-emulator.ts && pnpm exec playwright test <파일>"`을 쓴다. `emulators:exec` 안에서는 `playwright`가 PATH에 없으므로 `pnpm exec`를 붙인다(Task 45, 인자를 넘기면 `Too many arguments`로 실패. 2026-11-29 차분한 작업 도구 Task 9).
 - 화면 점검 E2E(`tests/e2e/screens.spec.ts`)는 화면을 고칠 때마다 다시 돌리고 `test-results/screens/*.png`를 직접 열어 본다. 전체 캡처 전에 「불러오는 중」 표시가 사라지고 이미지가 다 받아질 때까지 기다린다. 기다리지 않으면 카드 미리보기가 빈 칸으로 찍힌다(Task 28).
 - 보이는 글자와 다른 `aria-label`을 주지 않는다. axe `label-content-name-mismatch`(WCAG 2.5.3)가 실패한다. 이름에 더할 말(날짜 등)은 `sr-only`로 보이는 글자 앞에 붙인다(Task 33, 달력 「12월 3일 회의 만들기」).
 - 빈 `role="alert"` 영역을 `grid gap-*`의 칸으로 두면 빈 줄 간격이 생긴다. 제목과 같은 칸으로 묶는다(Task 28).
@@ -139,7 +145,7 @@ Task 1~20 검토와 배포에서 나온 규칙이다. 새 교훈은 「규칙 �
 
 - 커밋 전: `pnpm test`, `pnpm typecheck`, `pnpm lint`.
 - 규칙·동시 편집 테스트: `pnpm test:rules`. Firebase 에뮬레이터가 Java 21 이상을 요구한다(Homebrew `openjdk@21`).
-- 빌드: `NEXT_PUBLIC_FIREBASE_*`를 비운 상태로 `pnpm build`가 경고 없이 통과해야 한다. CI도 이 값 없이 빌드한다. 글꼴 경고가 남으면 `.next`를 지우고 다시 빌드해 확인한다.
+- 빌드: `NEXT_PUBLIC_FIREBASE_*`를 비운 상태로 `pnpm build`가 경고 없이 통과해야 한다. CI도 이 값 없이 빌드한다. 로컬에서는 `unset`으로는 비워지지 않는다(Next가 `.env`에서 다시 채운다). `NEXT_PUBLIC_FIREBASE_API_KEY= …`처럼 빈 값으로 넘긴다(2026-11-29 차분한 작업 도구 Task 9). 글꼴 경고가 남으면 `.next`를 지우고 다시 빌드해 확인한다.
 - E2E·접근성: `pnpm test:e2e`. Java 21이 필요하고 포트 8080·9099(에뮬레이터)·3100(앱)을 쓴다. 테스트용 앱은 `.next/e2e`에 따로 빌드하고 `.env*`의 값은 쓰지 않는다. 에뮬레이터를 이미 띄워 두었으면 끄고 돌린다.
 - 화면을 바꾼 Task는 `pnpm test:e2e`의 흐름·접근성 검사를 넓히거나, 에뮬레이터와 가상 데이터로 화면을 열어 확인한다.
 - PR을 합치기 전에 CI 결과와 PR의 모든 댓글(봇 점검 포함)을 읽고 사용자에게 보고한다.
