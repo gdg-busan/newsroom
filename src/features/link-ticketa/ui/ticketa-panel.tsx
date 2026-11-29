@@ -59,7 +59,7 @@ export function TicketaPanel({ event, onApplyProposals, onLink }: Props) {
     if (!proposals) return;
     onApplyProposals(Object.fromEntries(Object.entries(proposals).filter(([k]) => checked.has(k))));
     setProposals(null);
-    setStatus('선택한 정보를 폼에 채웠습니다. 「개요 저장」을 눌러야 저장됩니다');
+    setStatus('선택한 정보를 폼에 채웠습니다. 아래 「저장」을 눌러야 저장됩니다');
   };
 
   const link = async (next: string | null) => {

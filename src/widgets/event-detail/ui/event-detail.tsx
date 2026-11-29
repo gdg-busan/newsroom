@@ -3,7 +3,7 @@
 import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { type Event, getEventOps, type PublicFieldKey, subscribeEvent } from '@/entities/event';
 import { type Meeting, subscribeMeetings } from '@/entities/meeting';
 import { type Survey, subscribeSurvey } from '@/entities/survey';
@@ -59,6 +59,12 @@ export function EventDetail({ id, surveyDashboard }: { id: string; surveyDashboa
   const [deleteError, setDeleteError] = useState('');
   // 폼 구역의 저장 안내와 실패는 저장 바가 보인다. 여기서는 티켓타코 연결 실패만 둔다.
   const [ticketaError, setTicketaError] = useState(false);
+  // 저장 바는 여러 구역을 차례로 저장한다. 뒤 구역이 앞 구역이 쓴 값을 덮지 않게 마지막으로 쓴 행사를 들고 있다.
+  // 구독 값이 바뀌면 그 값으로 맞춘다.
+  const latest = useRef<Event | null>(null);
+  useEffect(() => {
+    latest.current = event.data ?? null;
+  }, [event.data]);
   // 가져온 제안은 저장하지 않고 폼에 채운다. 저장은 운영진이 저장 바의 「저장」으로 한다.
   const [applied, setApplied] = useState<{
     seq: number;
@@ -97,7 +103,10 @@ export function EventDetail({ id, surveyDashboard }: { id: string; surveyDashboa
   // 구역의 값만 최신 행사 위에 얹어 저장한다. 다른 구역의 값은 구독으로 받은 지금 값을 그대로 쓴다.
   // 실패는 던져 저장 바가 알린다. 재확인 건수만 저장 바 안내로 돌려준다.
   const saveSection = async ({ ops: nextOps, ...patch }: EventFormPatch) => {
-    const { recheckCount } = await saveEvent(current, { ...current, ...patch }, nextOps);
+    const base = latest.current ?? current;
+    const next = { ...base, ...patch };
+    const { recheckCount } = await saveEvent(base, next, nextOps);
+    latest.current = next;
     if (recheckCount > 0) return `게시글 ${recheckCount}건이 재확인 필요로 바뀌었습니다`;
   };
   const formProps = (section: EventFormSection) => ({
