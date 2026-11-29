@@ -66,6 +66,8 @@ Task 1~20 검토와 배포에서 나온 규칙이다. 새 교훈은 「규칙 �
 - 기능 슬라이스끼리 import하지 않는다. 엔티티 사이 참조는 FSD `@x` 공개 API(`entities/event/@x/post.ts`)를 쓰고, 기능끼리 필요한 동작은 콜백 prop이나 `deps` 주입으로 위 계층(위젯, 라우트, `scripts/`)에서 연결한다. 여러 기능이 쓰는 순수 로직은 엔티티로 내린다(Task 6·7·9·19).
 - 다른 슬라이스의 테스트가 가져다 쓰는 테스트 도우미도 공개 API 규칙을 받는다. 서버 전용이면 `*.server.ts`로 이름 짓는다(Task 17). 두 기능 이상의 테스트가 쓰는 도우미는 `src/shared/lib`로 올린다(`fakeFirestore` → `@/shared/lib/firebase/fake-firestore.server`, Task 31).
 - 삭제 확인처럼 같은 상호작용이 세 곳 이상이면 `src/shared/ui`로 올려 모두 그것을 쓴다(`ConfirmAction`, Task 22).
+- 카드(Satori)에서 absolute 도형은 바로 위 `div`의 자식으로 둔다. fragment(`<>`)나 fragment를 돌려주는 컴포넌트 안에 두면 `right` 위치가 왼쪽으로 잡히고, flex 열 안의 fragment는 자식이 가로로 놓인다. 틀·테마를 고치면 틀 × 테마를 PNG로 뽑아 직접 열어 본다(2026-11-29 카드 테마 Task 2).
+- 스타일 금지 검사(`no-generic-styles.test.ts`)는 줄 글자로 찾으므로 `dark:` 같은 객체 키도 걸린다. 키 이름을 바꾼다(`onInk`, 2026-11-29 카드 테마 Task 2).
 
 ### 데이터와 동시성
 

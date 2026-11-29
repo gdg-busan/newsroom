@@ -44,5 +44,5 @@ export function slideLayout(
   if (index === 0) return isPhotoPost ? 'photoCover' : 'cover';
   if (slide.photo) return 'photo';
   if (index === total - 1) return isPhotoPost ? 'photoClosing' : 'cta';
-  return isPhotoPost ? 'photo' : 'body';
+  return 'body';
 }

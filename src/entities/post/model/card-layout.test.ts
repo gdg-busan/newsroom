@@ -45,12 +45,17 @@ test('일반 글은 위치로 표지·본문·마무리를 정한다', () => {
 });
 
 test('사진 글은 사진 표지·사진·사진 마무리로 정한다', () => {
-  expect([0, 1, 2, 3].map((i) => slideLayout(s(), i, 4, true))).toEqual([
+  const photo = { ...s(), photo: { eventId: 'e1', photoId: 'ph1' } };
+  expect([s(), photo, photo, s()].map((sl, i) => slideLayout(sl, i, 4, true))).toEqual([
     'photoCover',
     'photo',
     'photo',
     'photoClosing',
   ]);
+});
+
+test('사진 글의 가운데 카드라도 사진이 없으면 본문이다', () => {
+  expect(slideLayout(s(), 1, 4, true)).toBe('body');
 });
 
 test('layout이 있으면 위치와 상관없이 그 값을 쓴다', () => {

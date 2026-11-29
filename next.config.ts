@@ -7,7 +7,7 @@ const config: NextConfig = {
   distDir: process.env.NEXT_DIST_DIR || '.next',
   // 카드 라우트가 실행 중에 읽는 글꼴을 Vercel 함수에 포함한다.
   outputFileTracingIncludes: {
-    '/api/cards/[postId]/[slide]': ['./public/fonts/*.otf', './public/fonts/*.ttf'],
+    '/api/cards/[postId]/[slide]': ['./public/fonts/*.otf'],
   },
 };
 

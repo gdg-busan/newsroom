@@ -1,8 +1,13 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { makeEvent } from '@/entities/event';
 import { makePost, samplePhotoContent } from '@/entities/post';
+import { makeSurvey } from '@/entities/survey';
 import { fakeFirestore } from '@/shared/lib/firebase/fake-firestore.server';
 
-const mocks = vi.hoisted(() => ({ fs: null as unknown }));
+const mocks = vi.hoisted(() => ({
+  fs: null as unknown,
+  render: vi.fn(async (_props: Record<string, unknown>) => Buffer.from([0xff, 0xd8, 0xff, 0xd9])),
+}));
 vi.mock('@/shared/lib/firebase/admin.server', () => ({
   adminDb: () => (mocks.fs as { db: unknown }).db,
 }));
@@ -10,9 +15,7 @@ vi.mock('@/shared/config/env.server', () => ({
   cardSigningSecret: () => 'test-secret',
   appBaseUrl: () => 'https://news.example.test',
 }));
-vi.mock('@/entities/post/api/render-card.server', () => ({
-  renderCardJpeg: async () => Buffer.from([0xff, 0xd8, 0xff, 0xd9]),
-}));
+vi.mock('@/entities/post/api/render-card.server', () => ({ renderCardJpeg: mocks.render }));
 
 import { signCard } from '@/shared/lib/cards/sign.server';
 import { GET } from './route';
@@ -23,8 +26,11 @@ const call = (slide: string, sig: string | null = signCard('p1', Number(slide), 
     params: Promise.resolve({ postId: 'p1', slide }),
   });
 
+const lastRender = () => mocks.render.mock.lastCall?.[0] as Record<string, unknown>;
+
 beforeEach(() => {
   mocks.fs = fakeFirestore({ 'posts/p1': doc });
+  mocks.render.mockClear();
 });
 
 test('서명이 맞으면 JPEG를 돌려준다', async () => {
@@ -62,32 +68,100 @@ test('게시 전에는 캐시하지 않고 게시 뒤에는 오래 캐시한다'
   );
 });
 
+describe('테마·틀·사실', () => {
+  const {
+    id: _e,
+    cardTheme: _t,
+    ...oldEvent
+  } = makeEvent(
+    {
+      date: { value: '2026-12-12', confirmed: true },
+      venue: { value: '가상홀', confirmed: false },
+    },
+    { ticketa: { eventId: 't1', registeredCount: 12, syncedAt: null } },
+  );
+
+  test('예전 글·예전 행사(layout·cardTheme 없음)도 위치와 기본 테마로 그린다', async () => {
+    mocks.fs = fakeFirestore({ 'posts/p1': doc, 'events/e1': oldEvent });
+    expect((await call('0')).status).toBe(200);
+    expect(lastRender()).toMatchObject({
+      theme: 'buildWithAi',
+      layout: 'cover',
+      index: 0,
+      total: 3,
+    });
+    await call('1');
+    expect(lastRender().layout).toBe('body');
+    await call('2');
+    expect(lastRender().layout).toBe('cta');
+  });
+
+  test('행사 테마와 확정된 사실·신청 인원·설문 숫자를 넘긴다', async () => {
+    mocks.fs = fakeFirestore({
+      'posts/p1': doc,
+      'events/e1': { ...oldEvent, cardTheme: 'devfest' },
+      'surveys/e1': { ...makeSurvey() },
+    });
+    await call('0');
+    const { theme, facts } = lastRender() as { theme: string; facts: Record<string, unknown> };
+    expect(theme).toBe('devfest');
+    expect(facts.dateLine).toBe('12월 12일 (토)');
+    expect(facts.venue).toBeUndefined();
+    expect(facts.stats).toEqual([
+      { label: '신청', value: '12' },
+      { label: '설문 응답', value: '4' },
+      { label: '만족도 / 5', value: '4.3' },
+      { label: '재참여 의향', value: '75%' },
+    ]);
+  });
+
+  test('행사 없는 글은 기본 테마로 그린다', async () => {
+    mocks.fs = fakeFirestore({ 'posts/p1': { ...doc, kind: 'news', eventId: null, stage: null } });
+    await call('0');
+    expect(lastRender()).toMatchObject({ theme: 'buildWithAi', facts: { eventName: '빌더 노트' } });
+  });
+});
+
 describe('사진 슬라이드', () => {
   const photoDoc = { ...doc, content: samplePhotoContent() };
   const jpeg = Buffer.from([0xff, 0xd8, 0x01, 0x02, 0xff, 0xd9]);
+  const last = Buffer.from([0xff, 0xd8, 0x03, 0xff, 0xd9]);
+  const photos = {
+    'events/e1/photos/ph1/blob/full': { data: jpeg },
+    'events/e1/photos/ph2/blob/full': { data: last },
+  };
 
-  test('사진 원본 JPEG를 그대로 돌려준다', async () => {
-    mocks.fs = fakeFirestore({
-      'posts/p1': photoDoc,
-      'events/e1/photos/ph1/blob/full': { data: jpeg },
-    });
+  test('사진 카드도 렌더러로 그리고 사진을 넘긴다', async () => {
+    mocks.fs = fakeFirestore({ 'posts/p1': photoDoc, ...photos });
     const res = await call('1');
     expect(res.status).toBe(200);
     expect(res.headers.get('content-type')).toBe('image/jpeg');
-    expect(Buffer.from(await res.arrayBuffer())).toEqual(jpeg);
+    expect(Buffer.from(await res.arrayBuffer())).toEqual(Buffer.from([0xff, 0xd8, 0xff, 0xd9]));
+    expect(lastRender()).toMatchObject({ layout: 'photo', photoJpeg: jpeg });
     expect(res.headers.get('cache-control')).toBe('private, max-age=0, no-store');
   });
 
-  test('사진 문서가 없으면 404이다', async () => {
+  test('사진 표지는 첫 사진, 사진 마무리는 마지막 사진을 쓴다', async () => {
+    mocks.fs = fakeFirestore({ 'posts/p1': photoDoc, ...photos });
+    await call('0');
+    expect(lastRender()).toMatchObject({ layout: 'photoCover', photoJpeg: jpeg });
+    await call('3');
+    expect(lastRender()).toMatchObject({ layout: 'photoClosing', photoJpeg: last });
+  });
+
+  test('사진 카드의 사진 문서가 없으면 404이다', async () => {
     mocks.fs = fakeFirestore({ 'posts/p1': photoDoc });
     expect((await call('2')).status).toBe(404);
   });
 
+  test('표지·마무리의 사진이 지워졌으면 사진 없이 그린다', async () => {
+    mocks.fs = fakeFirestore({ 'posts/p1': photoDoc });
+    expect((await call('0')).status).toBe(200);
+    expect(lastRender().photoJpeg).toBeUndefined();
+  });
+
   test('서명이 틀리면 사진도 403이다', async () => {
-    mocks.fs = fakeFirestore({
-      'posts/p1': photoDoc,
-      'events/e1/photos/ph1/blob/full': { data: jpeg },
-    });
+    mocks.fs = fakeFirestore({ 'posts/p1': photoDoc, ...photos });
     expect((await call('1', 'bad')).status).toBe(403);
   });
 });

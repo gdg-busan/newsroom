@@ -1,4 +1,5 @@
 export * from './api/post-repo';
+export * from './model/card-facts';
 export * from './model/card-layout';
 export * from './model/card-tokens';
 export * from './model/checks';
