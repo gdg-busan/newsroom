@@ -19,14 +19,16 @@ function Preview({ post, cardUrls }: { post: Post; cardUrls: string[] }) {
 afterEach(cleanup);
 
 const post = makePost();
-const urls = ['/c/0', '/c/1', '/c/2', '/c/3', '/c/4'];
+const urls = ['/c/0?sig=a', '/c/1?sig=a', '/c/2?sig=a', '/c/3?sig=a', '/c/4?sig=a'];
+// 글을 고치면 같은 주소여도 다시 받도록 저장 시각을 붙인다.
+const withV = (u: string) => `${u}&v=${encodeURIComponent(makePost().updatedAt ?? '')}`;
 
 test('카드마다 이미지 대체 텍스트와 번호가 붙은 받기 링크를 둔다', () => {
   render(<Preview post={post} cardUrls={urls} />);
   const items = within(screen.getByRole('list', { name: '카드 목록' })).getAllByRole('listitem');
   expect(items).toHaveLength(3);
   post.content?.instagram.slides.forEach((slide, i) => {
-    expect(within(items[i]).getByAltText(slide.alt)).toHaveAttribute('src', urls[i]);
+    expect(within(items[i]).getByAltText(slide.alt)).toHaveAttribute('src', withV(urls[i]));
     const link = screen.getByRole('link', { name: `${i + 1}번 카드 이미지 받기` });
     expect(link).toHaveAttribute('href', urls[i]);
     expect(link).toHaveAttribute('download');
@@ -105,7 +107,7 @@ test('게시 전 사진 카드는 카드 주소로 사진을 보인다', () => {
   render(<Preview post={makePost({ content: samplePhotoContent() })} cardUrls={urls} />);
   expect(screen.getAllByAltText('발표자가 화면 앞에서 설명하는 행사 사진')[0]).toHaveAttribute(
     'src',
-    urls[1],
+    withV(urls[1]),
   );
 });
 
@@ -117,7 +119,7 @@ test('게시 완료 글의 사진 카드는 이미지 대신 지운 사실과 �
   });
   render(<Preview post={posted} cardUrls={urls} />);
   const items = within(screen.getByRole('list', { name: '카드 목록' })).getAllByRole('listitem');
-  expect(within(items[0]).getByRole('img')).toHaveAttribute('src', urls[0]);
+  expect(within(items[0]).getByRole('img')).toHaveAttribute('src', withV(urls[0]));
   for (const i of [1, 2]) {
     expect(within(items[i]).queryByRole('img')).toBeNull();
     expect(within(items[i]).getByText('게시 후 사진을 지웠습니다')).toBeInTheDocument();

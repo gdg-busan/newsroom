@@ -128,6 +128,11 @@ batch.set(
   db.doc(`posts/${SEED.draftPostId}`),
   post({ stage: 'dayBefore', status: 'draft', usedFields: ['topic'], scheduledAt: null }),
 );
+// 카드 틀 바꾸기 E2E 전용 글. 다른 흐름이 건드리지 않는다.
+batch.set(
+  db.doc(`posts/${SEED.layoutPostId}`),
+  post({ stage: 'speakerCall', status: 'draft', usedFields: [], scheduledAt: null }),
+);
 batch.set(
   db.doc(`posts/${SEED.countdownPostId}`),
   post({ stage: 'countdown', countdownDay: 7, status: 'draft', usedFields: [], scheduledAt: null }),

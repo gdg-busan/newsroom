@@ -1,16 +1,38 @@
 'use client';
 
 import { type ReactNode, useState } from 'react';
-import { CAPTION_MAX, type PostContent, THREADS_MAX } from '@/entities/post';
+import {
+  allowedLayouts,
+  CAPTION_MAX,
+  type CardLayout,
+  type EventStage,
+  type PostContent,
+  type PostKind,
+  slideLayout,
+  THREADS_MAX,
+} from '@/entities/post';
 import { Button } from '@/shared/ui/button';
 import { ErrorText } from '@/shared/ui/error-text';
 import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
 import { Panel } from '@/shared/ui/panel';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select';
 import { Textarea } from '@/shared/ui/textarea';
 import { STATUS_STYLE } from '@/shared/ui/tokens';
 
+/** 고를 수 있는 틀의 이름. 사진 틀은 코드가 정하므로 고르지 않는다. */
+const LAYOUT_LABELS: Partial<Record<CardLayout, string>> = {
+  cover: '표지',
+  body: '본문',
+  info: '행사 정보',
+  dday: 'D-Day',
+  cta: '신청 안내',
+};
+
 type Props = {
+  /** 글 종류와 단계로 고를 수 있는 카드 틀이 정해진다. */
+  kind: PostKind;
+  stage?: EventStage | null;
   content: PostContent;
   /** 글이 마지막으로 저장된 시각. 바뀌면 다른 곳에서 고친 것이다. */
   updatedAt: string | null;
@@ -32,8 +54,49 @@ function Count({ id, n, max }: { id: string; n: number; max: number }) {
   );
 }
 
+function LayoutSelect({
+  n,
+  current,
+  allowed,
+  disabled,
+  onChange,
+}: {
+  n: number;
+  current: CardLayout;
+  allowed: CardLayout[];
+  disabled?: boolean;
+  onChange: (layout: CardLayout) => void;
+}) {
+  // 사진 글의 표지·마무리 카드는 사진 틀이라 바꾸지 않는다.
+  if (!LAYOUT_LABELS[current]) return null;
+  const options = allowed.includes(current) ? allowed : [...allowed, current];
+  return (
+    <div className="grid gap-1.5">
+      <Label htmlFor={`c${n - 1}-layout`}>카드 {n} 카드 틀</Label>
+      <Select value={current} disabled={disabled} onValueChange={(v) => onChange(v as CardLayout)}>
+        <SelectTrigger
+          id={`c${n - 1}-layout`}
+          className="w-full"
+          aria-label={`${n}번 카드 틀 ${LAYOUT_LABELS[current]}`}
+        >
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {options.map((l) => (
+            <SelectItem key={l} value={l}>
+              {LAYOUT_LABELS[l]}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  );
+}
+
 /** 「카드」(제목·본문·대체 텍스트)와 「본문」(캡션, 스레드 본문) 패널로 글을 고친다. */
 export function PostEditor({
+  kind,
+  stage,
   content,
   updatedAt,
   readOnly,
@@ -46,6 +109,8 @@ export function PostEditor({
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
   const { slides, caption } = draft.instagram;
+  const isPhotoPost = slides.some((s) => s.photo || s.layout === 'photoCover');
+  const allowed = allowedLayouts(kind, stage);
 
   // 저장된 글이 바뀌면 고치던 내용이 없을 때만(내 저장이 돌아온 경우 포함) 다시 채운다.
   const incoming = updatedAt !== synced.updatedAt;
@@ -112,6 +177,13 @@ export function PostEditor({
                   {/* 사진 카드는 대체 텍스트만 고친다. 사진을 빼거나 바꾸려면 행사의 후기 사진에서 고른 뒤 다시 만든다. */}
                   {!s.photo && (
                     <>
+                      <LayoutSelect
+                        n={i + 1}
+                        current={slideLayout(s, i, slides.length, isPhotoPost)}
+                        allowed={allowed}
+                        disabled={readOnly}
+                        onChange={(layout) => setSlide(i, { layout })}
+                      />
                       <div className="grid gap-1.5">
                         <Label htmlFor={`c${i}-title`}>카드 {i + 1} 제목</Label>
                         <Input

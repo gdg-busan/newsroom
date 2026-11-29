@@ -43,6 +43,8 @@ export function CardPreview({
   const slide = post.content?.instagram.slides[index];
   if (!slide) return null;
   const n = index + 1;
+  // 글이 바뀌면 같은 주소여도 다시 받도록 저장 시각을 붙인다. 서명은 `sig`만 본다.
+  const src = `${cardUrl}&v=${encodeURIComponent(post.updatedAt ?? '')}`;
   const removed = !!slide.photo && post.status === 'posted';
   return (
     <div className="grid content-start gap-2">
@@ -59,7 +61,7 @@ export function CardPreview({
       ) : (
         // biome-ignore lint/performance/noImgElement: 서명된 카드 주소를 그대로 보여 준다
         <img
-          src={cardUrl}
+          src={src}
           alt={slide.alt}
           width={1080}
           height={1350}
