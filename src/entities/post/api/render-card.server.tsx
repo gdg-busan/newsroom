@@ -14,13 +14,9 @@ const dataUrl = (buf: Buffer) => `data:image/png;base64,${buf.toString('base64')
 // 글꼴과 로고는 서버 인스턴스마다 한 번만 읽는다. 실패하면 다음 요청에서 다시 읽는다.
 let assets: ReturnType<typeof loadAssets> | undefined;
 async function loadAssets() {
-  const [regular, bold, lockup, mark] = await Promise.all([
+  const [regular, bold, mark] = await Promise.all([
     read('fonts/Pretendard-Regular.otf'),
     read('fonts/Pretendard-Bold.otf'),
-    // 락업 파일은 둘레 여백이 넓어 투명한 가장자리를 잘라 글자를 키운다.
-    read('brand/gdg-busan-lockup.png').then((b) =>
-      sharp(b).trim().png().toBuffer({ resolveWithObject: true }),
-    ),
     read('brand/gdg-busan-mark.png'),
   ]);
   return {
@@ -28,11 +24,7 @@ async function loadAssets() {
       { name: 'Pretendard', data: regular, weight: 400 as const },
       { name: 'Pretendard', data: bold, weight: 700 as const },
     ],
-    logo: {
-      lockup: dataUrl(lockup.data),
-      lockupRatio: lockup.info.height / lockup.info.width,
-      mark: dataUrl(mark),
-    },
+    logo: { mark: dataUrl(mark) },
   };
 }
 
