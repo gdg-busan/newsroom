@@ -1,13 +1,13 @@
 'use client';
 
-import type { MeetingCalendar } from '@/entities/meeting';
+import type { MEETING_DURATIONS, MeetingCalendar } from '@/entities/meeting';
 import { getIdTokenOrThrow } from '@/shared/lib/id-token';
 
 export type CreateMeetingInput = {
   eventId: string | null;
   title: string;
   heldAt: string;
-  durationMinutes: number;
+  durationMinutes: (typeof MEETING_DURATIONS)[number];
   attendees: string[];
   sendInvite: boolean;
 };

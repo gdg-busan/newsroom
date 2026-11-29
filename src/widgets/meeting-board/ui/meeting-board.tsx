@@ -17,6 +17,7 @@ import { useOperator } from '@/features/auth';
 import { saveEvent } from '@/features/edit-event';
 import { BlockEditor, TaskFollowUp } from '@/features/edit-meeting';
 import { ExtractionPanel, type FieldProposal } from '@/features/extract-meeting';
+import { InviteStatus } from '@/features/schedule-meeting';
 import { seoulDateLine, seoulTime } from '@/shared/lib/date';
 import { useFirestoreQuery } from '@/shared/lib/query';
 import { Button } from '@/shared/ui/button';
@@ -124,6 +125,7 @@ export function MeetingBoard({ id }: { id: string }) {
           </time>
         </p>
         <h1>{current.title}</h1>
+        <InviteStatus meeting={current} />
       </div>
       {addError && <ErrorText role="alert">{addError}</ErrorText>}
       {SECTION_KEYS.map((key) => (

@@ -18,6 +18,7 @@ const SCREEN_LIST: { name: string; path: string; h1?: string | RegExp }[] = [
   { name: 'event-detail', path: `/events/${SEED.eventId}` },
   { name: 'meetings', path: '/meetings', h1: '회의' },
   { name: 'meeting', path: `/meetings/${SEED.meetingId}` },
+  { name: 'meeting-new', path: '/meetings/new?date=2026-12-03', h1: '새 회의' },
   { name: 'calendar', path: '/calendar', h1: '달력' },
   { name: 'settings', path: '/settings', h1: '설정' },
   { name: 'not-found', path: '/없는/주소', h1: '찾을 수 없는 화면입니다' },

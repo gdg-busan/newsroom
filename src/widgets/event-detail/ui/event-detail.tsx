@@ -212,6 +212,16 @@ export function EventDetail({ id }: { id: string }) {
                     {stamp(m.heldAt)}
                   </time>
                   <Link href={`/meetings/${m.id}`}>{m.title}</Link>
+                  {m.calendar?.status === 'created' && m.calendar.meetUrl && (
+                    <a
+                      href={m.calendar.meetUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-[13px]"
+                    >
+                      Meet
+                    </a>
+                  )}
                 </li>
               ))}
             </ul>
