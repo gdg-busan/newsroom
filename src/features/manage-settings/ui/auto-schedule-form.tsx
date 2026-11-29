@@ -256,7 +256,7 @@ export function AutoScheduleForm({
           <Input
             id={`${uid}-time`}
             type="time"
-            className="max-w-32"
+            className="w-fit"
             value={draft.publishTime}
             {...field('publishTime')}
             onChange={(e) => edit({ ...draft, publishTime: e.target.value })}

@@ -60,7 +60,27 @@ test('왼쪽 메뉴로 하위 화면 4개를 오가고 현재 항목을 표시�
   );
   expect(within(nav).getByRole('link', { name: '운영진' })).not.toHaveAttribute('aria-current');
   expect(screen.getByRole('heading', { level: 2, name: '글 품질' })).toBeInTheDocument();
-  expect(panelTitles()).toEqual(['문체 샘플', '금지 표현', '소식 출처', '입력 제한']);
+  expect(panelTitles()).toEqual([
+    '기본 문체 기준',
+    '문체 샘플',
+    '금지 표현',
+    '소식 출처',
+    '입력 제한',
+  ]);
+});
+
+test('글 품질 맨 위에 기본 문체 기준을 읽기 전용으로 보인다', () => {
+  render(<SettingsPage section="quality" />);
+  const panel = screen.getByRole('region', { name: '기본 문체 기준' });
+  expect(
+    within(panel).getByText(
+      'AI가 글을 쓰고 검사할 때 따르는 기준입니다. 바꾸려면 개발 담당에게 알려 주세요.',
+    ),
+  ).toBeInTheDocument();
+  expect(within(panel).getByRole('heading', { level: 4, name: '피할 표현' })).toBeInTheDocument();
+  expect(within(panel).getAllByRole('listitem').length).toBeGreaterThan(0);
+  expect(within(panel).queryByRole('textbox')).not.toBeInTheDocument();
+  expect(panel.querySelector('input, textarea, select, [contenteditable]')).toBeNull();
 });
 
 test.each([
