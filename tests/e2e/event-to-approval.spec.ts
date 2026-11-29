@@ -25,8 +25,8 @@ test('행사 날짜를 바꾸면 승인 글이 재확인 필요가 되고, 다�
   await expect(date).toHaveValue('2026-12-12');
   // 시드의 날짜는 이미 확정이다.
   await expect(page.getByRole('button', { name: '날짜 확정 취소' })).toBeVisible();
-  // 저장 바는 화면 맨 끝에 있어 행사 상세의 다른 구역을 모두 지나야 닿는다.
-  await tabTo(page, page.getByRole('button', { name: '저장', exact: true }), 300);
+  // 저장 바는 화면 맨 끝에 있다. 숨은 탭은 Tab 순서에 들지 않아 개요 탭 다음에 닿는다.
+  await tabTo(page, page.getByRole('button', { name: '저장', exact: true }));
   await page.keyboard.press('Space');
   await expect(page.getByRole('status').filter({ hasText: '게시글' })).toHaveText(
     '게시글 1건이 재확인 필요로 바뀌었습니다',

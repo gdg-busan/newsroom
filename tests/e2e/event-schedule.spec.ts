@@ -68,6 +68,8 @@ test('자동 일정 표에서 지남·확정 필요를 보고, 단계를 켜고 
   await loginAs(page, SEED.operator);
   await expect(page).toHaveURL(/\/$/);
   await page.goto(`/events/${EVENT_ID}`);
+  await page.getByRole('tab', { name: /일정·글/ }).click();
+  await expect(page).toHaveURL(/\?tab=posts$/);
 
   const row = (name: string) =>
     page.getByRole('row').filter({ has: page.getByRole('rowheader', { name }) });

@@ -17,13 +17,23 @@ vi.mock('@/shared/lib/query', () => ({
   useFirestoreQuery: (key: unknown[]) => ({
     isPending: false,
     isError: false,
-    data: key[0] === 'meetings' ? [] : key[0] === 'surveys' ? makeSurvey({ themes }) : event,
+    data:
+      key[0] === 'meetings' || key[0] === 'posts'
+        ? []
+        : key[0] === 'surveys'
+          ? makeSurvey({ themes })
+          : key[0] === 'settings'
+            ? null
+            : event,
   }),
 }));
 vi.mock('@tanstack/react-query', () => ({
   useQuery: () => ({ isPending: false, isError: false, data: undefined }),
 }));
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+}));
 vi.mock('@/shared/lib/google', () => ({
   useGoogleConnection: () => ({ data: { connected: true, canReadSheets: true } }),
 }));

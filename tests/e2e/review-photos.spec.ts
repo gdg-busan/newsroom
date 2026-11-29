@@ -52,7 +52,7 @@ test('사진을 줄여 올리고 키보드로 고르고 순서를 바꾸며, 사
 }) => {
   mkdirSync(OUT, { recursive: true });
   await loginAs(page, SEED.operator);
-  await page.goto(`/events/${EVENT_ID}`);
+  await page.goto(`/events/${EVENT_ID}?tab=review`);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('사진 시험 행사 (예시)');
 
   await page.locator('input[type="file"][accept="image/*"]').setInputFiles([

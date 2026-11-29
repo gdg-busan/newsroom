@@ -35,7 +35,8 @@ test.describe('운영진 화면', () => {
     },
     {
       name: '행사 상세',
-      path: `/events/${SEED.eventId}`,
+      // 티켓타코·게시글 표가 있는 「일정·글」 탭을 본다.
+      path: `/events/${SEED.eventId}?tab=posts`,
       ready: async (p) => {
         await expect(p.getByLabel('행사 제목')).toHaveValue('Builder Day 부산 (예시)');
         // 서버 경로가 에뮬레이터 ID 토큰을 받아들이고, 키가 없으니 티켓타코 연동은 꺼진다.
