@@ -295,3 +295,21 @@ test('형식이 맞지 않는 글은 건너뛰고 실패로 센다', async () =>
   const t = setup({ posts: [due()], invalid: 1 });
   expect(await runPublish(t.deps, NOW)).toEqual({ published: 1, failed: 1 });
 });
+
+test.each([3, 5, 15])(
+  '%i일 뒤 예약은 예정일 전에는 대기하고 지연된 회차에서 한 번 게시한다',
+  async (days) => {
+    const scheduled = new Date(NOW);
+    scheduled.setUTCDate(scheduled.getUTCDate() + days);
+    const delayed = new Date(scheduled.getTime() + 5 * 60 * 1000);
+    const t = setup({
+      posts: [due({ scheduledAt: scheduled.toISOString() })],
+      clock: () => delayed,
+    });
+    expect(await runPublish(t.deps, NOW)).toEqual({ published: 0, failed: 0 });
+    expect(await runPublish(t.deps, delayed)).toEqual({ published: 1, failed: 0 });
+    expect(await runPublish(t.deps, delayed)).toEqual({ published: 0, failed: 0 });
+    expect(t.igCalls).toHaveLength(1);
+    expect(t.thCalls).toHaveLength(1);
+  },
+);

@@ -1,3 +1,9 @@
+packages:
+  - functions
+
+# Cloud Build는 functions 폴더만 설치하므로 배포 단위마다 잠금 파일을 둔다.
+sharedWorkspaceLockfile: false
+
 onlyBuiltDependencies:
   - esbuild
   - lefthook

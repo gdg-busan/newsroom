@@ -1,4 +1,4 @@
-// 사용: pnpm tsx scripts/publish-due.ts   (GitHub Actions `publish.yml`이 15분마다 부른다)
+// 사용: pnpm tsx scripts/publish-due.ts   (GitHub Actions `publish.yml`의 수동 실행용)
 import { defaultPublishDeps, runPublish } from '@/features/publish-post/api/run-publish.server';
 import { appBaseUrl } from '@/shared/config/env.server';
 import { cardUrl } from '@/shared/lib/cards/sign.server';

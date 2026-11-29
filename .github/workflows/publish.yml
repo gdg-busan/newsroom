@@ -1,8 +1,6 @@
 name: Publish
 
 on:
-  schedule:
-    - cron: "*/15 * * * *" # 15분마다. 예약 일시 뒤 첫 실행에 올린다
   workflow_dispatch:
 
 permissions:

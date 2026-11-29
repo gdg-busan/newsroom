@@ -1,0 +1,3 @@
+# Cloud Build는 이 폴더만 설치한다. 루트와 동일한 firebase-admin 호환 버전을 쓴다.
+overrides:
+  jwks-rsa: 3.2.2
