@@ -211,7 +211,14 @@ export function runChecks(
     ctx.sources.length > 0 && !ctx.sources.some((s) => urls.includes(normalizeUrl(s)));
   return [
     ...findBannedPhrases(text, ctx.bannedPhrases).map((p) => `금지 표현 「${p}」를 썼습니다`),
-    ...findFactMismatches(text, ctx.info, ctx.sources, ctx.material, ctx.memo),
+    // 재료에 적힌 링크(후기 앨범 링크)도 근거로 받는다.
+    ...findFactMismatches(
+      text,
+      ctx.info,
+      [...ctx.sources, ...extractUrls(ctx.material)],
+      ctx.material,
+      ctx.memo,
+    ),
     ...findUnknownContacts(
       text,
       [...Object.values(ctx.info), ctx.material, ctx.memo ?? '', ...ctx.sources].join('\n'),

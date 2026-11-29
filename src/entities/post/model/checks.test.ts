@@ -310,3 +310,18 @@ test('사진 슬라이드의 대체 텍스트가 비면 잡는다', () => {
   c.instagram.slides[1].alt = '';
   expect(findMissingAlt(c)).toEqual(['카드 2의 대체 텍스트가 10자보다 짧습니다']);
 });
+
+test('재료에 적힌 링크(후기 앨범 링크)는 글에 써도 되고, 재료에 없는 링크는 여전히 문제다', () => {
+  const ctx = {
+    info: {},
+    sources: [],
+    operatorMemo: '',
+    material: '앨범 링크: https://photos.example.com/a',
+    bannedPhrases: [],
+  };
+  const c = sampleContent();
+  c.threads.text = '사진은 https://photos.example.com/a 에서 볼 수 있어요';
+  expect(runChecks(c, ctx).filter((i) => i.includes('링크'))).toEqual([]);
+  c.threads.text = '사진은 https://photos.example.com/b 에서';
+  expect(runChecks(c, ctx).filter((i) => i.includes('링크'))).toHaveLength(1);
+});

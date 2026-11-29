@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import type { Firestore, Transaction } from 'firebase-admin/firestore';
 import { confirmedPublicInfo, type Event, eventSchema } from '@/entities/event';
-import { type Post, postSchema } from '@/entities/post';
+import { type Post, photoRefsOf, postSchema, type SlidePhoto } from '@/entities/post';
+import { deletePhotosAdmin } from '@/entities/review-photo/api/photo-repo.server';
 import { nowSeoulIso } from '@/shared/lib/date';
 import { type ChannelPublish, META_EXPIRED_MESSAGE, type MetaPlatform } from '@/shared/lib/meta';
 import {
@@ -74,6 +75,8 @@ export type PublishDeps = Clients & {
   appBaseUrl(): string;
   /** 지금 시각. 잠금은 글을 잡는 순간부터 센다. */
   clock(): Date;
+  /** 게시 완료된 글의 후기 사진을 지운다. Meta는 컨테이너를 만들 때 이미지를 가져가므로 게시 뒤에 지워도 된다. */
+  deletePhotos(refs: SlidePhoto[]): Promise<void>;
   newRunId(): string;
   /** 글 id·채널·단계·오류 코드만 받는다. */
   log(entry: {
@@ -165,6 +168,24 @@ async function publishPost(
 }
 
 /**
+ * 게시 완료된 글의 사진을 지운다. 실패해도 게시 결과는 바꾸지 않고, 남은 사진은 매일 정리 작업이 지운다.
+ * 실패했거나 다시 시도하는 글은 카드 경로가 사진을 다시 읽으므로 여기서 지우지 않는다.
+ */
+async function deletePostedPhotos(deps: PublishDeps, post: Post): Promise<void> {
+  const refs = photoRefsOf(post.content);
+  if (!refs.length) return;
+  try {
+    await deps.deletePhotos(refs);
+  } catch (e) {
+    deps.log({
+      postId: post.id,
+      step: 'deletePhotos',
+      code: e instanceof Error ? e.name : 'unknown',
+    });
+  }
+}
+
+/**
  * 예약 시각이 지난 자동 발행 글을 하나씩 잡아 올린다. 채널별 진행 상태는 단계마다 저장하므로
  * 중간에 멈춰도 다음 실행이 이어 간다. 한 글이 실패해도 나머지 글은 계속한다.
  */
@@ -185,7 +206,10 @@ export async function runPublish(
       if (!post) continue;
       await publishPost(deps, post, runId, connection, now);
       const outcome = await deps.repo.finish(id, runId);
-      if (outcome === 'posted') published += 1;
+      if (outcome === 'posted') {
+        published += 1;
+        await deletePostedPhotos(deps, post);
+      }
       if (outcome === 'failed') failed += 1;
     } catch (e) {
       if (e instanceof PublishAbortError) {
@@ -287,5 +311,6 @@ export function defaultPublishDeps(
     clock: () => new Date(),
     newRunId: randomUUID,
     log: (e) => console.error('publish', e),
+    deletePhotos: (refs) => deletePhotosAdmin(db, refs),
   };
 }

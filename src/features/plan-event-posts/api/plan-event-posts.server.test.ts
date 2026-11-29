@@ -56,3 +56,18 @@ test('요청 사이에 다른 쪽이 먼저 만들었으면 건너뛴 것으로 
   const out = await planEventPosts(d, '2027-01-20');
   expect(out).toEqual({ requested: [], skipped: { e1__countdown_d7: 'exists' } });
 });
+
+test('앨범 링크가 있는데 고른 사진이 없으면 후기를 요청하지 않고 사진을 기다린다', async () => {
+  const withAlbum = {
+    ...event,
+    retro: '회고',
+    review: { albumUrl: 'https://photos.example.com/a', sheetUrl: '' },
+  };
+  const waiting = { ...deps([withAlbum]), listPhotos: async () => [{ selectedOrder: null }] };
+  const out = await planEventPosts(waiting, '2027-01-30');
+  expect(out.requested).not.toContain('e1__review');
+  expect(out.skipped.e1__review).toBe('needsConfirm');
+
+  const ready = { ...deps([withAlbum]), listPhotos: async () => [{ selectedOrder: 1 }] };
+  expect((await planEventPosts(ready, '2027-01-30')).requested).toContain('e1__review');
+});

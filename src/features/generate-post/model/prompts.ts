@@ -1,5 +1,5 @@
 import { formatPublicInfo, type PublicFieldKey } from '@/entities/event';
-import { POST_KIND_LABELS, type PostKind } from '@/entities/post';
+import { POST_KIND_LABELS, type PostKind, type SlidePhoto } from '@/entities/post';
 import type { StyleSample } from '@/entities/style-sample';
 import {
   FACT_RULES,
@@ -24,6 +24,8 @@ export type PromptInput = {
   memo?: string;
   /** 운영진의 추가 지시(톤, 강조점). */
   instruction?: string;
+  /** 후기 글에 고른 사진(고른 순서). 있으면 표지·사진 대체 텍스트·마무리 형식으로 받는다. */
+  photos?: { ref: SlidePhoto; jpegBase64: string }[];
 };
 
 const KIND_RULES = {
@@ -37,7 +39,8 @@ const KIND_RULES = {
   - 전날 안내: 시간·장소·준비물입니다.
   - 회고: 회고와 만족도 요약입니다. 다음 행사에서 바꿀 점이 있으면 씁니다.
 - 날짜·시각·장소·신청 링크는 <event_info>의 값을 그대로 옮깁니다. 바꿔 쓰거나 추측하지 않습니다.
-- 스레드 글에는 신청 링크를 넣습니다(회고는 빼도 됩니다).`,
+- 스레드 글에는 신청 링크를 넣습니다(회고는 빼도 됩니다).
+- 회고 단계에서 <material>에 앨범 링크가 있으면 스레드 글에 앨범 링크를 넣습니다.`,
   news: `## 기술 소식 글
 - 순서는 「무엇이 바뀌었나 → 개발자에게 왜 중요한가 → 이번 주에 해볼 것 하나」입니다.
 - 모든 주장은 <material>과 <sources>의 원문에 근거가 있어야 합니다. 원문에 없는 기능·수치·일정은 쓰지 않습니다.
@@ -69,8 +72,15 @@ ${FACT_RULES}
 
 ${FORMAT_RULES}
 
-${KIND_RULES[input.kind]}`;
+${KIND_RULES[input.kind]}${input.photos?.length ? `\n\n${PHOTO_RULES}` : ''}`;
 }
+
+const PHOTO_RULES = `## 사진 후기 글
+- 첨부한 사진은 운영진이 고른 순서대로입니다. 캐러셀은 글자 표지 → 사진 → 글자 마무리 순서로 올라갑니다.
+- cover는 표지 카드, closing은 마무리 카드입니다. 둘 다 제목·본문·대체 텍스트를 씁니다.
+- photoAlts에는 첨부한 사진마다 대체 텍스트를 첨부한 순서대로 하나씩 씁니다. 개수는 사진 수와 같아야 합니다.
+- 대체 텍스트는 사진에 보이는 것만 씁니다. 분위기나 감정을 짐작해 더하지 않습니다.
+- 사진 속 인물 이름을 짐작해 쓰지 않습니다. 이름은 <material>에 있어도 사진 속 누구인지 단정하지 않습니다.`;
 
 function materialBlock(input: PromptInput): string {
   return [
@@ -85,7 +95,11 @@ function materialBlock(input: PromptInput): string {
 }
 
 export function draftPrompt(input: PromptInput): string {
-  return `${materialBlock(input)}\n\n위 재료로 인스타그램 캐러셀과 스레드 글 초안을 씁니다.`;
+  const n = input.photos?.length;
+  const photos = n
+    ? `\n\n사진 ${n}장을 첨부했습니다. 표지·마무리 카드, 사진 ${n}장의 대체 텍스트, 캡션, 스레드 글을 씁니다.`
+    : '';
+  return `${materialBlock(input)}\n\n위 재료로 인스타그램 캐러셀과 스레드 글 초안을 씁니다.${photos}`;
 }
 
 export function reviewPrompt(input: PromptInput, draft: unknown): string {

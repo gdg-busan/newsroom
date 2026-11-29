@@ -3,10 +3,12 @@ import {
   type Post,
   type PostAction,
   type PostContent,
+  photoRefsOf,
   runChecks,
   transition,
   updatePostIfUnchanged,
 } from '@/entities/post';
+import { deletePhotos } from '@/entities/review-photo';
 
 /** 동작이 바꾸는 필드만 고른다. 나머지(글 내용 등)는 다른 사람이 고쳤을 수 있으므로 건드리지 않는다. */
 const FIELDS = {
@@ -41,6 +43,23 @@ export async function applyPostAction(post: Post, action: PostAction): Promise<v
   await updatePostIfUnchanged(post.id, post.updatedAt, (fresh) =>
     pick(transition(fresh, action), action.type),
   );
+  // 저장은 본 글(`updatedAt`)이 그대로일 때만 되므로 본 글의 사진이 게시한 글의 사진이다.
+  if (action.type === 'markPosted') await deletePostedPhotos(post);
+}
+
+/** 직접 올린 글의 사진을 지운다. 실패해도 게시 완료 기록은 그대로 두고, 남은 사진은 매일 정리 작업이 지운다. */
+async function deletePostedPhotos(post: Post): Promise<void> {
+  const refs = photoRefsOf(post.content);
+  if (!refs.length) return;
+  try {
+    await deletePhotos(refs);
+  } catch (e) {
+    console.error(
+      '게시한 글의 사진을 지우지 못했습니다',
+      post.id,
+      e instanceof Error ? e.name : 'unknown',
+    );
+  }
 }
 
 /** 고친 글을 현재 메모와 금지 표현으로 다시 검사해 초안으로 저장한다. 금지 표현이 비어 있으면 생성과 같이 기본 목록을 쓴다. */

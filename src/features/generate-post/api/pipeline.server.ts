@@ -1,5 +1,11 @@
 import { z } from 'zod';
-import { generatedContentSchema, type PostContent, runChecks } from '@/entities/post';
+import {
+  assemblePhotoContent,
+  generatedContentSchema,
+  generatedPhotoContentSchema,
+  type PostContent,
+  runChecks,
+} from '@/entities/post';
 import type { ClaudeCaller } from '@/shared/lib/claude/client.server';
 import {
   draftPrompt,
@@ -15,15 +21,22 @@ const reviewSchema = z.object({
   problems: z.array(z.object({ quote: z.string(), problem: z.string(), fix: z.string() })),
 });
 
-/** 초안 → 자체 검토 → 다시 쓰기 → 검사. 검사에 걸리면 한 번 더 다시 쓰고 남은 문제는 issues로 돌려준다. */
+/**
+ * 초안 → 자체 검토 → 다시 쓰기 → 검사. 검사에 걸리면 한 번 더 다시 쓰고 남은 문제는 issues로 돌려준다.
+ * 사진(`input.photos`)이 있으면 Claude는 사진 글 형식(표지·사진 대체 텍스트·마무리)으로 쓰고,
+ * 사진 카드는 고른 순서대로 매번 조립해 검사한다.
+ */
 export async function generatePost(
   caller: ClaudeCaller,
   input: GenerateInput,
 ): Promise<{ content: PostContent; issues: string[] }> {
   const system = systemPrompt(input);
   const kind = input.kind === 'news' ? 'news' : 'eventPost';
+  const images = input.photos?.length
+    ? input.photos.map((p) => ({ mediaType: 'image/jpeg' as const, data: p.jpegBase64 }))
+    : undefined;
   const ask = <T>(prompt: string, schema: z.ZodType<T>) =>
-    caller.structured({ kind, system, prompt, schema, effort: 'high' });
+    caller.structured({ kind, system, prompt, schema, effort: 'high', images });
   const check = (c: PostContent) =>
     runChecks(c, {
       info: input.info,
@@ -33,21 +46,28 @@ export async function generatePost(
       memo: input.memo,
       bannedPhrases: input.bannedPhrases,
     });
+  // 사진 글은 Claude가 쓴 형식(초안)으로 주고받고, 검사와 결과는 조립한 글로 한다.
+  const write = async <D>(schema: z.ZodType<D>, assemble: (d: D) => PostContent) => {
+    const draft = await ask(draftPrompt(input), schema);
+    const { problems } = await ask(reviewPrompt(input, draft), reviewSchema);
+    let written = await ask(
+      rewritePrompt(
+        input,
+        draft,
+        problems.map((p) => `「${p.quote}」: ${p.problem} → ${p.fix}`),
+      ),
+      schema,
+    );
+    let issues = check(assemble(written));
+    if (issues.length) {
+      written = await ask(rewritePrompt(input, written, issues), schema);
+      issues = check(assemble(written));
+    }
+    return { content: assemble(written), issues };
+  };
 
-  const draft = await ask(draftPrompt(input), generatedContentSchema);
-  const { problems } = await ask(reviewPrompt(input, draft), reviewSchema);
-  let content = await ask(
-    rewritePrompt(
-      input,
-      draft,
-      problems.map((p) => `「${p.quote}」: ${p.problem} → ${p.fix}`),
-    ),
-    generatedContentSchema,
-  );
-  let issues = check(content);
-  if (issues.length) {
-    content = await ask(rewritePrompt(input, content, issues), generatedContentSchema);
-    issues = check(content);
-  }
-  return { content, issues };
+  const photos = input.photos?.map((p) => p.ref) ?? [];
+  return photos.length
+    ? write(generatedPhotoContentSchema, (d) => assemblePhotoContent(d, photos))
+    : write(generatedContentSchema, (d) => d);
 }

@@ -90,6 +90,14 @@ describe('computeSchedule', () => {
     expect(row(computeSchedule(e, auto, '2027-01-30'), 'review')?.state).toBe('needsConfirm');
   });
 
+  test('사진을 기다리면 회고가 있어도 후기는 확정 필요이고, 아니면 지금처럼 곧 생성이다', () => {
+    const rows = (awaitingPhotos?: boolean) =>
+      computeSchedule(event(), auto, '2027-01-30', new Set(), { awaitingPhotos });
+    expect(row(rows(true), 'review')?.state).toBe('needsConfirm');
+    expect(row(rows(true), 'dayBefore')?.state).not.toBe('needsConfirm');
+    expect(row(rows(), 'review')?.state).toBe('due');
+  });
+
   test('글이 있으면 글 있음이고 카운트다운은 D-값마다 따로 본다', () => {
     const rows = computeSchedule(event(), auto, '2027-01-20', new Set(['e1__countdown_d7']));
     expect(row(rows, 'countdown', 7)).toMatchObject({

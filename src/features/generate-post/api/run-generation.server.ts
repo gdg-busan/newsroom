@@ -1,6 +1,14 @@
 import type { Firestore } from 'firebase-admin/firestore';
+import sharp from 'sharp';
 import { eventSchema } from '@/entities/event';
 import { isMemoKind, POST_KIND_LABELS, type Post, postSchema, stageLabel } from '@/entities/post';
+import { selectedPhotos } from '@/entities/review-photo';
+import {
+  deletePhotosAdmin,
+  listEventPhotos,
+  markPhotosUsed,
+  readPhotoJpeg,
+} from '@/entities/review-photo/api/photo-repo.server';
 import {
   BudgetExceededError,
   type ClaudeCaller,
@@ -11,7 +19,7 @@ import {
 import { nowSeoulIso } from '@/shared/lib/date';
 import { buildEventMaterial } from '../model/material';
 import { loadGenerationContext } from './load-context.server';
-import { generatePost } from './pipeline.server';
+import { type GenerateInput, generatePost } from './pipeline.server';
 
 /** 소식 작업의 결과. `collect-news`의 `runWeeklyNews`가 돌려주는 값 중 「새 글」 요청에서 나오는 것. */
 type NewsResult = 'created' | 'skipped-budget' | 'skipped-no-topic';
@@ -45,6 +53,47 @@ function reasonOf(e: unknown): string | null {
     return REASONS.format;
   }
   return null;
+}
+
+/** Claude에 넘기는 사진 폭. 원본(1080px)을 줄여 토큰을 아낀다. */
+const PHOTO_PROMPT_WIDTH = 540;
+
+/**
+ * 후기 글에 쓸 사진을 고른 순서대로 준비한다. 고른 사진에 이 글을 적고, 어느 글에도 쓰이지 않거나
+ * 이 글에서 뺀 사진은 지운다(명세 §5 「지우기」). 고른 사진이 없으면 아무것도 지우지 않고 `undefined`.
+ * 고른 사진은 8장까지라 표지·마무리를 더해 10장이다. 미확인: Instagram 캐러셀 최대 10장(문서 기준)
+ */
+async function prepareReviewPhotos(
+  db: Firestore,
+  postId: string,
+  eventId: string,
+): Promise<GenerateInput['photos']> {
+  const all = await listEventPhotos(db, eventId);
+  const selected = selectedPhotos(all);
+  if (!selected.length) return undefined;
+  const ref = (photoId: string) => ({ eventId, photoId });
+  await markPhotosUsed(
+    db,
+    selected.map((p) => ref(p.id)),
+    postId,
+  );
+  await deletePhotosAdmin(
+    db,
+    all
+      .filter((p) => p.selectedOrder === null && (!p.usedByPostId || p.usedByPostId === postId))
+      .map((p) => ref(p.id)),
+  );
+  const photos: NonNullable<GenerateInput['photos']> = [];
+  for (const p of selected) {
+    const jpeg = await readPhotoJpeg(db, ref(p.id));
+    if (!jpeg) {
+      console.error('사진 원본이 없어 건너뜁니다', p.id);
+      continue;
+    }
+    const small = await sharp(jpeg).resize({ width: PHOTO_PROMPT_WIDTH }).jpeg().toBuffer();
+    photos.push({ ref: ref(p.id), jpegBase64: small.toString('base64') });
+  }
+  return photos.length ? photos : undefined;
 }
 
 /**
@@ -122,6 +171,8 @@ export async function runGeneration(postId: string, { db, caller, runNews }: Dep
     if (!eventSnap.exists) throw new Error('행사를 찾을 수 없습니다');
     const event = eventSchema.parse({ ...eventSnap.data(), id: eventSnap.id });
     const { material, info, usedFields } = buildEventMaterial(event, post.stage, post.countdownDay);
+    const photos =
+      post.stage === 'review' ? await prepareReviewPhotos(db, postId, post.eventId) : undefined;
     const { content, issues } = await generatePost(caller, {
       kind: 'event',
       stageOrTopic: stageLabel(post.stage, post.countdownDay),
@@ -132,6 +183,7 @@ export async function runGeneration(postId: string, { db, caller, runNews }: Dep
       instruction: post.instruction,
       styleSamples,
       bannedPhrases,
+      ...(photos && { photos }),
     });
     await saveDraft({
       content,

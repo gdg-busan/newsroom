@@ -26,6 +26,7 @@ import {
   stageLabel,
   subscribePosts,
 } from '@/entities/post';
+import { type ReviewPhoto, subscribePhotos } from '@/entities/review-photo';
 import {
   COUNTDOWN_MAX_ITEMS,
   effectiveAutoSchedule,
@@ -44,6 +45,7 @@ import { Skeleton } from '@/shared/ui/skeleton';
 import { StatusTag } from '@/shared/ui/status-tag';
 import { Textarea } from '@/shared/ui/textarea';
 import type { StatusTone } from '@/shared/ui/tokens';
+import { awaitingPhotos } from '../model/awaiting-photos';
 
 const STATE_TAGS: Record<Exclude<ScheduleState, 'exists'>, { label: string; tone: StatusTone }> = {
   planned: { label: '예정', tone: 'draft' },
@@ -84,6 +86,11 @@ export function ScheduleTable({
   const posts = useFirestoreQuery<Post[]>(['posts', { eventId: event.id }], (onData, onError) =>
     subscribePosts({ eventId: event.id }, onData, onError),
   );
+  // 사진 격자(`ReviewPhotoGrid`)와 같은 키라 같은 화면에서 캐시를 함께 쓴다.
+  const photos = useFirestoreQuery<ReviewPhoto[]>(
+    ['events', event.id, 'photos'],
+    (onData, onError) => subscribePhotos(event.id, onData, onError),
+  );
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
@@ -94,14 +101,17 @@ export function ScheduleTable({
 
   if (settings.isError || posts.isError)
     return <ErrorText role="alert">게시글을 불러오지 못했습니다.</ErrorText>;
-  if (settings.isPending || posts.isPending) return <Skeleton lines={6} />;
+  if (settings.isPending || posts.isPending || photos.isPending) return <Skeleton lines={6} />;
 
   const auto = effectiveAutoSchedule(settings.data);
   const { memoMaxChars } = effectiveLimits(settings.data);
   const today = seoulToday();
   const now = Date.now();
   const byId = new Map(posts.data.map((p) => [p.id, p]));
-  const rows = computeSchedule(event, auto, today, new Set(byId.keys()));
+  // 사진을 읽지 못하면 사진을 기다리지 않는 것으로 본다. 사진 격자가 오류를 따로 보인다.
+  const rows = computeSchedule(event, auto, today, new Set(byId.keys()), {
+    awaitingPhotos: !!photos.data && awaitingPhotos(event, photos.data),
+  });
   const label = (r: RowKey) => stageLabel(r.stage, r.day);
   const countdownDays = rows.flatMap((r) => (r.stage === 'countdown' && r.day ? [r.day] : []));
 

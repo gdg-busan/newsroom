@@ -4,9 +4,14 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { initialSchedule, makeEvent, setRowDueDate } from '@/entities/event';
 import { makePost, type Post } from '@/entities/post';
+import { makeReviewPhoto } from '@/entities/review-photo';
 import { DEFAULT_AUTO_SCHEDULE } from '@/entities/settings';
 
-const data = vi.hoisted(() => ({ saved: [] as unknown[][], posts: [] as unknown[] }));
+const data = vi.hoisted(() => ({
+  saved: [] as unknown[][],
+  posts: [] as unknown[],
+  photos: [] as unknown[],
+}));
 vi.mock('@/entities/event', async (orig) => ({
   ...(await orig<typeof import('@/entities/event')>()),
   saveSchedule: async (...args: unknown[]) => void data.saved.push(args),
@@ -15,6 +20,13 @@ vi.mock('@/entities/post', async (orig) => ({
   ...(await orig<typeof import('@/entities/post')>()),
   subscribePosts: (_f: unknown, onData: (p: unknown[]) => void) => {
     setTimeout(() => onData(data.posts));
+    return () => {};
+  },
+}));
+vi.mock('@/entities/review-photo', async (orig) => ({
+  ...(await orig<typeof import('@/entities/review-photo')>()),
+  subscribePhotos: (_e: string, onData: (p: unknown[]) => void) => {
+    setTimeout(() => onData(data.photos));
     return () => {};
   },
 }));
@@ -37,6 +49,7 @@ import { ScheduleTable } from './schedule-table';
 beforeEach(() => {
   data.saved = [];
   data.posts = [];
+  data.photos = [];
 });
 afterEach(cleanup);
 
@@ -137,4 +150,19 @@ test('직접 바꾼 예정일은 자동 계산으로 되돌릴 수 있다', asyn
   await setup([], { ...event, schedule: custom ?? undefined });
   await userEvent.click(screen.getByRole('button', { name: '광고 예정일 자동 계산으로 되돌리기' }));
   expect(lastSaved()[1].teaser).toMatchObject({ custom: false, dueDate: null });
+});
+
+test('앨범 링크가 있는데 고른 사진이 없으면 회고를 확정 필요로 보인다', async () => {
+  const withAlbum = {
+    ...event,
+    retro: '회고',
+    review: { albumUrl: 'https://photos.example.com/a', sheetUrl: '' },
+  };
+  data.photos = [makeReviewPhoto()];
+  await setup([], withAlbum);
+  expect(within(rowOf('회고')).getByText('확정 필요')).toBeInTheDocument();
+  cleanup();
+  data.photos = [makeReviewPhoto({ selectedOrder: 1 })];
+  await setup([], withAlbum);
+  expect(within(rowOf('회고')).getByText('예정')).toBeInTheDocument();
 });

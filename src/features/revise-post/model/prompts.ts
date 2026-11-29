@@ -1,5 +1,6 @@
 import { formatPublicInfo, type PublicFieldKey } from '@/entities/event';
 import {
+  type GeneratedPhotoContent,
   isMemoKind,
   POST_KIND_LABELS,
   type PostContent,
@@ -17,9 +18,12 @@ import {
   writingRules,
 } from '@/shared/lib/prompting';
 
+/** 고칠 글. 사진 글의 전체 수정은 사진 글 형식(표지·사진 대체 텍스트·마무리)이다. */
+type ShownPost = PostContent | GeneratedPhotoContent;
+
 export type RevisePromptInput = {
   kind: PostKind;
-  current: PostContent;
+  current: ShownPost;
   scope: RevisionScope;
   instruction: string;
   info: Partial<Record<PublicFieldKey, string>>;
@@ -79,6 +83,11 @@ function contextBlock(input: RevisePromptInput): string {
     fence('operator_memo', input.operatorMemo.trim() || '(없음)'),
     fence('current_post', JSON.stringify(input.current, null, 2)),
     fence('revision_scope', scopeLabel(input.scope)),
+    ...('photoAlts' in input.current
+      ? [
+          'cover는 표지 카드, closing은 마무리 카드, photoAlts는 사진 카드의 대체 텍스트입니다. photoAlts의 개수와 순서는 바꾸지 않습니다. 대체 텍스트는 사진에 보이는 것만 씁니다.',
+        ]
+      : []),
   ].join('\n\n');
 }
 
@@ -93,7 +102,7 @@ ${fence('instruction', input.instruction)}
 /** 고친 글(`revised`)이 검사에 걸렸을 때 문제를 넣어 한 번 더 고친다. */
 export function fixPrompt(
   input: RevisePromptInput,
-  revised: PostContent,
+  revised: ShownPost,
   problems: string[],
 ): string {
   return `${contextBlock({ ...input, current: revised })}
