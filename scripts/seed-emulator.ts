@@ -188,6 +188,41 @@ batch.set(db.doc(`surveys/${SEED.eventId}`), {
   },
   themesAt: now,
 });
+// 비교표용 지난 행사와 두 번째 가짜 설문. 응답 값은 모두 지어낸 것이다.
+batch.set(db.doc('events/e2e-past-event'), {
+  title: '지난 행사 (예시)',
+  status: 'planning',
+  color: 'green',
+  public: {
+    ...Object.fromEntries(PUBLIC_FIELD_KEYS.map((k) => [k, { value: '', confirmed: false }])),
+    date: { value: '2026-10-10', confirmed: true },
+  },
+  ticketa: { eventId: null, registeredCount: null, syncedAt: null },
+  purpose: '',
+  retro: '',
+  surveySummary: '',
+  createdAt: now,
+});
+batch.set(db.doc('surveys/e2e-past-event'), {
+  eventId: 'e2e-past-event',
+  sheetUrl: 'https://docs.google.com/spreadsheets/d/fake-sheet-id-2/edit',
+  sheetTitle: '가짜 응답 시트 2 (예시)',
+  importedAt: now,
+  importedBy: SEED.operator,
+  responseCount: 2,
+  columns: [
+    { header: '전반 만족도', kind: 'scale', category: 'overall' },
+    { header: '운영 [안내]', kind: 'scale', category: 'ops', opsLabel: '안내' },
+    { header: '다시 참여하시겠어요?', kind: 'choice', category: 'revisit', positiveValues: ['예'] },
+  ],
+  responses: [
+    { '0': 4, '1': 3, '2': '예' },
+    { '0': 5, '1': 4, '2': '아니오' },
+  ],
+  truncated: false,
+  themes: null,
+  themesAt: null,
+});
 // 삭제 흐름 전용 행사. 다른 흐름 테스트와 데이터를 나누려고 따로 둔다.
 batch.set(db.doc(`events/${SEED.deleteEventId}`), {
   title: '삭제 시험 행사 (예시)',
