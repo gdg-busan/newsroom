@@ -51,7 +51,7 @@ beforeAll(() => {
 });
 afterEach(cleanup);
 
-test('「만족도 요약에 넣기」는 만족도 요약 칸만 채우고, 「후기 재료 저장」을 눌러야 저장된다', async () => {
+test('「만족도 요약에 넣기」는 만족도 요약 칸만 채우고, 저장 바의 「저장」을 눌러야 저장된다', async () => {
   saveEvent.mockResolvedValue({ recheckCount: 0 });
   const user = userEvent.setup();
   render(<EventDetail id="e1" />);
@@ -59,7 +59,7 @@ test('「만족도 요약에 넣기」는 만족도 요약 칸만 채우고, 「
   await user.click(screen.getByRole('button', { name: '만족도 요약에 넣기' }));
   expect((summary as HTMLTextAreaElement).value).toContain('발표: 발표가 좋았다 (3명)');
   expect(saveEvent).not.toHaveBeenCalled();
-  await user.click(screen.getByRole('button', { name: '후기 재료 저장' }));
+  await user.click(screen.getByRole('button', { name: '저장' }));
   await waitFor(() => expect(saveEvent).toHaveBeenCalledOnce());
   expect(saveEvent.mock.calls[0][1].surveySummary).toContain('발표: 발표가 좋았다 (3명)');
 });
