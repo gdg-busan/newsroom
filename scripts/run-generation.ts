@@ -33,6 +33,7 @@ try {
             generationStartedAt: null,
             updatedAt: nowSeoulIso(),
           });
+          return post.id;
         }),
         new Date(),
         { onDemand: true, instruction: post.instruction },

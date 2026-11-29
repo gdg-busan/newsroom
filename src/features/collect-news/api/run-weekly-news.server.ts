@@ -26,7 +26,7 @@ export type WeeklyNewsDeps = {
   generatePost(
     caller: ClaudeCaller,
     input: GenerateNewsInput,
-  ): Promise<{ content: PostContent; issues: string[] }>;
+  ): Promise<{ content: PostContent; issues: string[]; layoutFixes?: number[] }>;
   loadPosts(): Promise<Post[]>;
   loadContext(): Promise<{
     styleSamples: StyleSample[];
@@ -34,7 +34,8 @@ export type WeeklyNewsDeps = {
     newsDomains: string[];
   }>;
   getSpentAndCap(): Promise<{ spentUsd: number; capUsd: number }>;
-  savePost(post: Omit<Post, 'id'>): Promise<void>;
+  /** 저장한 글 id를 돌려준다(로그용). */
+  savePost(post: Omit<Post, 'id'>): Promise<string>;
 };
 
 export type WeeklyNewsResult =
@@ -95,7 +96,11 @@ export async function runWeeklyNews(
   const sources = [picked.url];
   const material = materialOf(picked);
   const maxEmoji = captionMaxEmoji(ctx.styleSamples);
-  const { content, issues } = await deps.generatePost(deps.caller, {
+  const {
+    content,
+    issues,
+    layoutFixes = [],
+  } = await deps.generatePost(deps.caller, {
     kind: 'news',
     stageOrTopic: picked.title,
     material,
@@ -122,6 +127,8 @@ export async function runWeeklyNews(
     createdAt: now.toISOString(),
     updatedAt: now.toISOString(),
   });
-  await deps.savePost(post);
+  const id = await deps.savePost(post);
+  // 생성 경로(`run-generation.server.ts`)와 같은 로그. 승인을 막지 않으므로 issues에 넣지 않는다.
+  for (const i of layoutFixes) console.info(`카드 틀을 본문으로 바꿨습니다: ${id} 카드 ${i + 1}`);
   return 'created';
 }
