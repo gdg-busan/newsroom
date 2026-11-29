@@ -86,9 +86,10 @@ describe('createClaudeCaller', () => {
       system: 's',
       fallbacks: 'default',
       betas: ['server-side-fallback-2026-07-01'],
+      // Opus 4.6~4.8·Sonnet 4.6은 thinking을 생략하면 thinking 없이 돈다.
+      thinking: { type: 'adaptive' },
       output_config: { effort: 'high', format: { type: 'json_schema' } },
     });
-    expect(body).not.toHaveProperty('thinking');
     expect(body).not.toHaveProperty('temperature');
     expect(record).toHaveBeenCalledWith(
       expect.objectContaining({ kind: 'news', inputTokens: 1_000_000, costUsd: 4 }),

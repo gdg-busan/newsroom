@@ -116,6 +116,8 @@ export function createClaudeCaller({
           system,
           messages,
           tools: tools as Anthropic.Beta.BetaToolUnion[] | undefined,
+          // 자격 모델(adaptive 지원)은 모두 받는다. 생략하면 Opus 4.6~4.8·Sonnet 4.6은 thinking 없이 돈다.
+          thinking: { type: 'adaptive' },
           output_config: {
             format: { type: 'json_schema', schema: jsonSchema },
             effort: sentEffort as Effort,
