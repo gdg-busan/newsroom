@@ -170,6 +170,11 @@ export async function runGeneration(postId: string, { db, caller, runNews }: Dep
     }
   };
 
+  /** 쓸 수 없는 틀을 본문 틀로 바꾼 카드. 승인을 막지 않으므로 issues 대신 로그로만 남긴다. */
+  const logLayoutFixes = (id: string, fixes: number[] = []) => {
+    for (const i of fixes) console.info(`카드 틀을 본문으로 바꿨습니다: ${id} 카드 ${i + 1}`);
+  };
+
   const saveDraft = (fields: Pick<Post, 'content' | 'issues' | 'usedFields' | 'checkContext'>) =>
     postRef.update({
       ...fields,
@@ -194,7 +199,7 @@ export async function runGeneration(postId: string, { db, caller, runNews }: Dep
       const memo = post.memo ?? '';
       const { styleSamples, bannedPhrases } = await loadGenerationContext(db);
       const maxEmoji = captionMaxEmoji(styleSamples);
-      const { content, issues } = await generatePost(caller, {
+      const { content, issues, layoutFixes } = await generatePost(caller, {
         kind: post.kind,
         stageOrTopic: POST_KIND_LABELS[post.kind],
         material: memo,
@@ -207,6 +212,7 @@ export async function runGeneration(postId: string, { db, caller, runNews }: Dep
         bannedPhrases,
         maxEmoji,
       });
+      logLayoutFixes(postId, layoutFixes);
       await saveDraft({
         content,
         issues,
@@ -232,8 +238,9 @@ export async function runGeneration(postId: string, { db, caller, runNews }: Dep
         ? await prepareReviewPhotos(db, postId, post.eventId)
         : { photos: undefined, unused: [] };
     const maxEmoji = captionMaxEmoji(styleSamples);
-    const { content, issues } = await generatePost(caller, {
+    const { content, issues, layoutFixes } = await generatePost(caller, {
       kind: 'event',
+      stage: post.stage,
       stageOrTopic: stageLabel(post.stage, post.countdownDay),
       material,
       info,
@@ -246,6 +253,7 @@ export async function runGeneration(postId: string, { db, caller, runNews }: Dep
       maxEmoji,
       ...(photos && { photos }),
     });
+    logLayoutFixes(postId, layoutFixes);
     await saveDraft({
       content,
       issues,

@@ -188,6 +188,8 @@ function PostDetail({ post, cardUrls }: { post: Post; cardUrls: string[] }) {
         >
           {post.content ? (
             <PostEditor
+              kind={post.kind}
+              stage={post.stage}
               content={post.content}
               updatedAt={post.updatedAt}
               readOnly={!editable}

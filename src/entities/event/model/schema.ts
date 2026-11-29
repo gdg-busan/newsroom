@@ -49,12 +49,23 @@ export const ticketaLinkSchema = z.object({
 export type TicketaLink = z.infer<typeof ticketaLinkSchema>;
 export const EMPTY_TICKETA: TicketaLink = { eventId: null, registeredCount: null, syncedAt: null };
 
+/** 인스타그램 카드 테마. */
+export const CARD_THEMES = ['buildWithAi', 'ioExtended', 'devfest'] as const;
+export type CardTheme = (typeof CARD_THEMES)[number];
+export const CARD_THEME_LABELS: Record<CardTheme, string> = {
+  buildWithAi: 'Build with AI',
+  ioExtended: 'I/O Extended',
+  devfest: 'DevFest',
+};
+
 export const eventSchema = z.object({
   id: z.string(),
   title: z.string(),
   status: z.enum(['planning', 'open', 'done']),
   /** 행사 색. 색을 정하기 전에 만든 문서는 Blue로 읽는다. */
   color: z.enum(EVENT_COLORS).default('blue'),
+  /** 카드 테마. 정하기 전에 만든 문서는 Build with AI로 읽는다. */
+  cardTheme: z.enum(CARD_THEMES).default('buildWithAi'),
   public: z.object(
     Object.fromEntries(PUBLIC_FIELD_KEYS.map((k) => [k, storedPublicField])) as Record<
       PublicFieldKey,

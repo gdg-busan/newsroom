@@ -1,4 +1,4 @@
-import type Anthropic from '@anthropic-ai/sdk';
+import Anthropic from '@anthropic-ai/sdk';
 import { describe, expect, test, vi } from 'vitest';
 import { z } from 'zod';
 import {
@@ -27,6 +27,7 @@ function fakeAnthropic(...replies: Reply[]) {
 
 const text = (t: string) => ({ type: 'text', text: t });
 const room = async () => ({ spentUsd: 0, capUsd: 100 });
+const noChoice = async () => ({ default: null, byKind: {} });
 const opts = {
   kind: 'news',
   system: 's',
@@ -46,6 +47,7 @@ describe('createClaudeCaller', () => {
       anthropic: fake.client,
       recordUsage: record,
       getSpentAndCap: room,
+      getModelSettings: noChoice,
     });
     await expect(caller.structured(opts)).rejects.toBeInstanceOf(ClaudeRefusalError);
     expect(record).toHaveBeenCalledOnce();
@@ -57,6 +59,7 @@ describe('createClaudeCaller', () => {
       anthropic: fake.client,
       recordUsage: vi.fn(),
       getSpentAndCap: async () => ({ spentUsd: 85, capUsd: 100 }),
+      getModelSettings: noChoice,
     });
     await expect(caller.structured(opts)).rejects.toBeInstanceOf(BudgetExceededError);
     expect(fake.create).not.toHaveBeenCalled();
@@ -73,6 +76,7 @@ describe('createClaudeCaller', () => {
       anthropic: fake.client,
       recordUsage: record,
       getSpentAndCap: room,
+      getModelSettings: noChoice,
     });
     await expect(caller.structured(opts)).resolves.toEqual({ a: 1 });
     const body = fake.requests[0];
@@ -82,9 +86,10 @@ describe('createClaudeCaller', () => {
       system: 's',
       fallbacks: 'default',
       betas: ['server-side-fallback-2026-07-01'],
+      // Opus 4.6~4.8·Sonnet 4.6은 thinking을 생략하면 thinking 없이 돈다.
+      thinking: { type: 'adaptive' },
       output_config: { effort: 'high', format: { type: 'json_schema' } },
     });
-    expect(body).not.toHaveProperty('thinking');
     expect(body).not.toHaveProperty('temperature');
     expect(record).toHaveBeenCalledWith(
       expect.objectContaining({ kind: 'news', inputTokens: 1_000_000, costUsd: 4 }),
@@ -98,6 +103,7 @@ describe('createClaudeCaller', () => {
       anthropic: fake.client,
       recordUsage: record,
       getSpentAndCap: room,
+      getModelSettings: noChoice,
     });
     await expect(caller.structured(opts)).rejects.toBeInstanceOf(ClaudeFormatError);
     expect(record).toHaveBeenCalledOnce();
@@ -130,6 +136,7 @@ describe('createClaudeCaller', () => {
       anthropic: fake.client,
       recordUsage: record,
       getSpentAndCap: room,
+      getModelSettings: noChoice,
     });
     const tools = [
       { type: 'web_search_20260209', name: 'web_search' },
@@ -160,6 +167,7 @@ describe('createClaudeCaller', () => {
       anthropic: fake.client,
       recordUsage: record,
       getSpentAndCap: room,
+      getModelSettings: noChoice,
     });
     await expect(caller.structured(opts)).rejects.toBe(boom);
     expect(record).toHaveBeenCalledOnce();
@@ -180,6 +188,7 @@ describe('createClaudeCaller', () => {
       anthropic: fake.client,
       recordUsage: record,
       getSpentAndCap: room,
+      getModelSettings: noChoice,
     });
     await expect(caller.structured(opts)).rejects.toBeInstanceOf(ClaudeContinuationLimitError);
     expect(record).toHaveBeenCalledOnce();
@@ -192,6 +201,7 @@ describe('createClaudeCaller', () => {
       anthropic: fake.client,
       recordUsage: vi.fn(),
       getSpentAndCap: room,
+      getModelSettings: noChoice,
     });
     const err = await caller.structured(opts).catch((e) => e);
     expect(err).toBeInstanceOf(ClaudeFormatError);
@@ -205,6 +215,7 @@ describe('createClaudeCaller', () => {
       anthropic: fake.client,
       recordUsage: vi.fn().mockRejectedValue(new Error('firestore down')),
       getSpentAndCap: room,
+      getModelSettings: noChoice,
     });
     await expect(caller.structured(opts)).resolves.toEqual({ a: 3 });
     expect(spy).toHaveBeenCalled();
@@ -216,6 +227,7 @@ describe('createClaudeCaller', () => {
       anthropic: fake.client,
       recordUsage: vi.fn(),
       getSpentAndCap: room,
+      getModelSettings: noChoice,
     });
     await caller.structured({
       ...opts,
@@ -234,5 +246,205 @@ describe('createClaudeCaller', () => {
         ],
       },
     ]);
+  });
+
+  describe('작업별 모델', () => {
+    const notFound = () => new Anthropic.NotFoundError(404, {}, 'model not found', new Headers());
+    const badRequest = () =>
+      new Anthropic.BadRequestError(400, {}, 'tool not supported', new Headers());
+    const ok = { stop_reason: 'end_turn', content: [text('{"a":1}')] };
+    const pick =
+      (byKind: Record<string, string>, d: string | null = null) =>
+      async () => ({
+        default: d,
+        byKind,
+      });
+
+    test('작업 종류에 고른 모델로 부르고, fallbacks 미지원 모델에는 fallbacks·beta를 보내지 않는다', async () => {
+      const fake = fakeAnthropic({ ...ok, usage: { input_tokens: 1_000_000, output_tokens: 0 } });
+      const record = vi.fn();
+      const caller = createClaudeCaller({
+        anthropic: fake.client,
+        recordUsage: record,
+        getSpentAndCap: room,
+        getModelSettings: pick({ news: 'claude-haiku-4-5' }, 'claude-opus-5'),
+      });
+      await caller.structured(opts);
+      expect(fake.requests[0].model).toBe('claude-haiku-4-5');
+      expect(fake.requests[0]).not.toHaveProperty('fallbacks');
+      expect(fake.requests[0]).not.toHaveProperty('betas');
+      expect(record).toHaveBeenCalledWith(
+        expect.objectContaining({ model: 'claude-haiku-4-5', costUsd: 1 }),
+      );
+    });
+
+    test('가격표에 없는 모델은 최고가로 사용량을 기록한다', async () => {
+      const fake = fakeAnthropic({ ...ok, usage: { input_tokens: 1_000_000, output_tokens: 0 } });
+      const record = vi.fn();
+      const caller = createClaudeCaller({
+        anthropic: fake.client,
+        recordUsage: record,
+        getSpentAndCap: room,
+        getModelSettings: pick({}, 'claude-new-9'),
+      });
+      await caller.structured(opts);
+      expect(record).toHaveBeenCalledWith(
+        expect.objectContaining({ model: 'claude-new-9', costUsd: 10 }),
+      );
+    });
+
+    test('고른 모델이 404이면 기본 모델로 한 번 다시 부르고 모델 id와 오류 이름만 남긴다', async () => {
+      const fake = fakeAnthropic(ok);
+      fake.create.mockRejectedValueOnce(notFound());
+      const record = vi.fn();
+      const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+      const caller = createClaudeCaller({
+        anthropic: fake.client,
+        recordUsage: record,
+        getSpentAndCap: room,
+        getModelSettings: pick({ news: 'claude-gone-1' }, 'claude-sonnet-5-5'),
+      });
+      await expect(caller.structured(opts)).resolves.toEqual({ a: 1 });
+      expect(fake.create.mock.calls.map(([r]) => r.model)).toEqual([
+        'claude-gone-1',
+        'claude-sonnet-5-5',
+      ]);
+      expect(spy).toHaveBeenCalledWith('Claude 모델 대체', {
+        kind: 'news',
+        model: 'claude-gone-1',
+        error: 'NotFoundError',
+      });
+      expect(record).toHaveBeenCalledOnce();
+      expect(record).toHaveBeenCalledWith(expect.objectContaining({ model: 'claude-sonnet-5-5' }));
+      spy.mockRestore();
+    });
+
+    test('기본 모델이 없으면 claude-opus-5-5로 다시 부르고, 청구된 턴은 실제 쓴 모델 가격으로 각각 기록한다', async () => {
+      const fake = fakeAnthropic(
+        {
+          stop_reason: 'pause_turn',
+          content: [text('검색 중')],
+          usage: { input_tokens: 1_000_000, output_tokens: 0 },
+        },
+        { ...ok, usage: { input_tokens: 1_000_000, output_tokens: 0 } },
+      );
+      fake.create.mockImplementationOnce(fake.create.getMockImplementation() as never);
+      fake.create.mockRejectedValueOnce(badRequest());
+      const record = vi.fn();
+      const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+      const caller = createClaudeCaller({
+        anthropic: fake.client,
+        recordUsage: record,
+        getSpentAndCap: room,
+        getModelSettings: pick({ news: 'claude-sonnet-4-6' }),
+      });
+      await expect(caller.structured(opts)).resolves.toEqual({ a: 1 });
+      expect(fake.create.mock.calls.map(([r]) => r.model)).toEqual([
+        'claude-sonnet-4-6',
+        'claude-sonnet-4-6',
+        'claude-opus-5-5',
+      ]);
+      expect(fake.create.mock.calls[2][0].messages).toEqual([{ role: 'user', content: 'p' }]);
+      expect(record.mock.calls.map(([l]) => [l.model, l.costUsd])).toEqual([
+        ['claude-sonnet-4-6', 3],
+        ['claude-opus-5-5', 4],
+      ]);
+      spy.mockRestore();
+    });
+
+    test('운영진이 정한 기본 모델이 404이면 claude-opus-5-5로 한 번 다시 부르고 시도마다 기록한다', async () => {
+      const fake = fakeAnthropic(
+        {
+          stop_reason: 'pause_turn',
+          content: [text('검색 중')],
+          usage: { input_tokens: 1_000_000, output_tokens: 0 },
+        },
+        { ...ok, usage: { input_tokens: 1_000_000, output_tokens: 0 } },
+      );
+      fake.create.mockImplementationOnce(fake.create.getMockImplementation() as never);
+      fake.create.mockRejectedValueOnce(notFound());
+      const record = vi.fn();
+      const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+      const caller = createClaudeCaller({
+        anthropic: fake.client,
+        recordUsage: record,
+        getSpentAndCap: room,
+        getModelSettings: pick({}, 'claude-opus-4-6'),
+      });
+      await expect(caller.structured(opts)).resolves.toEqual({ a: 1 });
+      expect(fake.create.mock.calls.map(([r]) => r.model)).toEqual([
+        'claude-opus-4-6',
+        'claude-opus-4-6',
+        'claude-opus-5-5',
+      ]);
+      expect(spy).toHaveBeenCalledWith('Claude 모델 대체', {
+        kind: 'news',
+        model: 'claude-opus-4-6',
+        error: 'NotFoundError',
+      });
+      expect(record.mock.calls.map(([l]) => [l.model, l.costUsd])).toEqual([
+        ['claude-opus-4-6', 5],
+        ['claude-opus-5-5', 4],
+      ]);
+      spy.mockRestore();
+    });
+
+    test('기본 모델이 400이면 다시 부르지 않는다', async () => {
+      const fake = fakeAnthropic();
+      fake.create.mockRejectedValueOnce(badRequest());
+      const caller = createClaudeCaller({
+        anthropic: fake.client,
+        recordUsage: vi.fn(),
+        getSpentAndCap: room,
+        getModelSettings: pick({}, 'claude-opus-4-6'),
+      });
+      await expect(caller.structured(opts)).rejects.toBeInstanceOf(Anthropic.BadRequestError);
+      expect(fake.create).toHaveBeenCalledOnce();
+    });
+
+    test('claude-opus-5-5가 실패하거나 다른 오류면 다시 부르지 않는다', async () => {
+      const a = fakeAnthropic();
+      a.create.mockRejectedValueOnce(notFound());
+      const onDefault = createClaudeCaller({
+        anthropic: a.client,
+        recordUsage: vi.fn(),
+        getSpentAndCap: room,
+        getModelSettings: pick({}),
+      });
+      await expect(onDefault.structured(opts)).rejects.toBeInstanceOf(Anthropic.NotFoundError);
+      expect(a.create).toHaveBeenCalledOnce();
+
+      const b = fakeAnthropic();
+      const boom = new Error('500');
+      b.create.mockRejectedValueOnce(boom);
+      const other = createClaudeCaller({
+        anthropic: b.client,
+        recordUsage: vi.fn(),
+        getSpentAndCap: room,
+        getModelSettings: pick({ news: 'claude-haiku-4-5' }),
+      });
+      await expect(other.structured(opts)).rejects.toBe(boom);
+      expect(b.create).toHaveBeenCalledOnce();
+    });
+
+    test('모델 정보가 있으면 지원하는 effort로 낮추고, 없으면 그대로 보낸다', async () => {
+      const fake = fakeAnthropic(ok, ok);
+      const info = vi.fn(async (m: string) =>
+        m === 'claude-haiku-4-5' ? { efforts: ['low', 'medium'] } : null,
+      );
+      const caller = createClaudeCaller({
+        anthropic: fake.client,
+        recordUsage: vi.fn(),
+        getSpentAndCap: room,
+        getModelSettings: pick({ news: 'claude-haiku-4-5' }),
+        getModelInfo: info,
+      });
+      await caller.structured(opts);
+      await caller.structured({ ...opts, kind: 'revise' });
+      expect(fake.requests.map((r) => (r.output_config as { effort: string }).effort)).toEqual([
+        'medium',
+        'high',
+      ]);
+    });
   });
 });

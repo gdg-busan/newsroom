@@ -18,6 +18,7 @@ const cand = (url: string): NewsCandidate => ({
 const MON = new Date('2026-11-30T00:00:00Z');
 
 function fakeDeps(o: {
+  layoutFixes?: number[];
   spentUsd?: number;
   capUsd?: number;
   picked?: NewsCandidate;
@@ -29,6 +30,7 @@ function fakeDeps(o: {
   const generatePost = vi.fn(async (_c: unknown, _i: GenerateNewsInput) => ({
     content: sampleContent(),
     issues: ['문제'],
+    ...(o.layoutFixes && { layoutFixes: o.layoutFixes }),
   }));
   const deps = {
     caller: {} as never,
@@ -40,7 +42,10 @@ function fakeDeps(o: {
       newsDomains: o.domains ?? ['blog.google'],
     }),
     getSpentAndCap: async () => ({ spentUsd: o.spentUsd ?? 0, capUsd: o.capUsd ?? 100 }),
-    savePost: async (p: Omit<Post, 'id'>) => void saved.push(p),
+    savePost: async (p: Omit<Post, 'id'>) => {
+      saved.push(p);
+      return 'news1';
+    },
   };
   return { deps, saved, generatePost };
 }
@@ -106,6 +111,13 @@ test('한도 80%를 넘으면 소식 글을 만들지 않는다', async () => {
   const { deps } = fakeDeps({ spentUsd: 81, capUsd: 100 });
   expect(await runWeeklyNews(deps, MON)).toBe('skipped-budget');
   expect(news.collectNews).not.toHaveBeenCalled();
+});
+test('쓸 수 없는 틀을 본문으로 바꾼 카드는 저장한 글 id와 함께 로그로 남긴다', async () => {
+  const info = vi.spyOn(console, 'info').mockImplementation(() => undefined);
+  const { deps } = fakeDeps({ picked: cand('https://blog.google/a'), layoutFixes: [1] });
+  expect(await runWeeklyNews(deps, MON)).toBe('created');
+  expect(info).toHaveBeenCalledWith('카드 틀을 본문으로 바꿨습니다: news1 카드 2');
+  info.mockRestore();
 });
 test('고른 글이 없으면 건너뛴다', async () => {
   const { deps, saved } = fakeDeps({});

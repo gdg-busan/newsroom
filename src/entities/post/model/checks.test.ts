@@ -8,6 +8,7 @@ import {
   findLengthIssues,
   findMissingAlt,
   findUnbackedFirstPerson,
+  fixDisallowedLayouts,
   runChecks,
   sampleContent,
   samplePhotoContent,
@@ -345,4 +346,15 @@ test('문체 검사의 이모지 한도는 없으면 3이다', () => {
   const ctx = { info: {}, sources: [], operatorMemo: '', material: '', bannedPhrases: [] };
   expect(runChecks(c, ctx)).toEqual(['이모지가 4개입니다(3개까지)']);
   expect(runChecks(c, { ...ctx, maxEmoji: 4 })).toEqual([]);
+});
+
+test('쓸 수 없는 카드 틀은 본문으로 바꾸고 바꾼 카드 번호를 돌려준다', () => {
+  const c = sampleContent();
+  c.instagram.slides[0].layout = 'dday';
+  c.instagram.slides[1].layout = 'info';
+  const out = fixDisallowedLayouts(c, ['cover', 'body', 'cta']);
+  expect(out.content.instagram.slides.map((s) => s.layout)).toEqual(['body', 'body', 'cta']);
+  expect(out.fixed).toEqual([0, 1]);
+  expect(c.instagram.slides[0].layout).toBe('dday');
+  expect(fixDisallowedLayouts(sampleContent(), ['cover', 'body', 'cta']).fixed).toEqual([]);
 });

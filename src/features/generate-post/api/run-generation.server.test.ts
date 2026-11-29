@@ -49,6 +49,7 @@ test('성공하면 draft와 content를 저장한다', async () => {
   });
   expect(input).toMatchObject({
     kind: 'event',
+    stage: 'recruitOpen',
     stageOrTopic: '모집 오픈',
     info: { date: '2026-11-21' },
     bannedPhrases: ['혁신적'],

@@ -85,6 +85,7 @@ test('사진 글의 전체 수정은 표지·사진 대체 텍스트·마무리 
     cover: { title: '새 표지', body: '새 본문', alt: '새 표지라고 적힌 카드' },
     closing: { title: '새 마무리', body: '새 본문', alt: '새 마무리라고 적힌 카드' },
     photoAlts: ['발표자가 화면을 가리키는 사진', '참가자들이 웃고 있는 사진'],
+    photoCaptions: ['화면을 가리키며 설명', '쉬는 시간의 웃음'],
     caption: '새 캡션',
     threads: { text: '새 스레드' },
   };
@@ -96,10 +97,12 @@ test('사진 글의 전체 수정은 표지·사진 대체 텍스트·마무리 
   expect(calls[0].prompt).toContain(JSON.stringify(draft, null, 2));
   // 사진 수를 바꾼 응답은 받지 않는다.
   expect(calls[0].schema.safeParse({ ...revised, photoAlts: ['하나'] }).success).toBe(false);
+  expect(calls[0].schema.safeParse({ ...revised, photoCaptions: ['하나'] }).success).toBe(false);
   expect(r.content.instagram.slides).toHaveLength(4);
   expect(r.content.instagram.slides[0]).toEqual(revised.cover);
   expect(r.content.instagram.slides[2]).toEqual({
     ...current.instagram.slides[2],
+    body: '쉬는 시간의 웃음',
     alt: '참가자들이 웃고 있는 사진',
   });
   expect(r.content.instagram.caption).toBe('새 캡션');

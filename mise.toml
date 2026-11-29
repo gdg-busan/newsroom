@@ -1,3 +1,40 @@
 [tools]
 node = "22"
 pnpm = "10.34.9"
+
+[tasks.install]
+description = "의존성 설치"
+run = "pnpm install"
+sources = ["package.json", "pnpm-lock.yaml"]
+outputs = ["node_modules/.pnpm/lock.yaml"]
+
+[tasks.dev]
+description = "Next 개발 서버"
+depends = ["install"]
+run = "pnpm dev"
+
+[tasks.emulators]
+description = "Firebase Auth·Firestore 에뮬레이터"
+depends = ["install"]
+run = "pnpm exec firebase emulators:start --only auth,firestore --project demo-newsroom"
+
+[tasks.build]
+depends = ["install"]
+run = "pnpm build"
+
+[tasks.lint]
+depends = ["install"]
+run = "pnpm lint"
+
+[tasks.typecheck]
+depends = ["install"]
+run = "pnpm typecheck"
+
+[tasks.test]
+depends = ["install"]
+run = "pnpm test"
+
+[tasks."test:rules"]
+description = "Firestore 보안 규칙 테스트(에뮬레이터)"
+depends = ["install"]
+run = "pnpm test:rules"

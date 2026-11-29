@@ -32,8 +32,8 @@
 
 동작·범위·인터페이스·화면·명령·환경 변수가 바뀌면 같은 작업 안에서 관련 문서도 고친다. 커밋하기 전에 아래 문서에서 바뀐 내용을 찾아 맞춘다.
 
-- 설계 명세([편집실](../superpowers/specs/2026-11-28-newsroom-design.md), [회의 Calendar 초대](../superpowers/specs/2026-11-29-meeting-calendar-design.md), [후기 재료·만족도](../superpowers/specs/2026-11-29-event-review-design.md), [화면 개편 「차분한 작업 도구」](../superpowers/specs/2026-11-29-calm-workspace-design.md), [기본 문체 기준](../superpowers/specs/2026-11-29-voice-guide-design.md), [앨범에서 후기 사진 고르기](../superpowers/specs/2026-11-29-album-photos-design.md)): 동작·범위·결정이 바뀌었을 때
-- 구현 계획([MVP](../superpowers/plans/2026-11-28-newsroom-mvp.md), [화면 개편](../superpowers/plans/2026-11-28-editorial-redesign.md), [회의 Calendar 초대](../superpowers/plans/2026-11-29-meeting-calendar.md), [후기 재료·만족도](../superpowers/plans/2026-11-29-event-review.md), [화면 개편·문체 기준](../superpowers/plans/2026-11-29-calm-workspace-voice.md), [앨범에서 후기 사진 고르기](../superpowers/plans/2026-11-29-album-photos.md)): Task 내용·인터페이스·실행 순서가 바뀌었을 때. 끝의 ‘Spec 대응표’도 맞춘다. 새 기능 묶음은 새 명세·계획 파일로 만들고 여기에 링크한다.
+- 설계 명세([편집실](../superpowers/specs/2026-11-28-newsroom-design.md), [회의 Calendar 초대](../superpowers/specs/2026-11-29-meeting-calendar-design.md), [후기 재료·만족도](../superpowers/specs/2026-11-29-event-review-design.md), [화면 개편 「차분한 작업 도구」](../superpowers/specs/2026-11-29-calm-workspace-design.md), [기본 문체 기준](../superpowers/specs/2026-11-29-voice-guide-design.md), [앨범에서 후기 사진 고르기](../superpowers/specs/2026-11-29-album-photos-design.md), [카드 테마](../superpowers/specs/2026-11-29-card-themes-design.md), [Claude 모델 설정](../superpowers/specs/2026-11-29-claude-model-settings-design.md)): 동작·범위·결정이 바뀌었을 때
+- 구현 계획([MVP](../superpowers/plans/2026-11-28-newsroom-mvp.md), [화면 개편](../superpowers/plans/2026-11-28-editorial-redesign.md), [회의 Calendar 초대](../superpowers/plans/2026-11-29-meeting-calendar.md), [후기 재료·만족도](../superpowers/plans/2026-11-29-event-review.md), [화면 개편·문체 기준](../superpowers/plans/2026-11-29-calm-workspace-voice.md), [앨범에서 후기 사진 고르기](../superpowers/plans/2026-11-29-album-photos.md), [카드 테마·모델 설정](../superpowers/plans/2026-11-29-card-themes-model-settings.md)): Task 내용·인터페이스·실행 순서가 바뀌었을 때. 끝의 ‘Spec 대응표’도 맞춘다. 새 기능 묶음은 새 명세·계획 파일로 만들고 여기에 링크한다.
 - `docs/agents/*.md`, `AGENTS.md`: 개발 절차·규칙·이슈 기준이 바뀌었을 때
 - `README.md`, `.env.example`: 설치·실행 명령이나 환경 변수가 바뀌었을 때
 
@@ -66,6 +66,8 @@ Task 1~20 검토와 배포에서 나온 규칙이다. 새 교훈은 「규칙 �
 - 기능 슬라이스끼리 import하지 않는다. 엔티티 사이 참조는 FSD `@x` 공개 API(`entities/event/@x/post.ts`)를 쓰고, 기능끼리 필요한 동작은 콜백 prop이나 `deps` 주입으로 위 계층(위젯, 라우트, `scripts/`)에서 연결한다. 여러 기능이 쓰는 순수 로직은 엔티티로 내린다(Task 6·7·9·19).
 - 다른 슬라이스의 테스트가 가져다 쓰는 테스트 도우미도 공개 API 규칙을 받는다. 서버 전용이면 `*.server.ts`로 이름 짓는다(Task 17). 두 기능 이상의 테스트가 쓰는 도우미는 `src/shared/lib`로 올린다(`fakeFirestore` → `@/shared/lib/firebase/fake-firestore.server`, Task 31).
 - 삭제 확인처럼 같은 상호작용이 세 곳 이상이면 `src/shared/ui`로 올려 모두 그것을 쓴다(`ConfirmAction`, Task 22).
+- 카드(Satori)에서 absolute 도형은 바로 위 `div`의 자식으로 둔다. fragment(`<>`)나 fragment를 돌려주는 컴포넌트 안에 두면 `right` 위치가 왼쪽으로 잡히고, flex 열 안의 fragment는 자식이 가로로 놓인다. 틀·테마를 고치면 틀 × 테마를 PNG로 뽑아 직접 열어 본다(2026-11-29 카드 테마 Task 2).
+- 스타일 금지 검사(`no-generic-styles.test.ts`)는 줄 글자로 찾으므로 `dark:` 같은 객체 키도 걸린다. 키 이름을 바꾼다(`onInk`, 2026-11-29 카드 테마 Task 2).
 
 ### 데이터와 동시성
 
@@ -90,6 +92,7 @@ Task 1~20 검토와 배포에서 나온 규칙이다. 새 교훈은 「규칙 �
 - 외부에서 오는 요청은 본문을 믿지 않는다. 웹훅은 비밀 경로로 받고, 본문에서는 식별자만 읽어 API로 다시 조회한다(Task 19).
 - 로그에는 id·결과·오류 이름만 남긴다. 본문, 이름, 연락처, 토큰, 비밀 경로는 남기지 않는다(Task 5·19).
 - 비밀값은 파일이나 표준 입력으로 옮기고 화면·로그·대화에 출력하지 않는다. 테스트는 `.env*`의 값을 쓰지 않는다(Task 13).
+- 운영 스크립트에서 `.env`를 셸 `source`/`set -a`로 읽지 않는다. JSON 값(`FIREBASE_SERVICE_ACCOUNT_JSON`)의 따옴표가 벗겨져 파싱이 실패하고, 오류 메시지가 값 전체를 출력한다. `node --env-file=.env`(또는 tsx의 같은 옵션)로 읽는다(2026-11-29 기존 글 조회 중 서비스 계정 키가 세션 출력에 찍힘. 사용자 결정으로 키는 폐기하지 않음).
 - 클라이언트에서 `Authorization`을 보내는 훅은 `getIdTokenOrThrow()`(`@/shared/lib/id-token`)로 토큰을 받는다. `currentUser?.getIdToken()`을 그대로 쓰면 로그인이 풀렸을 때 `Bearer undefined`가 나간다(최종 검토).
 - 서버만 쓰는 컬렉션(`usageLogs`, `webhookDeliveries`)은 보안 규칙에서 클라이언트 쓰기를 막고, `config`는 `settings` 문서만 쓰게 한다(최종 검토).
 
@@ -101,6 +104,8 @@ Task 1~20 검토와 배포에서 나온 규칙이다. 새 교훈은 「규칙 �
 - 예약 발행은 미래 일시를 포함해 운영 데이터의 대상 판정과 스케줄러의 실제 실행 기록을 따로 확인한다. 주기 설정만으로 게시 완료 시각을 보장하지 않는다(2026-11-29 Task 35).
 
 - 외부 API 응답 형식은 문서만 보고 정했으면 코드 주석에 「미확인」으로 적고, 실제 호출(구조만 출력)로 확인한 뒤 주석을 고친다(Task 16·17·20).
+- Claude 모델 가격은 `src/shared/lib/claude/pricing.ts` 한 곳에 출처·확인 날짜와 함께 둔다. 프롬프트 길이 구간 요금(Haiku 5.5의 100K 초과)은 요청마다 정해지므로 비용은 턴마다 계산해 더하고, 사용량 기록은 시도마다 그 시도에서 요청한 모델 id로 남긴다. 서버 측 fallback이 응답한 턴도 요청한 모델로 센다(2026-11-29 Claude 모델 설정 Task 5).
+- Claude 요청에는 `thinking: { type: 'adaptive' }`를 명시한다. `claude-opus-5-5`는 생략해도 adaptive로 돌지만, 설정에서 고를 수 있는 Opus 4.6~4.8·Sonnet 4.6은 생략하면 thinking 없이 돈다(2026-11-29 카드 테마·모델 설정 최종 검토).
 - 외부 호출에는 제한 시간을 둔다. Vercel 라우트는 응답 마감(웹훅 8초) 안에 끝내고, Claude 생성처럼 긴 작업은 GitHub Actions로 넘긴다(Task 8·19).
 - 외부 계정에서 승인·수락·토큰 발급을 하기 전에 로그인된 계정이 GDG 공용 계정(`gdg_busan` 등)인지 확인한다. 개인 계정이면 멈추고 사용자에게 전환을 요청한다(2026-11-28 Meta 연결).
 - 운영진에게 토큰 붙여 넣기 같은 기술 작업을 맡기지 않는다. 외부 연결은 개발 담당이 서버 쪽에 한 번 설정하고 이후 갱신은 작업이 자동으로 한다. 화면에는 상태와 경고만 보인다(2026-11-28 사용자 결정, Task 21).
@@ -120,6 +125,7 @@ Task 1~20 검토와 배포에서 나온 규칙이다. 새 교훈은 「규칙 �
 - `useFirestoreQuery`는 첫 요청보다 먼저 온 구독 오류와 데이터 뒤에 온 오류도 오류 상태로 넘긴다. 예전에는 이 오류가 버려져 화면이 「불러오는 중」에 멈췄다(Task 23, 2026-11-29 장애에서 수정).
 - 알 수 없는 주소는 `app/(missing)/[...slug]/page.tsx`에서 `notFound()`를 불러 화면 틀 안의 404(상태 코드 404)로 그린다. 본문을 `AuthGate` 안에 두면 로그인 확인 중인 서버 렌더링이 본문을 그리지 않아 `notFound()`가 소비되지 않고 200이 나간다. 그래서 `(missing)`은 머리글만 `AuthGate fallback="header"`로 지키고 본문은 밖에 둔다(Task 23·28).
 - 서버가 외부 API를 부르는 흐름의 E2E는 앱 코드에 테스트 분기를 두지 않고, 기준 주소 환경 변수(`GITHUB_API_URL`)를 Playwright `webServer`로 띄운 가짜 서버로 돌린다. 비밀값을 함께 보내는 주소는 에뮬레이터 실행(`NEXT_PUBLIC_USE_EMULATORS=1`)에서만 바꿀 수 있게 한다. 에뮬레이터 데이터를 비우는 E2E는 `firebase-admin`으로 지운 문서를 `afterAll`에서 되돌린다. E2E는 전체 Chromium(`channel: 'chromium'`)으로 돈다. 기본 headless shell은 언어 설정을 무시해 날짜 입력칸을 미국식으로 그린다(Task 25).
+- 화면이 서버 경로의 결과만 보여 주고 외부 호출 판단(캐시·실패 대체)은 서버 모듈 단위 테스트가 맡으면, E2E는 그 서버 경로를 `page.route`로 가짜 응답으로 바꾼다(`/api/claude/models`). 외부 API까지 흐름 전체를 보는 E2E는 위의 가짜 서버 방식을 쓴다(2026-11-29 Claude 모델 설정 Task 6).
 - 가로로 넘치는 표는 `overflow-x-auto` 영역에 `relative`를 함께 준다. 안의 `sr-only`(absolute)가 스크롤 영역 밖 기준으로 놓여 화면 전체를 넓힌다. 화면 캡처 E2E에서 `document.documentElement.scrollWidth`가 화면 폭 이하인지 확인한다(Task 26).
 - 네이티브 `<select>`는 가장 긴 `<option>` 글자만큼 최소 너비를 가져 `grid` 열을 넓히고 대화상자 오른쪽이 잘린다. `<select>`에 `w-full min-w-0`, 폼 `grid`에 `grid-cols-1`을 주고 E2E에서 긴 행사 이름으로 `scrollWidth <= clientWidth`를 확인한다(Task 36, 회의 만들기).
 - E2E에서 `type="date"`·`type="time"` 값은 키를 쳐서 넣지 않고 `fill('YYYY-MM-DD')`로 넣는다. 키보드로 닿는지는 `tabTo`로 따로 확인한다. 연·월·일 칸 사이 이동이 Chromium 빌드마다 달라, 로컬에서는 통과한 테스트가 CI에서 `61212-02-02`를 넣었다(PR #14).

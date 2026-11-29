@@ -15,7 +15,7 @@ const db = adminDb();
 try {
   const result = await runWeeklyNews(
     newsDeps(db, defaultClaudeCaller(), async (post) => {
-      await db.collection('posts').add(post);
+      return (await db.collection('posts').add(post)).id;
     }),
     new Date(),
   );

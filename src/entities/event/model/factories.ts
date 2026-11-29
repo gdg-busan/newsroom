@@ -13,6 +13,7 @@ export function makeEvent(
     title: '테스트 행사',
     status: 'planning',
     color: 'blue',
+    cardTheme: 'buildWithAi',
     public: pub,
     ticketa: { eventId: null, registeredCount: null, syncedAt: null },
     review: { albumUrl: '', sheetUrl: '' },

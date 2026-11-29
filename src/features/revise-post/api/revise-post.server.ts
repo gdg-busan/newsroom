@@ -60,6 +60,7 @@ export async function revisePost(
   const photos = photoRefsOf(current);
   const photoSchema = generatedPhotoContentSchema.extend({
     photoAlts: z.array(z.string().min(1)).length(photos.length),
+    photoCaptions: z.array(z.string()).length(photos.length),
   });
   const structured = <T>(prompt: string, schema: z.ZodType<T>) =>
     caller.structured({ kind: 'revise', system, prompt, schema, effort: 'high' });

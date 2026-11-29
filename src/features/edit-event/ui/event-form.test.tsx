@@ -177,7 +177,7 @@ test('입력한 값으로 개요 값만 저장하고, 저장 뒤에는 저장 �
   const [next] = onSave.mock.calls[0];
   expect(next.public?.venue).toEqual({ value: '엘리스랩', confirmed: false });
   // 개요 저장은 개요 값만 돌려준다. 회고·운영 정보는 다른 구역이 저장한다.
-  expect(Object.keys(next).sort()).toEqual(['color', 'public', 'purpose', 'title']);
+  expect(Object.keys(next).sort()).toEqual(['cardTheme', 'color', 'public', 'purpose', 'title']);
   expect(await screen.findByRole('status')).toHaveTextContent('저장했습니다');
   expect(screen.queryByText('저장하지 않은 변경이 있습니다')).toBeNull();
 });
@@ -232,6 +232,16 @@ test('행사 색을 글자 라벨이 있는 라디오로 고르고 저장한다'
   await saveBar();
   await waitFor(() => expect(onSave).toHaveBeenCalledOnce());
   expect(onSave.mock.calls[0][0].color).toBe('yellow');
+});
+
+test('카드 테마를 라디오로 고르고 저장한다', async () => {
+  const { onSave } = setup();
+  expect(screen.getByRole('group', { name: '카드 테마' })).toBeInTheDocument();
+  expect(screen.getByRole('radio', { name: 'Build with AI' })).toBeChecked();
+  await userEvent.click(screen.getByRole('radio', { name: 'DevFest' }));
+  await saveBar();
+  await waitFor(() => expect(onSave).toHaveBeenCalledOnce());
+  expect(onSave.mock.calls[0][0].cardTheme).toBe('devfest');
 });
 
 test('가져온 제안을 폼에 병합해도 저장하지 않은 다른 입력과 확정 여부는 그대로다', async () => {

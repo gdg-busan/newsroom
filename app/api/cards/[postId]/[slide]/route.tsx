@@ -1,7 +1,9 @@
+import type { Firestore } from 'firebase-admin/firestore';
 import { type Event, eventSchema } from '@/entities/event';
-import { postColor, postSchema, standaloneLabel } from '@/entities/post';
+import { cardFacts, hasPhotoSlides, photoRefsOf, postSchema, slideLayout } from '@/entities/post';
 import { renderCardJpeg } from '@/entities/post/api/render-card.server';
 import { readPhotoJpeg } from '@/entities/review-photo/api/photo-repo.server';
+import { type Survey, surveySchema } from '@/entities/survey';
 import { cardSigningSecret } from '@/shared/config/env.server';
 import { verifyCard } from '@/shared/lib/cards/sign.server';
 import { adminDb } from '@/shared/lib/firebase/admin.server';
@@ -9,12 +11,6 @@ import { adminDb } from '@/shared/lib/firebase/admin.server';
 export const runtime = 'nodejs';
 
 const notFound = () => new Response('Not Found', { status: 404 });
-
-function eventSlug(event: Event | null) {
-  const date = event?.public.date.value.replaceAll('-', '.');
-  const name = event?.public.name.value || event?.title;
-  return ['GDG Busan', date, name].filter(Boolean).join(' · ');
-}
 
 export async function GET(
   req: Request,
@@ -47,12 +43,6 @@ export async function GET(
       },
     });
 
-  // 사진 카드는 올린 원본 JPEG(1080×1350)를 그대로 내보낸다. 사진을 지웠으면 404다.
-  if (slide.photo) {
-    const photo = await readPhotoJpeg(db, slide.photo);
-    return photo ? jpegResponse(photo) : notFound();
-  }
-
   let event: Event | null = null;
   if (post.data.kind === 'event' && post.data.eventId) {
     const eventSnap = await db.doc(`events/${post.data.eventId}`).get();
@@ -62,15 +52,43 @@ export async function GET(
     event = parsed?.success ? parsed.data : null;
   }
 
+  const content = post.data.content;
+  const layout = slideLayout(slide, slideIndex, slides.length, hasPhotoSlides(content));
+  // 사진 카드는 그 사진, 사진 표지·마무리는 고른 첫·마지막 사진을 패널 안에 그린다.
+  const refs = photoRefsOf(content);
+  const photoRef =
+    slide.photo ??
+    (layout === 'photoCover' ? refs[0] : layout === 'photoClosing' ? refs.at(-1) : undefined);
+  const photoJpeg = photoRef ? await readPhotoJpeg(db, photoRef) : null;
+  // 사진 카드의 사진을 지웠으면 404다. 표지·마무리는 사진 없이 그린다.
+  if (slide.photo && !photoJpeg) return notFound();
+
+  const survey = event ? await readSurvey(db, event.id) : null;
+  // ponytail: 테마·날짜·장소·신청 인원·설문 숫자는 그릴 때마다 행사와 설문에서 다시 읽는다. 게시한 뒤 이 값이나
+  // 틀 코드가 바뀌면 캐시가 없는 요청부터 게시한 글의 앱 미리보기가 게시물과 달라진다. 카드 테마 배포 때는
+  // 미리보기 주소에 `&v=`가 새로 붙어 예전 immutable 캐시도 비켜 가므로, 이미 게시한 글의 미리보기가 새 디자인으로
+  // 다시 그려진다. 인스타그램에 올라간 이미지는 바뀌지 않는다. 막으려면 게시할 때 테마와 사실(`cardFacts`)을
+  // 글에 적어 두고 그 값을 먼저 쓴다.
   const jpeg = await renderCardJpeg({
     slide,
     index: slideIndex,
     total: slides.length,
-    color: postColor(post.data.kind, event?.color, 'blue'),
-    slug:
-      post.data.kind === 'event'
-        ? eventSlug(event)
-        : `GDG Busan · ${standaloneLabel(post.data.kind)}`,
+    theme: event?.cardTheme ?? 'buildWithAi',
+    layout,
+    facts: cardFacts({
+      event,
+      post: post.data,
+      survey,
+      registeredCount: event?.ticketa.registeredCount ?? null,
+    }),
+    ...(photoJpeg ? { photoJpeg } : {}),
   });
   return jpegResponse(jpeg);
+}
+
+/** 설문 문서. 없거나 깨졌으면 `null`(숫자 칸을 그리지 않는다). */
+async function readSurvey(db: Firestore, eventId: string): Promise<Survey | null> {
+  const snap = await db.doc(`surveys/${eventId}`).get();
+  const parsed = snap.exists ? surveySchema.safeParse({ ...snap.data(), eventId }) : null;
+  return parsed?.success ? parsed.data : null;
 }

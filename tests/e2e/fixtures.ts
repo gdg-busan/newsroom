@@ -8,6 +8,7 @@ export const SEED = {
   approvedPostId: 'e2e-builder-day__recruitOpen',
   countdownPostId: 'e2e-builder-day__countdown_d7',
   draftPostId: 'e2e-builder-day__dayBefore',
+  layoutPostId: 'e2e-builder-day__speakerCall',
   deleteEventId: 'e2e-delete-event',
   deleteMeetingId: 'e2e-delete-meeting',
   deleteDraftPostId: 'e2e-delete-event__speakerCall',

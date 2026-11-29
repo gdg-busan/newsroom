@@ -17,6 +17,7 @@ vi.mock('@/shared/lib/query', () => ({
             bannedPhrases: ['예시 표현'],
             newsDomains: [],
             monthlyCapUsd: 100,
+            claudeModels: { default: null, byKind: {} },
           }
         : [],
   }),
@@ -85,7 +86,7 @@ test('글 품질 맨 위에 기본 문체 기준을 읽기 전용으로 보인�
 
 test.each([
   ['team', '운영진', ['운영진']],
-  ['automation', '자동화', ['Claude 사용량', '자동 일정']],
+  ['automation', '자동화', ['Claude 사용량', 'Claude 모델', '자동 일정']],
   ['connections', '연결', ['Meta 연결', 'Google 연결']],
 ] as const)('%s 하위 화면은 자기 섹션만 보인다', (section, title, panels) => {
   render(<SettingsPage section={section} />);

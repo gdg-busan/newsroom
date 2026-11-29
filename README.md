@@ -14,7 +14,7 @@ Next.js(App Router) · React · TypeScript · Tailwind · Firebase(Auth, Firesto
 
 ## 로컬 실행
 
-Node 22와 pnpm 10이 필요하다(`mise.toml`에 버전이 있다).
+Node 22와 pnpm 10이 필요하다(`mise.toml`에 버전이 있다). mise를 쓰면 `mise run dev`, `mise run emulators`, `mise run test`처럼 자주 쓰는 명령을 작업으로 부를 수 있다(목록: `mise tasks`).
 
 ```sh
 pnpm install
