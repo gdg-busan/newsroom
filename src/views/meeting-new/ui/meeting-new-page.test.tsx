@@ -1,34 +1,37 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
-import { makeEvent } from '@/entities/event';
+import type { MeetingCalendar } from '@/entities/meeting';
 
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
-vi.mock('@tanstack/react-query', () => ({ useQuery: () => ({ isError: false, data: undefined }) }));
-vi.mock('@/shared/lib/query', () => ({
-  useFirestoreQuery: () => ({
-    data: [
-      makeEvent({}, { id: 'e1', title: 'DevFest' }),
-      makeEvent({}, { id: 'e2', title: 'Builder Day' }),
-    ],
-  }),
+const push = vi.fn();
+let formProps: {
+  defaultEventId?: string;
+  defaultDate?: string;
+  onCreated: (r: { id: string; calendar: MeetingCalendar | null }) => void;
+};
+
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
+vi.mock('@/features/schedule-meeting', () => ({
+  MeetingForm: (p: typeof formProps) => {
+    formProps = p;
+    return null;
+  },
 }));
-vi.mock('@/entities/event', async (orig) => ({
-  ...(await orig<typeof import('@/entities/event')>()),
-  subscribeEvents: vi.fn(),
-}));
-vi.mock('@/entities/meeting', () => ({ createMeeting: vi.fn() }));
-vi.mock('@/entities/settings', () => ({ getSettings: vi.fn() }));
 
 import { MeetingNewPage } from './meeting-new-page';
 
-afterEach(cleanup);
-
-test('eventId를 받으면 그 행사를 미리 고른다', () => {
-  render(<MeetingNewPage eventId="e2" />);
-  expect(screen.getByLabelText('행사')).toHaveValue('e2');
+afterEach(() => {
+  cleanup();
+  push.mockReset();
 });
 
-test('eventId가 없으면 일반 회의로 시작한다', () => {
+test('eventId·date를 양식에 넘긴다', () => {
+  render(<MeetingNewPage eventId="e2" date="2026-12-03" />);
+  expect(screen.getByRole('heading', { level: 1, name: '새 회의' })).toBeInTheDocument();
+  expect(formProps).toMatchObject({ defaultEventId: 'e2', defaultDate: '2026-12-03' });
+});
+
+test('만든 뒤 회의 화면으로 이동한다(초대가 실패해도 이동한다)', () => {
   render(<MeetingNewPage />);
-  expect(screen.getByLabelText('행사')).toHaveValue('');
+  formProps.onCreated({ id: 'm1', calendar: { status: 'failed', reason: 'error' } });
+  expect(push).toHaveBeenCalledWith('/meetings/m1');
 });

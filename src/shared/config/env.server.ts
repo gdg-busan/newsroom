@@ -9,6 +9,8 @@ const serverSchema = z.object({
   APP_BASE_URL: z.url().optional(),
   TICKETA_API_KEY: z.string().min(1).optional(),
   TICKETA_WEBHOOK_SECRET: z.string().min(1).optional(),
+  GOOGLE_OAUTH_CLIENT_ID: z.string().min(1).optional(),
+  GOOGLE_OAUTH_CLIENT_SECRET: z.string().min(1).optional(),
 });
 
 /** 서버·스크립트에서만 호출한다. */
@@ -35,6 +37,9 @@ export const firebaseServiceAccountJson = required('FIREBASE_SERVICE_ACCOUNT_JSO
 export const cardSigningSecret = required('CARD_SIGNING_SECRET');
 export const githubDispatchToken = required('GITHUB_DISPATCH_TOKEN');
 export const appBaseUrl = required('APP_BASE_URL');
+/** 없으면 `null`. 쓰는 쪽이 요청 주소 같은 다른 값으로 대신한다. */
+export const appBaseUrlOrNull = (): string | null =>
+  process.env.APP_BASE_URL ? appBaseUrl() : null;
 
 /**
  * GitHub API 주소. dispatch 토큰을 이 주소로 보내므로 평소에는 `https://api.github.com`으로 고정한다.
@@ -52,3 +57,10 @@ export const ticketaApiKey = (): string | null => process.env.TICKETA_API_KEY ||
 
 /** 웹훅 수신 경로의 비밀값. 없으면 `null`이고 웹훅 경로는 404를 돌려준다. */
 export const ticketaWebhookSecret = (): string | null => process.env.TICKETA_WEBHOOK_SECRET || null;
+
+/** Google OAuth 클라이언트(데스크톱 앱). 둘 중 하나라도 없으면 `null`이고 Google 연결은 없는 것으로 본다. */
+export const googleOAuthClient = (): { clientId: string; clientSecret: string } | null => {
+  const clientId = process.env.GOOGLE_OAUTH_CLIENT_ID;
+  const clientSecret = process.env.GOOGLE_OAUTH_CLIENT_SECRET;
+  return clientId && clientSecret ? { clientId, clientSecret } : null;
+};

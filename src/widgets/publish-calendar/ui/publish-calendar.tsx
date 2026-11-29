@@ -3,6 +3,7 @@
 import { useAtom } from 'jotai';
 import { CalendarDays } from 'lucide-react';
 import Link from 'next/link';
+import { useState } from 'react';
 import { type Event, subscribeEvents } from '@/entities/event';
 import { type Meeting, subscribeMeetingsBetween } from '@/entities/meeting';
 import {
@@ -27,6 +28,7 @@ import { STATUS_STYLE, TOKENS } from '@/shared/ui/tokens';
 import { calendarMonthAtom } from '../model/calendar-atoms';
 import { type Cell, monthGrid, monthQueryRange, shiftMonth } from '../model/month-grid';
 import { useNarrowScreen } from '../model/use-narrow-screen';
+import { NewMeetingDialog } from './new-meeting-dialog';
 
 const DAYS = ['월', '화', '수', '목', '금', '토', '일'];
 
@@ -41,6 +43,11 @@ function postTitle(post: Post, eventName: string) {
 
 export function PublishCalendar() {
   const [month, setMonth] = useAtom(calendarMonthAtom);
+  const [dialog, setDialog] = useState<{ open: boolean; date: string | null }>({
+    open: false,
+    date: null,
+  });
+  const openDialog = (date: string | null) => setDialog({ open: true, date });
   const narrow = useNarrowScreen();
   const range = monthQueryRange(month);
   const posts = useFirestoreQuery<Post[]>(['posts', { range }], (onData, onError) =>
@@ -83,6 +90,23 @@ export function PublishCalendar() {
         }),
     ]).entries(),
   ].map(([id, l]) => ({ id, ...l }));
+
+  /**
+   * 접근 가능한 이름은 `12월 3일 회의 만들기`다. 보이는 글자가 이름 안에 그대로 있어야 하므로(WCAG 2.5.3)
+   * 「이 날」 대신 날짜를 화면 읽기 전용으로 앞에 붙이고 보이는 글자는 「회의 만들기」로 줄인다.
+   */
+  const dayButton = (cell: Cell, className = '') => (
+    <Button
+      type="button"
+      variant="ghost"
+      size="xs"
+      className={`text-muted hover:text-ink ${className}`}
+      onClick={() => openDialog(cell.date)}
+    >
+      <span className="sr-only">{`${Number(cell.date.slice(5, 7))}월 ${Number(cell.date.slice(8))}일`}</span>{' '}
+      회의 만들기
+    </Button>
+  );
 
   const items = (cell: Cell) => (
     <>
@@ -145,7 +169,10 @@ export function PublishCalendar() {
     <div className="grid gap-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1>달력</h1>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <Button type="button" onClick={() => openDialog(null)}>
+            새 회의
+          </Button>
           <Button type="button" variant="outline" onClick={() => setMonth(shiftMonth(month, -1))}>
             이전 달
           </Button>
@@ -155,6 +182,11 @@ export function PublishCalendar() {
           </Button>
         </div>
       </div>
+      <NewMeetingDialog
+        date={dialog.date}
+        open={dialog.open}
+        onOpenChange={(open) => setDialog((d) => ({ ...d, open }))}
+      />
       {failed && (
         <ErrorState title="일정을 불러오지 못했습니다." onRetry={() => window.location.reload()} />
       )}
@@ -190,9 +222,13 @@ export function PublishCalendar() {
               .filter((c) => c.posts.length + c.events.length + c.meetings.length > 0)
               .map((cell) => (
                 <li key={cell.date} className="grid gap-1.5 border-t border-line pt-2">
-                  <time dateTime={cell.date} className="font-mono text-[13px] tabular-nums">
-                    {cell.date.slice(5, 7)}.{cell.date.slice(8)}
-                  </time>
+                  <div className="flex items-center justify-between gap-2">
+                    <time dateTime={cell.date} className="font-mono text-[13px] tabular-nums">
+                      {cell.date.slice(5, 7)}.{cell.date.slice(8)}
+                    </time>
+                    {/* 좁은 화면(터치)에는 마우스 올림이 없어 늘 보인다. */}
+                    {dayButton(cell)}
+                  </div>
                   {items(cell)}
                 </li>
               ))}
@@ -219,14 +255,21 @@ export function PublishCalendar() {
               {grid.map((week) => (
                 <tr key={week[0].date}>
                   {week.map((cell) => (
-                    <td key={cell.date} className="h-28 border-b border-line p-2 align-top">
+                    <td key={cell.date} className="group h-28 border-b border-line p-2 align-top">
                       <div className="grid gap-1.5">
-                        <time
-                          dateTime={cell.date}
-                          className={`font-mono text-[13px] tabular-nums ${cell.inMonth ? '' : 'text-muted'}`}
-                        >
-                          {Number(cell.date.slice(5, 7))}.{cell.date.slice(8)}
-                        </time>
+                        <div className="flex items-start justify-between gap-1">
+                          <time
+                            dateTime={cell.date}
+                            className={`font-mono text-[13px] tabular-nums ${cell.inMonth ? '' : 'text-muted'}`}
+                          >
+                            {Number(cell.date.slice(5, 7))}.{cell.date.slice(8)}
+                          </time>
+                          {/* 키보드 포커스로도 닿도록 숨기지 않고 투명하게 둔다. */}
+                          {dayButton(
+                            cell,
+                            'h-5 px-1 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100',
+                          )}
+                        </div>
                         {items(cell)}
                       </div>
                     </td>

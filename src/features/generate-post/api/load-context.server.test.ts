@@ -1,7 +1,7 @@
 import { expect, test, vi } from 'vitest';
 import { DEFAULT_BANNED_PHRASES } from '@/entities/post';
 import { DEFAULT_NEWS_DOMAINS } from '@/entities/settings';
-import { fakeFirestore } from './fake-firestore';
+import { fakeFirestore } from '@/shared/lib/firebase/fake-firestore.server';
 import { loadGenerationContext } from './load-context.server';
 
 test('설정이 있으면 그 값을, 문체 샘플은 파싱해서 돌려준다', async () => {

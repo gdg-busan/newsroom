@@ -43,6 +43,7 @@ pnpm exec firebase emulators:start --only auth,firestore --project demo-newsroom
 | `GITHUB_DISPATCH_TOKEN`                                                  | Vercel                     | `generate.yml`을 실행할 수 있는 토큰(Actions 쓰기 권한만) |
 | `TICKETA_API_KEY`                                                        | Vercel, Actions            | 티켓타코 API 키. 없으면 연동이 꺼진다                     |
 | `TICKETA_WEBHOOK_SECRET`                                                 | Vercel                     | 임의 값(`openssl rand -hex 32`). 없으면 웹훅 경로는 404다 |
+| `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`                   | Vercel, 로컬               | 아래 6번의 OAuth 클라이언트. 없으면 Calendar 연결이 없다  |
 
 Meta(Instagram·Threads) 토큰은 환경 변수가 아니라 Firestore `system/meta`에 저장한다. 개발 담당이 아래 5번 순서로 한 번 넣고, 운영진은 아무것도 하지 않는다. 「설정 → Meta 연결」은 상태만 보여 준다.
 
@@ -81,6 +82,18 @@ GDG 공용 계정으로 만든다. 새로 설정하는 순서는 다음과 같�
 
      두 계정의 username이 `--expect-username`(기본 `gdg_busan`, 대소문자 무시)과 다르면 아무것도 저장하지 않고 종료 코드 1로 끝난다. 하나만 넣어도 된다. 출력은 대상 프로젝트 id, 플랫폼·username·만료뿐이다. `FIRESTORE_EMULATOR_HOST`가 설정돼 있으면 `--emulator` 없이는 중단한다. 일부만 저장되고 실패하면 저장된 플랫폼과 실패한 플랫폼을 알려 주므로, 다시 실행해 실패한 쪽만 넣는다. 끝나면 토큰 파일을 지운다.
    - 이후 Threads는 주간 작업이 갱신하고 Instagram은 만료되지 않는다.
+6. **Google Calendar**(운영진 회의 초대): GDG 계정의 refresh token을 Firestore `system/google`에 저장한다. 운영진은 아무것도 하지 않는다.
+   1. 브라우저에서 GDG 계정(`contact.gdgbusan@gmail.com`)으로 로그인했는지 확인한다.
+   2. Google Cloud 프로젝트 `newsroom-72406`에서 Google Calendar API를 켠다.
+   3. OAuth 동의 화면(외부, 앱 이름 「GDG 부산 편집실」)에 권한 `calendar.events`·`openid`·`email`을 넣고 게시 상태를 「프로덕션」으로 둔다. 「테스트」 상태의 refresh token은 7일 뒤 만료된다. 확인되지 않은 앱 경고는 승인할 때 한 번 넘긴다.
+   4. 「데스크톱 앱」 OAuth 클라이언트를 만들고 client id·secret을 Vercel(Production)과 개발 담당 로컬 환경에 넣는다. 값은 화면이나 로그에 출력하지 않는다.
+   5. 로컬에서 연결 스크립트를 실행한다. `FIREBASE_SERVICE_ACCOUNT_JSON`과 위 두 값이 환경에 있어야 한다.
+
+      ```sh
+      pnpm exec tsx scripts/connect-google.ts
+      ```
+
+      대상 Firebase 프로젝트와 승인 주소를 출력한다. 주소를 GDG 계정으로 로그인한 브라우저에서 열고 승인하면 `127.0.0.1`의 임시 포트로 결과를 받아 저장한다. 계정이 `--expect-email`(기본 `contact.gdgbusan@gmail.com`, 대소문자 무시)과 다르면 저장하지 않고 종료 코드 1로 끝난다. 「refresh token을 받지 못했습니다」가 나오면 GDG 계정의 [서드 파티 연결](https://myaccount.google.com/connections)에서 앱을 해제하고 다시 실행한다. `FIRESTORE_EMULATOR_HOST`가 설정돼 있으면 `--emulator` 없이는 중단한다.
 
 알려진 제약: `pnpm-workspace.yaml`의 overrides로 `firebase-admin`의 `jwks-rsa`를 3.2.2에 고정했다. 4.x는 Vercel 함수에서 `ERR_REQUIRE_ESM`으로 서버 API가 모두 실패한다.
 
@@ -89,7 +102,7 @@ GDG 공용 계정으로 만든다. 새로 설정하는 순서는 다음과 같�
 1. 운영 배포 승인 후 GDG 공용 Firebase 프로젝트의 Blaze 결제 연결을 확인한다. 함수 실행 계정에는 Firestore의 게시 데이터 읽기·쓰기와 카드 서명 비밀값 읽기 권한이 필요하다.
 2. `pnpm exec firebase functions:secrets:set CARD_SIGNING_SECRET --project <프로젝트 ID>`에서 Vercel과 같은 값을 입력한다. `functions/.env.<프로젝트 ID>`에 `APP_BASE_URL=https://<운영 앱 도메인>`을 넣는다. 함수는 실행 계정으로 인증한다.
 3. 저장소 루트에서 `pnpm install --frozen-lockfile` 후 `pnpm exec firebase deploy --only functions:publishDue --project <프로젝트 ID>`로 예약 함수를 배포한다. 배포하면 기존에 승인한 글도 첫 회차부터 발행 대상이므로 운영 전환 시점을 맞춘다.
-4. Cloud Scheduler의 서울 리전에서 5분 주기 자동 실행 기록과 함수 로그의 게시 결과를 확인한 뒤 기존 GitHub 정기 실행을 제거하는 변경을 병합한다. 전환 중 두 작업이 겹치면 같은 글의 Firestore 잠금과 채널별 게시 기록을 사용한다. 되돌릴 때는 기존 정기 실행을 먼저 복원하고 Firebase 스케줄을 일시 중지한다.
+4. Cloud Scheduler의 서울 리전에서 5분 주기 자동 실행 기록과 함수 로그의 게시 결과를 확인한 뒤 GitHub 저장소의 Actions 변수 `PUBLISH_SCHEDULER`를 `firebase`로 설정한다. 전환 중 두 작업이 겹치면 같은 글의 Firestore 잠금과 채널별 게시 기록을 사용한다. 되돌릴 때는 이 변수를 삭제해 GitHub 정기 실행을 복원하고 Firebase 스케줄을 일시 중지한다.
 
 3일·5일·15일 뒤의 예약도 승인 시 저장한 날짜와 시각을 따른다. 해당 시각 이후 첫 실행에서 처리하므로 브라우저를 닫아도 된다. 승인 취소한 글과 직접 올리기로 설정한 글은 자동 발행 대상에서 빠진다.
 
@@ -98,5 +111,6 @@ GDG 공용 계정으로 만든다. 새로 설정하는 순서는 다음과 같�
 - **Claude 월 한도**: 「설정」의 월 사용 한도(기본 100달러, `monthlyCapUsd`)에 가까워지면 기술 소식 글 생성부터 멈춘다. 모든 Claude 호출은 `@/shared/lib/claude`를 거쳐 사용량을 기록한다.
 - **Threads 토큰 갱신**: `refresh-meta-tokens` 워크플로가 매주 월요일 08:00(서울)에 장기 토큰을 갱신한다. 60일 안에 한 번도 갱신하지 못하면 만료되므로 실패 알림을 확인한다.
 - **Instagram 토큰 폐기**: Instagram 토큰은 만료일이 없어 폐기(테스터 제거, 비밀번호 변경)돼도 설정 화면에 만료 경고가 뜨지 않는다. 실패는 글의 게시 상태에 오류 190으로 나타나므로, 이 오류가 보이면 개발 담당이 `scripts/connect-meta.ts`로 Instagram 토큰을 다시 넣는다.
-- **예약 작업**: Firebase 예약 함수가 5분마다 자동 발행할 글을 확인한다. GitHub Actions의 `publish`는 수동 실행용이다. 나머지 예약 작업은 티켓타코 인원 동기화 매일 08:00(`sync-ticketa`), 행사 글 자동 일정 매일 08:00(`plan-event-posts`, 예정일이 가까운 단계의 초안 생성을 `generate.yml`로 요청하고 게시는 승인 뒤에만 한다. 저장소 기본 토큰을 쓰므로 따로 넣을 Secret은 없다), 기술 소식 매주 월요일 09:00(`weekly-news`). 시각은 서울 기준이다.
+- **Google Calendar 다시 연결**: 설정에 「다시 연결이 필요합니다」가 보이면 GDG 계정의 refresh token이 철회·만료된 것이다(비밀번호 변경, 앱 연결 해제 등). 개발 담당이 `pnpm exec tsx scripts/connect-google.ts`를 다시 실행한다.
+- **예약 작업**: Firebase 예약 함수가 5분마다 자동 발행할 글을 확인한다. 전환 전에는 GitHub Actions의 `publish`가 15분 주기로 실행되며, 전환 후에도 수동 실행할 수 있다. 나머지 예약 작업은 티켓타코 인원 동기화 매일 08:00(`sync-ticketa`), 행사 글 자동 일정 매일 08:00(`plan-event-posts`, 예정일이 가까운 단계의 초안 생성을 `generate.yml`로 요청하고 게시는 승인 뒤에만 한다. 저장소 기본 토큰을 쓰므로 따로 넣을 Secret은 없다), 기술 소식 매주 월요일 09:00(`weekly-news`). 시각은 서울 기준이다.
 - **웹훅 비밀값 교체**: 웹훅 주소에 비밀값이 들어 있어 Vercel 요청 로그에 남는다. 로그 열람 권한을 제한하고, 값이 새면 `TICKETA_WEBHOOK_SECRET`을 바꾼 뒤 티켓타코의 웹훅 주소도 함께 바꾼다.

@@ -13,7 +13,7 @@
 ## Global Constraints
 
 - 저장소는 public이다. 실제 회의록·운영 정보·비밀값을 커밋하지 않는다. 비밀값은 `.env.local`(gitignore), Vercel 환경 변수, GitHub Actions secret에 둔다. `.env.example`에는 키 이름만 둔다.
-- 무료 사용량을 우선한다. 기존 Spark 환경은 Task 34를 운영에 적용할 때 Blaze 플랜으로 전환한다. Firebase 예약 함수를 사용하고 Cloud Storage는 쓰지 않는다. Vercel Hobby 함수는 최대 300초다.
+- 무료 사용량을 우선한다. 기존 Spark 환경은 Task 35를 운영에 적용할 때 Blaze 플랜으로 전환한다. Firebase 예약 함수를 사용하고 Cloud Storage는 쓰지 않는다. Vercel Hobby 함수는 최대 300초다.
 - Claude 모델은 `claude-opus-5-5`다. 글 생성은 `output_config.effort: "high"`, 회의 정리는 `"medium"`이다. 거부 대응으로 `fallbacks: "default"`(beta `server-side-fallback-2026-07-01`)를 켠다. `stop_reason`이 `"refusal"`이면 내용을 읽지 않는다.
 - 비용 단가는 Opus 5.5 입력 $4/MTok, 출력 $20/MTok이다. 월 한도 기본값은 $100이다.
 - 날짜와 주 경계는 `Asia/Seoul` 기준이고 `@date-fns/tz`로 계산한다. 저장 형식은 날짜 `YYYY-MM-DD`, 시각 ISO 8601이다.
@@ -988,11 +988,11 @@ test('동기화는 인원과 시각만 저장한다', async () => {
 
 ---
 
-### Task 34. Firebase 예약 발행 전환
+### Task 35. Firebase 예약 발행 전환
 
 - **Files** · Firebase Functions 진입점과 배포 패키지, `firebase.json`, 발행 워크플로, 승인 안내, README, 관련 테스트.
 - **Interfaces** · 예약 함수가 기존 `runPublish(deps, now)`를 호출한다. 승인·예약 일시·채널 진행 상태의 저장 형식은 유지한다.
-- **Steps** · 5분 주기 함수와 장기 예약 동작을 테스트로 고정하고 실패를 확인한다. 기존 게시 로직을 연결한 뒤 함수 배포 산출물을 검증한다. GitHub 자동 스케줄을 제거하고 전환 순서를 문서화한다.
+- **Steps** · 5분 주기 함수와 장기 예약 동작을 테스트로 고정하고 실패를 확인한다. 기존 게시 로직을 연결한 뒤 함수 배포 산출물을 검증한다. Firebase 자동 실행 확인 후 GitHub의 예약 게시를 끌 수 있도록 하고 전환 순서를 문서화한다.
 - **검증** · 3일·5일·15일 뒤와 지연 회차, 직접 게시 및 중복 방지, 배포 패키지 로딩, 단위 테스트·타입·린트·빌드를 확인한다.
 - **커밋** · `feat(publish): Firebase 예약 함수로 자동 발행 전환`
 
@@ -1015,5 +1015,5 @@ test('동기화는 인원과 시각만 저장한다', async () => {
 | 12 MVP | 14 |
 | 8.8 티켓타코 연동 | 16, 19 |
 | 8.6.1 Meta 연결(통합 로그인) | 17, 20 |
-| 8.6 발행 방식, 8.6.1 Meta 연결 | 11, 17, 34 |
+| 8.6 발행 방식, 8.6.1 Meta 연결 | 11, 17, 35 |
 | 8.6.2 AI 수정 요청 | 18 |

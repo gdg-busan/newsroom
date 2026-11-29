@@ -32,8 +32,8 @@
 
 동작·범위·인터페이스·화면·명령·환경 변수가 바뀌면 같은 작업 안에서 관련 문서도 고친다. 커밋하기 전에 아래 문서에서 바뀐 내용을 찾아 맞춘다.
 
-- [설계 명세](../superpowers/specs/2026-11-28-newsroom-design.md): 동작·범위·결정이 바뀌었을 때
-- 구현 계획([MVP](../superpowers/plans/2026-11-28-newsroom-mvp.md), [화면 개편](../superpowers/plans/2026-11-28-editorial-redesign.md)): Task 내용·인터페이스·실행 순서가 바뀌었을 때. 끝의 ‘Spec 대응표’도 맞춘다. 새 기능 묶음은 새 명세·계획 파일로 만들고 여기에 링크한다.
+- 설계 명세([편집실](../superpowers/specs/2026-11-28-newsroom-design.md), [회의 Calendar 초대](../superpowers/specs/2026-11-29-meeting-calendar-design.md)): 동작·범위·결정이 바뀌었을 때
+- 구현 계획([MVP](../superpowers/plans/2026-11-28-newsroom-mvp.md), [화면 개편](../superpowers/plans/2026-11-28-editorial-redesign.md), [회의 Calendar 초대](../superpowers/plans/2026-11-29-meeting-calendar.md)): Task 내용·인터페이스·실행 순서가 바뀌었을 때. 끝의 ‘Spec 대응표’도 맞춘다. 새 기능 묶음은 새 명세·계획 파일로 만들고 여기에 링크한다.
 - `docs/agents/*.md`, `AGENTS.md`: 개발 절차·규칙·이슈 기준이 바뀌었을 때
 - `README.md`, `.env.example`: 설치·실행 명령이나 환경 변수가 바뀌었을 때
 
@@ -64,7 +64,7 @@ Task 1~20 검토와 배포에서 나온 규칙이다. 새 교훈은 「규칙 �
 ### 구조
 
 - 기능 슬라이스끼리 import하지 않는다. 엔티티 사이 참조는 FSD `@x` 공개 API(`entities/event/@x/post.ts`)를 쓰고, 기능끼리 필요한 동작은 콜백 prop이나 `deps` 주입으로 위 계층(위젯, 라우트, `scripts/`)에서 연결한다. 여러 기능이 쓰는 순수 로직은 엔티티로 내린다(Task 6·7·9·19).
-- 다른 슬라이스의 테스트가 가져다 쓰는 테스트 도우미도 공개 API 규칙을 받는다. 서버 전용이면 `*.server.ts`로 이름 짓는다(Task 17).
+- 다른 슬라이스의 테스트가 가져다 쓰는 테스트 도우미도 공개 API 규칙을 받는다. 서버 전용이면 `*.server.ts`로 이름 짓는다(Task 17). 두 기능 이상의 테스트가 쓰는 도우미는 `src/shared/lib`로 올린다(`fakeFirestore` → `@/shared/lib/firebase/fake-firestore.server`, Task 31).
 - 삭제 확인처럼 같은 상호작용이 세 곳 이상이면 `src/shared/ui`로 올려 모두 그것을 쓴다(`ConfirmAction`, Task 22).
 
 ### 데이터와 동시성
@@ -88,7 +88,7 @@ Task 1~20 검토와 배포에서 나온 규칙이다. 새 교훈은 「규칙 �
 
 ### 외부 서비스
 
-- 예약 발행은 미래 일시를 포함해 운영 데이터의 대상 판정과 스케줄러의 실제 실행 기록을 따로 확인한다. 주기 설정만으로 게시 완료 시각을 보장하지 않는다(2026-11-29 Task 34).
+- 예약 발행은 미래 일시를 포함해 운영 데이터의 대상 판정과 스케줄러의 실제 실행 기록을 따로 확인한다. 주기 설정만으로 게시 완료 시각을 보장하지 않는다(2026-11-29 Task 35).
 
 - 외부 API 응답 형식은 문서만 보고 정했으면 코드 주석에 「미확인」으로 적고, 실제 호출(구조만 출력)로 확인한 뒤 주석을 고친다(Task 16·17·20).
 - 외부 호출에는 제한 시간을 둔다. Vercel 라우트는 응답 마감(웹훅 8초) 안에 끝내고, Claude 생성처럼 긴 작업은 GitHub Actions로 넘긴다(Task 8·19).
@@ -104,17 +104,22 @@ Task 1~20 검토와 배포에서 나온 규칙이다. 새 교훈은 「규칙 �
 - 배포 뒤에는 화면뿐 아니라 서버 경로(API 라우트)도 호출해 확인한다. 브라우저가 Firestore를 바로 읽는 화면만 보면 서버 오류를 놓친다(PR #3: `jwks-rsa` 4가 Vercel에서 로드되지 않아 `pnpm-workspace.yaml` overrides로 3.2.2 고정, Vercel Node 22.x).
 - 화면을 바꾼 작업은 로딩·빈 상태·오류·권한 없음 상태까지 실제 브라우저로 열어 캡처하고 확인한다. 화면 틀 밖에 문구가 찍히거나 빈 페이지가 남으면 테스트가 통과해도 완료가 아니다(2026-11-28 사용자 지적: `/` 빈 화면, 왼쪽 위 「확인하는 중입니다」).
 - 지연 후에 나타나는 표시(스켈레톤 0.3초)는 CSS `animation`으로 만들지 않는다. 전역 `prefers-reduced-motion` 규칙이 `animation`을 끄므로 영영 숨은 채 남는다. 타이머로 그린다(Task 23).
+- jsdom 단위 테스트에서 Radix `Select`는 `scrollIntoView`·포인터 캡처를, `Checkbox`는 `ResizeObserver`를 스텁해야 한다(`meeting-form.test.tsx`, Task 32).
 - `useFirestoreQuery`의 구독 모의는 첫 응답을 비동기로 보낸다. 동기로 `onError`를 부르면 `queryFn`이 기다리기 전이라 오류가 버려진다(Task 23).
 - 알 수 없는 주소는 `app/(missing)/[...slug]/page.tsx`에서 `notFound()`를 불러 화면 틀 안의 404(상태 코드 404)로 그린다. 본문을 `AuthGate` 안에 두면 로그인 확인 중인 서버 렌더링이 본문을 그리지 않아 `notFound()`가 소비되지 않고 200이 나간다. 그래서 `(missing)`은 머리글만 `AuthGate fallback="header"`로 지키고 본문은 밖에 둔다(Task 23·28).
 - 서버가 외부 API를 부르는 흐름의 E2E는 앱 코드에 테스트 분기를 두지 않고, 기준 주소 환경 변수(`GITHUB_API_URL`)를 Playwright `webServer`로 띄운 가짜 서버로 돌린다. 비밀값을 함께 보내는 주소는 에뮬레이터 실행(`NEXT_PUBLIC_USE_EMULATORS=1`)에서만 바꿀 수 있게 한다. 에뮬레이터 데이터를 비우는 E2E는 `firebase-admin`으로 지운 문서를 `afterAll`에서 되돌린다. E2E는 전체 Chromium(`channel: 'chromium'`)으로 돈다. 기본 headless shell은 언어 설정을 무시해 날짜 입력칸을 미국식으로 그린다(Task 25).
 - 가로로 넘치는 표는 `overflow-x-auto` 영역에 `relative`를 함께 준다. 안의 `sr-only`(absolute)가 스크롤 영역 밖 기준으로 놓여 화면 전체를 넓힌다. 화면 캡처 E2E에서 `document.documentElement.scrollWidth`가 화면 폭 이하인지 확인한다(Task 26).
 - 막힌 단추를 `aria-disabled`로 두는 곳은 따로 스타일을 주지 않는다. 공용 `Button`이 `aria-disabled:` 스타일을 가지고 있어 `disabled`와 똑같이 보인다(Task 27).
+- 링크가 없어야 함을 확인할 때 `queryByRole('link')`만 쓰지 않는다. React 19는 `href=""`를 지워 빈 링크가 role 조회에 잡히지 않으므로 글자(`queryByText`)로도 센다(2026-11-29 회의 캘린더 최종 검토, `event-detail.test.tsx`).
 - 범례와 칠하는 쪽이 같은 색을 써야 하면 상수 하나를 함께 읽고, 범례 스워치와 칠한 요소의 색이 같은지 테스트로 비교한다(Task 27, 달력 범례 불일치).
 - 스타일 금지 규칙은 임의 값(`rounded-[50%]`)으로 피하지 않는다. 필요하면 예외를 `src/shared/ui`의 이름 있는 컴포넌트(`Dot`)로 만들고 `no-generic-styles.test.ts`에 이유와 함께 적는다(Task 27 검토).
 - 섹션이 많은 긴 화면(설정, 행사 상세)은 `SectionIndex`(`src/shared/ui`)로 왼쪽 목차를 두고, 섹션마다 자기 값만 검사해 저장한다. 저장은 구독으로 받은 최신 문서 위에 그 섹션 값만 얹는다(Task 28).
 - 화면 점검 E2E(`tests/e2e/screens.spec.ts`)는 화면을 고칠 때마다 다시 돌리고 `test-results/screens/*.png`를 직접 열어 본다. 전체 캡처 전에 「불러오는 중」 표시가 사라지고 이미지가 다 받아질 때까지 기다린다. 기다리지 않으면 카드 미리보기가 빈 칸으로 찍힌다(Task 28).
+- 보이는 글자와 다른 `aria-label`을 주지 않는다. axe `label-content-name-mismatch`(WCAG 2.5.3)가 실패한다. 이름에 더할 말(날짜 등)은 `sr-only`로 보이는 글자 앞에 붙인다(Task 33, 달력 「12월 3일 회의 만들기」).
 - 빈 `role="alert"` 영역을 `grid gap-*`의 칸으로 두면 빈 줄 간격이 생긴다. 제목과 같은 칸으로 묶는다(Task 28).
 - 같은 저장소에서 다른 세션의 개발 서버(:8000)가 돌 수 있다. 끄거나 `.next`를 지우지 않는다. E2E는 `.next/e2e`에 빌드한다(Task 13).
+- 커밋은 경로를 지정해 만든다. `git commit -a`는 사용자 작업 파일(`.gitignore`·`mise.toml`)을 함께 넣는다(2026-11-29 C 설계 커밋에서 발생, 푸시 전 되돌림).
+- OAuth 앱은 「프로덕션」으로 둔다. 「테스트」 상태의 refresh token은 7일 뒤 만료된다(Google OAuth 문서, Task 29).
 
 ## 검증
 

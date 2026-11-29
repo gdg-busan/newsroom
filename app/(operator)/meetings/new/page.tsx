@@ -9,8 +9,9 @@ export const metadata: Metadata = {
 export default async function Page({
   searchParams,
 }: {
-  searchParams: Promise<{ eventId?: string | string[] }>;
+  searchParams: Promise<{ eventId?: string | string[]; date?: string | string[] }>;
 }) {
-  const { eventId } = await searchParams;
-  return <MeetingNewPage eventId={Array.isArray(eventId) ? eventId[0] : eventId} />;
+  const { eventId, date } = await searchParams;
+  const first = (v?: string | string[]) => (Array.isArray(v) ? v[0] : v);
+  return <MeetingNewPage eventId={first(eventId)} date={first(date)} />;
 }

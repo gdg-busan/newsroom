@@ -111,11 +111,6 @@ export function subscribeBlocks(meetingId: string, onData: OnData<Block[]>, onEr
   );
 }
 
-export async function createMeeting(input: Omit<Meeting, 'id' | 'status'>): Promise<string> {
-  const ref = await addDoc(collection(getDb(), 'meetings'), { ...input, status: 'open' });
-  return ref.id;
-}
-
 export async function addBlock(
   meetingId: string,
   section: SectionKey,

@@ -1,6 +1,8 @@
 name: Publish
 
 on:
+  schedule:
+    - cron: "*/15 * * * *"
   workflow_dispatch:
 
 permissions:
@@ -11,6 +13,7 @@ concurrency: publish
 
 jobs:
   publish:
+    if: github.event_name == 'workflow_dispatch' || vars.PUBLISH_SCHEDULER != 'firebase'
     runs-on: ubuntu-latest
     # 글 잠금(30분)보다 짧게 둔다. 작업이 끝나기 전에 잠금이 풀리지 않게 하기 위해서다.
     timeout-minutes: 25
