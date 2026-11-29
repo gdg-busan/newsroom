@@ -133,3 +133,35 @@ test('회의가 없으면 MeetingNotFoundError', async () => {
   const { run } = setup({});
   await expect(run('nope')).rejects.toBeInstanceOf(MeetingNotFoundError);
 });
+
+test('초대하는 사이 다른 요청이 created를 썼으면 failed로 덮지 않고 저장된 created를 돌려준다', async () => {
+  const created = { status: 'created', eventId: 'ev0', htmlLink: 'h', meetUrl: 'm' };
+  const fs = fakeFirestore({ 'meetings/m1': MEETING, 'system/google': CONN });
+  const fetch = fakeGoogleFetch({
+    ...okRoutes,
+    [INSERT]: () => {
+      fs.store.set('meetings/m1', { ...MEETING, calendar: created });
+      return new Response('boom', { status: 500 });
+    },
+  });
+  const deps = { fetch, client, appBaseUrl: 'https://app.test' };
+  expect(await sendMeetingInvite(fs.db as never, deps, 'm1')).toEqual(created);
+  expect(fs.store.get('meetings/m1')?.calendar).toEqual(created);
+});
+
+test('초대하는 사이 회의가 지워졌으면 다시 만들지 않고 결과만 돌려준다', async () => {
+  const fs = fakeFirestore({ 'meetings/m1': MEETING, 'system/google': CONN });
+  const fetch = fakeGoogleFetch({
+    ...okRoutes,
+    [INSERT]: () => {
+      fs.store.delete('meetings/m1');
+      return okRoutes[INSERT]();
+    },
+  });
+  const deps = { fetch, client, appBaseUrl: 'https://app.test' };
+  expect(await sendMeetingInvite(fs.db as never, deps, 'm1')).toMatchObject({
+    status: 'created',
+    eventId: 'ev1',
+  });
+  expect(fs.store.has('meetings/m1')).toBe(false);
+});

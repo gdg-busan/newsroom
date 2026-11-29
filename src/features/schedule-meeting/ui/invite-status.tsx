@@ -37,8 +37,8 @@ export function InviteStatus({ meeting }: { meeting: Meeting }) {
     setPending(true);
     try {
       await sendInviteRequest(meeting.id);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : '초대를 보내지 못했습니다');
+    } catch {
+      setError('캘린더 초대를 보내지 못했습니다. 다시 시도해 주세요.');
     } finally {
       setPending(false);
     }

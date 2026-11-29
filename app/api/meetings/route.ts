@@ -41,10 +41,13 @@ export async function POST(req: Request) {
     let calendar: MeetingCalendar | null = null;
     if (sendInvite) {
       // 회의는 이미 만들어졌다. 초대 결과를 쓰지 못해도 회의 id를 돌려줘 다시 만들지 않게 한다.
-      calendar = await sendMeetingInvite(db, inviteDeps(req), ref.id).catch((e) => {
-        console.error('Calendar 초대 기록 실패', ref.id, e instanceof Error ? e.name : 'unknown');
-        return { status: 'failed', reason: 'error' } as const;
-      });
+      // 초대 준비(`inviteDeps`)의 실패도 같은 failed로 본다.
+      calendar = await Promise.resolve()
+        .then(() => sendMeetingInvite(db, inviteDeps(req), ref.id))
+        .catch((e) => {
+          console.error('Calendar 초대 기록 실패', ref.id, e instanceof Error ? e.name : 'unknown');
+          return { status: 'failed', reason: 'error' } as const;
+        });
     }
     return Response.json({ id: ref.id, calendar }, { status: 201 });
   } catch (e) {

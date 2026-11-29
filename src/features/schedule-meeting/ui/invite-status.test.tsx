@@ -53,7 +53,8 @@ test('created인데 meetUrl이 비면 Meet 참여를 숨긴다', () => {
       meeting={meeting({ status: 'created', eventId: 'g1', htmlLink: 'https://c/x', meetUrl: '' })}
     />,
   );
-  expect(screen.queryByRole('link', { name: 'Meet 참여' })).toBeNull();
+  // React는 빈 href를 지워 role로는 빈 링크가 잡히지 않는다. 글자로 확인한다.
+  expect(screen.queryByText('Meet 참여')).toBeNull();
   expect(screen.getByRole('link', { name: '캘린더에서 보기' })).toBeInTheDocument();
 });
 
@@ -86,11 +87,14 @@ test('초대가 없으면 캘린더 초대 보내기 버튼이 있고 진행 중
   expect(sendInviteRequest).toHaveBeenCalledTimes(1);
 });
 
-test('요청이 실패하면 오류를 알리고 다시 누를 수 있다', async () => {
-  sendInviteRequest.mockRejectedValue(new Error('초대를 보내지 못했습니다'));
+test('요청이 실패하면 서버 메시지 대신 정해진 문구로 알리고 다시 누를 수 있다', async () => {
+  sendInviteRequest.mockRejectedValue(new Error('서버 내부 메시지'));
   const user = userEvent.setup();
   render(<InviteStatus meeting={meeting()} />);
   await user.click(screen.getByRole('button', { name: '캘린더 초대 보내기' }));
-  expect(await screen.findByRole('alert')).toHaveTextContent('초대를 보내지 못했습니다');
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    '캘린더 초대를 보내지 못했습니다. 다시 시도해 주세요.',
+  );
+  expect(screen.queryByText(/서버 내부 메시지/)).toBeNull();
   expect(screen.getByRole('button', { name: '캘린더 초대 보내기' })).toBeEnabled();
 });

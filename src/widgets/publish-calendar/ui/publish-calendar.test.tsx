@@ -301,6 +301,8 @@ test('날짜 칸의 회의 만들기 버튼은 그 날짜로 대화상자를 열
   created.calendar = null;
   const user = userEvent.setup();
   setup();
+  // 스크린리더가 나중에 채워지는 알림을 읽도록 status 영역은 처음부터 있다.
+  expect(screen.getByRole('status')).toBeEmptyDOMElement();
   const button = screen.getByRole('button', { name: '12월 3일 회의 만들기' });
   // 보이는 글자(「회의 만들기」)가 이름 안에 그대로 있다(WCAG 2.5.3).
   expect(button).toHaveTextContent(/^12월 3일 회의 만들기$/);
@@ -321,6 +323,7 @@ test('날짜 칸의 회의 만들기 버튼은 그 날짜로 대화상자를 열
   );
   await user.click(within(notice).getByRole('button', { name: '닫기' }));
   expect(screen.queryByText('회의를 만들었습니다.')).not.toBeInTheDocument();
+  expect(screen.getByRole('status')).toBeEmptyDOMElement();
 });
 
 test('초대를 보내지 못했으면 알림에 함께 적고, 다음 만들기를 열면 알림이 사라진다', async () => {

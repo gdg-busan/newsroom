@@ -108,6 +108,7 @@ Task 1~20 검토와 배포에서 나온 규칙이다. 새 교훈은 「규칙 �
 - 서버가 외부 API를 부르는 흐름의 E2E는 앱 코드에 테스트 분기를 두지 않고, 기준 주소 환경 변수(`GITHUB_API_URL`)를 Playwright `webServer`로 띄운 가짜 서버로 돌린다. 비밀값을 함께 보내는 주소는 에뮬레이터 실행(`NEXT_PUBLIC_USE_EMULATORS=1`)에서만 바꿀 수 있게 한다. 에뮬레이터 데이터를 비우는 E2E는 `firebase-admin`으로 지운 문서를 `afterAll`에서 되돌린다. E2E는 전체 Chromium(`channel: 'chromium'`)으로 돈다. 기본 headless shell은 언어 설정을 무시해 날짜 입력칸을 미국식으로 그린다(Task 25).
 - 가로로 넘치는 표는 `overflow-x-auto` 영역에 `relative`를 함께 준다. 안의 `sr-only`(absolute)가 스크롤 영역 밖 기준으로 놓여 화면 전체를 넓힌다. 화면 캡처 E2E에서 `document.documentElement.scrollWidth`가 화면 폭 이하인지 확인한다(Task 26).
 - 막힌 단추를 `aria-disabled`로 두는 곳은 따로 스타일을 주지 않는다. 공용 `Button`이 `aria-disabled:` 스타일을 가지고 있어 `disabled`와 똑같이 보인다(Task 27).
+- 링크가 없어야 함을 확인할 때 `queryByRole('link')`만 쓰지 않는다. React 19는 `href=""`를 지워 빈 링크가 role 조회에 잡히지 않으므로 글자(`queryByText`)로도 센다(2026-11-29 회의 캘린더 최종 검토, `event-detail.test.tsx`).
 - 범례와 칠하는 쪽이 같은 색을 써야 하면 상수 하나를 함께 읽고, 범례 스워치와 칠한 요소의 색이 같은지 테스트로 비교한다(Task 27, 달력 범례 불일치).
 - 스타일 금지 규칙은 임의 값(`rounded-[50%]`)으로 피하지 않는다. 필요하면 예외를 `src/shared/ui`의 이름 있는 컴포넌트(`Dot`)로 만들고 `no-generic-styles.test.ts`에 이유와 함께 적는다(Task 27 검토).
 - 섹션이 많은 긴 화면(설정, 행사 상세)은 `SectionIndex`(`src/shared/ui`)로 왼쪽 목차를 두고, 섹션마다 자기 값만 검사해 저장한다. 저장은 구독으로 받은 최신 문서 위에 그 섹션 값만 얹는다(Task 28).

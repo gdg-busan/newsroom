@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   verifyOperator: vi.fn(),
   fs: null as unknown,
   client: { clientId: 'cid-fake', clientSecret: 'cs-fake' } as null | Record<string, string>,
+  appBaseUrl: vi.fn(),
 }));
 vi.mock('@/features/auth/api/verify-operator.server', () => {
   class OperatorError extends Error {
@@ -23,7 +24,7 @@ vi.mock('@/shared/lib/firebase/admin.server', () => ({
 }));
 vi.mock('@/shared/config/env.server', () => ({
   googleOAuthClient: () => mocks.client,
-  appBaseUrlOrNull: () => 'https://app.test',
+  appBaseUrlOrNull: () => mocks.appBaseUrl(),
 }));
 
 import { OperatorError } from '@/features/auth/api/verify-operator.server';
@@ -54,6 +55,7 @@ beforeEach(() => {
   google.calls.length = 0;
   vi.stubGlobal('fetch', google);
   mocks.verifyOperator.mockResolvedValue({ email: 'a@gdg.dev' });
+  mocks.appBaseUrl.mockReturnValue('https://app.test');
   mocks.fs = fakeFirestore({ 'config/settings': { allowlist: ['a@gdg.dev', 'b@gdg.dev'] } });
 });
 
@@ -110,4 +112,15 @@ test('참석자 0명도 만들 수 있다', async () => {
   expect(res.status).toBe(201);
   const { id } = await res.json();
   expect(store().get(`meetings/${id}`)?.attendees).toEqual([]);
+});
+
+test('초대 준비(APP_BASE_URL 읽기)가 실패해도 201, failed/error이고 회의는 남는다', async () => {
+  mocks.appBaseUrl.mockImplementation(() => {
+    throw new Error('APP_BASE_URL이 올바르지 않습니다');
+  });
+  const res = await req({ ...valid, sendInvite: true });
+  expect(res.status).toBe(201);
+  const { id, calendar } = await res.json();
+  expect(calendar).toEqual({ status: 'failed', reason: 'error' });
+  expect(store().get(`meetings/${id}`)).toMatchObject({ title: '준비 회의' });
 });

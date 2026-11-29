@@ -87,6 +87,13 @@ export async function sendMeetingInvite(
   const meeting = meetingSchema.parse({ ...snap.data(), id: meetingId });
   if (meeting.calendar?.status === 'created') return meeting.calendar;
   const calendar = await invite(db, deps, meeting);
-  await ref.update({ calendar });
-  return calendar;
+  // 겹친 요청이 먼저 created를 썼으면 덮지 않는다. 그사이 회의가 지워졌으면 쓰지 않고 결과만 돌려준다.
+  return db.runTransaction(async (tx) => {
+    const now = await tx.get(ref);
+    if (!now.exists) return calendar;
+    const stored = meetingSchema.parse({ ...now.data(), id: meetingId }).calendar;
+    if (stored?.status === 'created') return stored;
+    tx.update(ref, { calendar });
+    return calendar;
+  });
 }

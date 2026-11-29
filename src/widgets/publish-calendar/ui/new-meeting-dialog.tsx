@@ -26,28 +26,29 @@ export function NewMeetingDialog({
 
   return (
     <>
-      {notice && (
-        <div
-          role="status"
-          className="flex flex-wrap items-center gap-3 rounded-[4px] border border-border bg-sheet px-4 py-3 text-sm"
-        >
-          <span>
-            회의를 만들었습니다.{notice.inviteFailed && ' 캘린더 초대는 보내지 못했습니다.'}
-          </span>
-          <Link href={`/meetings/${notice.id}`} className="font-semibold text-ink underline">
-            회의 열기
-          </Link>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="ml-auto"
-            onClick={() => setNotice(null)}
-          >
-            닫기
-          </Button>
-        </div>
-      )}
+      {/* 알림 영역은 늘 두고 내용만 바꾼다. 처음부터 있어야 스크린리더가 새 알림을 읽는다.
+          비었을 때는 absolute로 빼 부모 grid의 간격을 만들지 않는다. */}
+      <div role="status" className="empty:absolute">
+        {notice && (
+          <div className="flex flex-wrap items-center gap-3 rounded-[4px] border border-border bg-sheet px-4 py-3 text-sm">
+            <span>
+              회의를 만들었습니다.{notice.inviteFailed && ' 캘린더 초대는 보내지 못했습니다.'}
+            </span>
+            <Link href={`/meetings/${notice.id}`} className="font-semibold text-ink underline">
+              회의 열기
+            </Link>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="ml-auto"
+              onClick={() => setNotice(null)}
+            >
+              닫기
+            </Button>
+          </div>
+        )}
+      </div>
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent
           aria-describedby={undefined}
