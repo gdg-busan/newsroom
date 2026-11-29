@@ -64,8 +64,11 @@ export async function GET(
   if (slide.photo && !photoJpeg) return notFound();
 
   const survey = event ? await readSurvey(db, event.id) : null;
-  // ponytail: 테마와 사실은 그릴 때마다 행사에서 읽는다. 게시한 뒤 테마·날짜를 바꾸면 캐시가 없는 요청부터
-  // 게시물과 다른 카드가 나온다. 막으려면 게시할 때 글에 테마를 적어 두고 그 값을 먼저 쓴다.
+  // ponytail: 테마·날짜·장소·신청 인원·설문 숫자는 그릴 때마다 행사와 설문에서 다시 읽는다. 게시한 뒤 이 값이나
+  // 틀 코드가 바뀌면 캐시가 없는 요청부터 게시한 글의 앱 미리보기가 게시물과 달라진다. 카드 테마 배포 때는
+  // 미리보기 주소에 `&v=`가 새로 붙어 예전 immutable 캐시도 비켜 가므로, 이미 게시한 글의 미리보기가 새 디자인으로
+  // 다시 그려진다. 인스타그램에 올라간 이미지는 바뀌지 않는다. 막으려면 게시할 때 테마와 사실(`cardFacts`)을
+  // 글에 적어 두고 그 값을 먼저 쓴다.
   const jpeg = await renderCardJpeg({
     slide,
     index: slideIndex,
