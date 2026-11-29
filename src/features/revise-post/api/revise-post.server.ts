@@ -16,7 +16,12 @@ export type ReviseInput = {
   scope: RevisionScope;
   instruction: string;
   /** 검사와 프롬프트에 쓰는 재료. `Post.checkContext`와 같은 모양이다. */
-  material: { info: Partial<Record<PublicFieldKey, string>>; sources: string[]; material: string };
+  material: {
+    info: Partial<Record<PublicFieldKey, string>>;
+    sources: string[];
+    material: string;
+    memo?: string;
+  };
   styleSamples: StyleSample[];
   bannedPhrases: string[];
 };
@@ -61,6 +66,7 @@ export async function revisePost(
       sources: material.sources,
       operatorMemo: post.operatorMemo,
       material: material.material,
+      memo: material.memo,
       bannedPhrases,
     });
 

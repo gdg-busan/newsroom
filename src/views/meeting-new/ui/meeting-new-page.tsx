@@ -14,7 +14,8 @@ import { Input } from '@/shared/ui/input';
 
 const LABEL = 'text-[13px] font-semibold';
 
-export function MeetingNewPage() {
+/** `eventId`가 있으면 그 행사를 미리 고른다(행사 상세의 「새 회의」). */
+export function MeetingNewPage({ eventId = '' }: { eventId?: string }) {
   const router = useRouter();
   const events = useFirestoreQuery<Event[]>(['events'], subscribeEvents);
   const settings = useQuery({ queryKey: ['settings'], queryFn: getSettings });
@@ -50,7 +51,9 @@ export function MeetingNewPage() {
           <select
             id="meeting-event"
             name="eventId"
-            defaultValue=""
+            // 행사 목록이 늦게 오므로 도착하면 다시 그려 미리 고른 행사를 적용한다.
+            key={events.data ? 'loaded' : 'loading'}
+            defaultValue={eventId}
             className="h-9 rounded-[4px] border border-border bg-sheet px-3 text-[15px]"
           >
             <option value="">일반 회의</option>

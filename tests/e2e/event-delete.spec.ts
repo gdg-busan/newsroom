@@ -27,7 +27,7 @@ test('행사를 삭제하면 미게시 글은 지워지고 게시 글은 「삭�
   // 게시 글은 남아 「삭제된 행사」로 보이고, 미게시 글은 사라진다.
   await page.goto(`/posts/${SEED.deletePostedPostId}`);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(
-    '삭제된 행사 · 삭제 시험 행사 (예시) 후기',
+    '삭제된 행사 · 삭제 시험 행사 (예시) 회고',
   );
   await page.goto(`/posts/${SEED.deleteDraftPostId}`);
   await expect(page.getByText('글을 찾을 수 없습니다.')).toBeVisible();

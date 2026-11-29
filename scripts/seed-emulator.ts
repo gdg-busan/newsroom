@@ -105,6 +105,15 @@ batch.set(db.doc(`meetings/${SEED.meetingId}/blocks/b1`), {
   editingBy: null,
   editingUntil: null,
 });
+batch.set(db.doc('tasks/e2e-task-1'), {
+  title: '장소 대관 확인',
+  assigneeEmail: SEED.operator,
+  due: null,
+  status: 'open',
+  eventId: SEED.eventId,
+  meetingId: SEED.meetingId,
+  carriedFrom: [],
+});
 // 날짜를 쓴 승인 글. 흐름 테스트가 날짜를 바꾸면 재확인 필요가 된다. 달력에 보이도록 오늘로 예약한다.
 batch.set(
   db.doc(`posts/${SEED.approvedPostId}`),
@@ -118,6 +127,10 @@ batch.set(
 batch.set(
   db.doc(`posts/${SEED.draftPostId}`),
   post({ stage: 'dayBefore', status: 'draft', usedFields: ['topic'], scheduledAt: null }),
+);
+batch.set(
+  db.doc(`posts/${SEED.countdownPostId}`),
+  post({ stage: 'countdown', countdownDay: 7, status: 'draft', usedFields: [], scheduledAt: null }),
 );
 // 삭제 흐름 전용 행사. 다른 흐름 테스트와 데이터를 나누려고 따로 둔다.
 batch.set(db.doc(`events/${SEED.deleteEventId}`), {

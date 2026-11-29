@@ -24,7 +24,7 @@ test('로그인 화면', async ({ page }) => {
 test.describe('운영진 화면', () => {
   test.beforeEach(async ({ page }) => {
     await loginAs(page, SEED.operator);
-    await expect(page).toHaveURL(/\/events$/);
+    await expect(page).toHaveURL(/\/$/);
   });
 
   const pages: { name: string; path: string; ready: (page: Page) => Promise<void> }[] = [
@@ -40,6 +40,7 @@ test.describe('운영진 화면', () => {
         await expect(p.getByLabel('행사 제목')).toHaveValue('Builder Day 부산 (예시)');
         // 서버 경로가 에뮬레이터 ID 토큰을 받아들이고, 키가 없으니 티켓타코 연동은 꺼진다.
         await expect(p.getByText('티켓타코 API 키를 설정하면')).toBeVisible();
+        await expect(p.getByRole('rowheader', { name: '광고' })).toBeVisible();
       },
     },
     {
@@ -48,9 +49,19 @@ test.describe('운영진 화면', () => {
       ready: (p) => expect(p.getByText('장소 대관을 확인한다.')).toBeVisible(),
     },
     {
-      name: '발행 달력',
+      name: '달력',
       path: '/calendar',
       ready: (p) => expect(p.getByRole('link', { name: /모집 오픈/ })).toBeVisible(),
+    },
+    {
+      name: '글 목록',
+      path: '/posts',
+      ready: (p) => expect(p.getByRole('tab', { name: /^승인 대기 \d+$/ })).toBeVisible(),
+    },
+    {
+      name: '새 글',
+      path: '/posts/new',
+      ready: (p) => expect(p.getByLabel('사실 메모')).toBeVisible(),
     },
     {
       name: '글 상세',

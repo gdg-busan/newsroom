@@ -8,8 +8,11 @@ import { getClientAuth } from '@/shared/lib/firebase';
 import { Button } from '@/shared/ui/button';
 
 const LINKS = [
+  { href: '/', label: '오늘' },
+  { href: '/posts', label: '글' },
   { href: '/events', label: '행사' },
-  { href: '/calendar', label: '발행 달력' },
+  { href: '/meetings', label: '회의' },
+  { href: '/calendar', label: '달력' },
   { href: '/settings', label: '설정' },
 ];
 
@@ -45,7 +48,10 @@ export function AppHeader() {
       <nav aria-label="주요 메뉴">
         <ul className="flex gap-7 text-sm">
           {LINKS.map(({ href, label }) => {
-            const active = pathname === href || pathname.startsWith(`${href}/`);
+            const active =
+              href === '/'
+                ? pathname === '/'
+                : pathname === href || pathname.startsWith(`${href}/`);
             return (
               <li key={href}>
                 <Link

@@ -3,7 +3,13 @@ import { makePost } from '@/entities/post';
 import { monthGrid, monthQueryRange, shiftMonth } from './month-grid';
 
 test('2026년 12월 표는 11월 30일(월)에서 시작한다', () => {
-  expect(monthGrid('2026-12', [])[0][0]).toEqual({ date: '2026-11-30', inMonth: false, posts: [] });
+  expect(monthGrid('2026-12', [])[0][0]).toEqual({
+    date: '2026-11-30',
+    inMonth: false,
+    posts: [],
+    events: [],
+    meetings: [],
+  });
 });
 
 test('표는 7칸씩 주 단위이고 마지막 칸은 일요일이다', () => {

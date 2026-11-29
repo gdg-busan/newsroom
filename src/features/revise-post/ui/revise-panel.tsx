@@ -2,6 +2,7 @@
 
 import { useId, useState } from 'react';
 import type { Post, RevisionScope } from '@/entities/post';
+import { DEFAULT_LIMITS } from '@/entities/settings';
 import { seoulDate, seoulTime } from '@/shared/lib/date';
 import { Button } from '@/shared/ui/button';
 import { ErrorText } from '@/shared/ui/error-text';
@@ -11,7 +12,6 @@ import { Textarea } from '@/shared/ui/textarea';
 import { undoRevision } from '../api/undo-revision';
 import { useRevisePost } from '../api/use-revise-post';
 
-const MAX = 500;
 const RECENT = 5;
 
 const toScope = (value: string): RevisionScope =>
@@ -30,7 +30,17 @@ const scopeText = (scope: RevisionScope) =>
 const stamp = (iso: string) => `${seoulDate(iso).slice(5).replace('-', '.')} ${seoulTime(iso)}`;
 
 /** 범위를 고르고 지시를 적으면 Claude가 그 범위만 고친다. 직전 내용으로 한 번 되돌릴 수 있다. */
-export function RevisePanel({ post, bannedPhrases }: { post: Post; bannedPhrases?: string[] }) {
+export function RevisePanel({
+  post,
+  bannedPhrases,
+  maxChars = DEFAULT_LIMITS.reviseInstructionMaxChars,
+}: {
+  post: Post;
+  bannedPhrases?: string[];
+  /** 설정의 `reviseInstructionMaxChars`. */
+  maxChars?: number;
+}) {
+  const MAX = maxChars;
   const id = useId();
   const revise = useRevisePost(post.id);
   const [scope, setScope] = useState('all');
@@ -62,7 +72,7 @@ export function RevisePanel({ post, bannedPhrases }: { post: Post; bannedPhrases
   return (
     <section aria-labelledby={`${id}-title`} className="grid gap-4 border-t border-line pt-3">
       <h2 id={`${id}-title`} className="text-lg font-semibold">
-        AI 수정 요청
+        AI로 다시 쓰기
       </h2>
       <div className="grid gap-1.5">
         <Label htmlFor={`${id}-scope`}>수정 범위</Label>
@@ -115,7 +125,7 @@ export function RevisePanel({ post, bannedPhrases }: { post: Post; bannedPhrases
             )
           }
         >
-          수정 요청
+          AI로 다시 쓰기
         </Button>
         {post.previousContent && (
           <Button

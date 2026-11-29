@@ -2,6 +2,7 @@ import { afterEach, expect, test, vi } from 'vitest';
 import {
   appBaseUrl,
   firebaseServiceAccountJson,
+  githubApiUrl,
   githubDispatchToken,
   serverEnv,
   ticketaApiKey,
@@ -63,4 +64,17 @@ test('게시 작업은 Anthropic 키 없이 Firebase·카드 변수만으로 읽
   expect(() => appBaseUrl()).toThrow();
   vi.stubEnv('FIREBASE_SERVICE_ACCOUNT_JSON', '');
   expect(() => firebaseServiceAccountJson()).toThrow('FIREBASE_SERVICE_ACCOUNT_JSON');
+});
+
+test('GitHub API 주소는 에뮬레이터 실행(E2E)에서만 바꿀 수 있고, 그 밖에는 api.github.com이다', () => {
+  vi.stubEnv('GITHUB_API_URL', 'http://evil.example');
+  vi.stubEnv('NEXT_PUBLIC_USE_EMULATORS', '');
+  expect(githubApiUrl()).toBe('https://api.github.com');
+  vi.stubEnv('GITHUB_API_URL', 'https://api.github.com.evil.example/');
+  expect(githubApiUrl()).toBe('https://api.github.com');
+  vi.stubEnv('NEXT_PUBLIC_USE_EMULATORS', '1');
+  vi.stubEnv('GITHUB_API_URL', 'http://127.0.0.1:3101/');
+  expect(githubApiUrl()).toBe('http://127.0.0.1:3101');
+  vi.stubEnv('GITHUB_API_URL', '');
+  expect(githubApiUrl()).toBe('https://api.github.com');
 });

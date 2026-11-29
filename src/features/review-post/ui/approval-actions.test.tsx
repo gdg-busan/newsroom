@@ -82,3 +82,34 @@ test('두 플랫폼이 연결되면 자동 발행을 골라 승인할 수 있다
     expect.objectContaining({ type: 'approve', publishMode: 'auto' }),
   );
 });
+
+test('예약이 없으면 「새 글」의 희망 시각을 예약 일시에 채운다', () => {
+  render(
+    <ApprovalActions
+      post={makePost({ kind: 'notice', desiredAt: '2026-12-04T19:30:00+09:00' })}
+      onAction={vi.fn()}
+    />,
+  );
+  expect(screen.getByLabelText('예약 일시')).toHaveValue('2026-12-04T19:30');
+});
+
+test('채널로 보내기 시작한 글은 「다시 만들기」를 막고 이유를 연결한다', async () => {
+  const onRegenerate = vi.fn();
+  const post = makePost({
+    status: 'failed',
+    publish: {
+      instagram: { state: 'failed', containerId: 'c1' } as never,
+      threads: null,
+      lockedUntil: null,
+      lockedBy: null,
+    },
+  });
+  render(<ApprovalActions post={post} onAction={vi.fn()} onRegenerate={onRegenerate} />);
+  const button = screen.getByRole('button', { name: '다시 만들기' });
+  expect(button).toHaveAttribute('aria-disabled', 'true');
+  expect(button).toHaveAccessibleDescription(
+    '이미 인스타그램·스레드로 보내기 시작한 글은 다시 만들 수 없습니다',
+  );
+  await userEvent.setup().click(button);
+  expect(onRegenerate).not.toHaveBeenCalled();
+});

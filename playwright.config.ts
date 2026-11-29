@@ -1,7 +1,7 @@
 import { generateKeyPairSync } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { defineConfig, devices } from '@playwright/test';
-import { blankEnvKeys } from './tests/e2e/env-keys';
+import { blankEnvKeys, DISPATCH_STUB_PORT } from './tests/e2e/env-keys';
 
 const PORT = 3100;
 const BASE_URL = `http://localhost:${PORT}`;
@@ -42,6 +42,9 @@ const env = {
   FIREBASE_AUTH_EMULATOR_HOST: '127.0.0.1:9099',
   GCLOUD_PROJECT: E2E_PROJECT_ID,
   NEXT_TELEMETRY_DISABLED: '1',
+  // 글 생성 dispatch는 실제 GitHub 대신 가짜 서버(`tests/e2e/dispatch-stub.mjs`)가 받는다.
+  GITHUB_DISPATCH_TOKEN: 'e2e-dispatch-token',
+  GITHUB_API_URL: `http://127.0.0.1:${DISPATCH_STUB_PORT}`,
   // 개발 서버와 배포 빌드의 `.next`를 덮지 않는다.
   NEXT_DIST_DIR: '.next/e2e',
 };
@@ -59,19 +62,30 @@ export default defineConfig({
   use: {
     baseURL: BASE_URL,
     locale: 'ko-KR',
+    // 날짜·시각 입력칸의 표시 형식은 브라우저 UI 언어를 따른다. 운영진의 한국어 Chrome과 같게 둔다.
+    // 기본 headless shell은 언어 설정을 무시하므로(2026-11-28 확인: `12/04/2026, 07:30 PM`) 전체 Chromium을 쓴다.
+    launchOptions: { args: ['--lang=ko-KR'] },
     timezoneId: 'Asia/Seoul',
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
   },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
-  webServer: {
-    // 다른 개발 서버(`next dev`)와 겹치지 않게 빌드한 앱을 따로 띄운다.
-    command: `pnpm build && pnpm exec next start -p ${PORT}`,
-    url: `${BASE_URL}/login`,
-    env,
-    timeout: 300_000,
-    // 3100에 떠 있는 다른 서버(예전 빌드·다른 환경 변수)를 쓰지 않는다. 이미 떠 있으면 실패한다.
-    reuseExistingServer: false,
-    stdout: 'pipe',
-  },
+  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'], channel: 'chromium' } }],
+  webServer: [
+    {
+      command: 'node tests/e2e/dispatch-stub.mjs',
+      url: `http://127.0.0.1:${DISPATCH_STUB_PORT}/`,
+      env: { PORT: String(DISPATCH_STUB_PORT) },
+      reuseExistingServer: false,
+    },
+    {
+      // 다른 개발 서버(`next dev`)와 겹치지 않게 빌드한 앱을 따로 띄운다.
+      command: `pnpm build && pnpm exec next start -p ${PORT}`,
+      url: `${BASE_URL}/login`,
+      env,
+      timeout: 300_000,
+      // 3100에 떠 있는 다른 서버(예전 빌드·다른 환경 변수)를 쓰지 않는다. 이미 떠 있으면 실패한다.
+      reuseExistingServer: false,
+      stdout: 'pipe',
+    },
+  ],
 });

@@ -23,7 +23,7 @@ export const maxDuration = 300;
 
 const bodySchema = z.object({
   scope: revisionScopeSchema,
-  instruction: z.string().trim().min(1).max(500),
+  instruction: z.string().trim().min(1),
 });
 
 const fail = (status: number, error: string) => Response.json({ error }, { status });
@@ -44,8 +44,11 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const db = adminDb();
 
   try {
+    const { limits, styleSamples, bannedPhrases } = await loadGenerationContext(db);
+    if (instruction.length > limits.reviseInstructionMaxChars) {
+      return fail(400, '요청이 올바르지 않습니다');
+    }
     const post = await loadPostForRevision(db, id, scope);
-    const { styleSamples, bannedPhrases } = await loadGenerationContext(db);
     // 행사 글은 지금 행사 정보로 재료를 새로 만들고, 소식 글은 만들 때 쓴 재료를 다시 쓴다.
     let checkContext = post.checkContext ?? { info: {}, sources: post.sources, material: '' };
     if (post.kind === 'event' && post.eventId && post.stage) {
@@ -54,6 +57,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       const { material, info } = buildEventMaterial(
         eventSchema.parse({ ...eventSnap.data(), id: eventSnap.id }),
         post.stage,
+        post.countdownDay,
       );
       checkContext = { info, sources: post.sources, material };
     }

@@ -60,3 +60,34 @@ test('형식이 깨진 샘플 문서 하나는 건너뛰고 나머지를 읽는�
   expect(log.mock.calls.flat().join()).not.toContain('facebook');
   log.mockRestore();
 });
+
+test('설정의 문체 샘플 한도로 저장된 긴 샘플을 자르고 채널별 개수를 줄인다', async () => {
+  const docs: Record<string, Record<string, unknown>> = {
+    'config/settings': { limits: { styleSampleMaxChars: 1000, styleSamplesPerChannel: 2 } },
+    'styleSamples/long': { channel: 'instagram', text: '가'.repeat(3000) },
+  };
+  for (let i = 1; i <= 4; i++) {
+    docs[`styleSamples/t${i}`] = {
+      channel: 'threads',
+      text: `t${i}`,
+      createdAt: `2026-11-0${i}T00:00:00+09:00`,
+    };
+  }
+  const { db } = fakeFirestore(docs);
+  const { styleSamples, limits } = await loadGenerationContext(db as never);
+  expect(styleSamples.find((s) => s.id === 'long')?.text).toHaveLength(1000);
+  expect(styleSamples.filter((s) => s.channel === 'threads').map((s) => s.id)).toEqual([
+    't4',
+    't3',
+  ]);
+  expect(limits.reviseInstructionMaxChars).toBe(500);
+});
+
+test('범위 밖 한도는 기본값으로 읽는다', async () => {
+  const { db } = fakeFirestore({
+    'config/settings': { limits: { styleSampleMaxChars: 5, styleSamplesPerChannel: 99 } },
+    'styleSamples/s1': { channel: 'threads', text: '가'.repeat(5000) },
+  });
+  const { styleSamples } = await loadGenerationContext(db as never);
+  expect(styleSamples[0].text).toHaveLength(4000);
+});

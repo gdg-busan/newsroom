@@ -112,3 +112,47 @@ test('생성 중 글이 지워졌으면(NOT_FOUND) 던지지 않고 마친다', 
   expect(log).toHaveBeenCalledWith(expect.stringContaining('p1'));
   log.mockRestore();
 });
+
+test('메모 글은 행사 없이 메모를 재료로 만들고, 검사 재료에 메모를 남긴다', async () => {
+  gen.generatePost.mockResolvedValue({ content: sampleContent(), issues: [] });
+  const { store, run } = setup({
+    kind: 'teamIntro',
+    eventId: null,
+    stage: null,
+    memo: '김예시: 백엔드 운영진',
+    instruction: '밝게',
+  });
+  store.delete('events/e1');
+  await run();
+  expect(gen.generatePost.mock.calls[0][1]).toMatchObject({
+    kind: 'teamIntro',
+    stageOrTopic: '운영진 소개',
+    material: '김예시: 백엔드 운영진',
+    memo: '김예시: 백엔드 운영진',
+    instruction: '밝게',
+    info: {},
+    sources: [],
+  });
+  expect(store.get('posts/p1')).toMatchObject({
+    status: 'draft',
+    checkContext: {
+      info: {},
+      sources: [],
+      material: '김예시: 백엔드 운영진',
+      memo: '김예시: 백엔드 운영진',
+    },
+  });
+});
+
+test('기술 소식 글은 소식 작업(runNews)에 넘기고, 고를 소식이 없으면 failed로 둔다', async () => {
+  gen.generatePost.mockClear();
+  const { store, db } = setup({ kind: 'news', eventId: null, stage: null });
+  const runNews = vi.fn(async () => 'skipped-no-topic' as const);
+  await runGeneration('p1', { db: db as never, caller: {} as never, runNews });
+  expect(runNews).toHaveBeenCalledWith(expect.objectContaining({ id: 'p1', kind: 'news' }));
+  expect(gen.generatePost).not.toHaveBeenCalled();
+  expect(store.get('posts/p1')).toMatchObject({
+    status: 'failed',
+    error: '소개할 만한 기술 소식을 찾지 못했습니다',
+  });
+});

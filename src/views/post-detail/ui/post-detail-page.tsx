@@ -9,11 +9,14 @@ import {
   type Post,
   type PostAction,
   PostStatusTag,
-  STAGE_LABELS,
+  postColor,
+  provisionalTitle,
+  stageLabel,
+  standaloneLabel,
   subscribePost,
 } from '@/entities/post';
-import { getSettings } from '@/entities/settings';
-import { useRequestGeneration } from '@/features/generate-post';
+import { effectiveLimits, getSettings } from '@/entities/settings';
+import { useRegeneratePost, useRequestGeneration } from '@/features/generate-post';
 import { useMetaConnection } from '@/features/manage-settings';
 import {
   ApprovalActions,
@@ -28,9 +31,12 @@ import { RevisePanel } from '@/features/revise-post';
 import { seoulDate, seoulTime } from '@/shared/lib/date';
 import { canAutoPublish } from '@/shared/lib/meta';
 import { useFirestoreQuery } from '@/shared/lib/query';
+import { EmptyState } from '@/shared/ui/empty-state';
+import { ErrorState } from '@/shared/ui/error-state';
 import { ErrorText } from '@/shared/ui/error-text';
 import { EVENT_TONES, NEWS_COLOR } from '@/shared/ui/event-color';
 import { Label } from '@/shared/ui/label';
+import { Skeleton } from '@/shared/ui/skeleton';
 import { Textarea } from '@/shared/ui/textarea';
 import { PostPreview } from '@/widgets/post-preview';
 
@@ -40,9 +46,25 @@ export function PostDetailPage({ id, cardUrls }: { id: string; cardUrls: string[
   const post = useFirestoreQuery<Post | null>(['posts', id], (onData, onError) =>
     subscribePost(id, onData, onError),
   );
-  if (post.isError) return <ErrorText role="alert">글을 불러오지 못했습니다.</ErrorText>;
-  if (post.isPending) return <p>불러오는 중입니다.</p>;
-  if (post.data === null) return <p>글을 찾을 수 없습니다.</p>;
+  if (post.isError)
+    return (
+      <div className="grid gap-4">
+        <h1>글</h1>
+        <ErrorState title="글을 불러오지 못했습니다." onRetry={() => window.location.reload()} />
+      </div>
+    );
+  if (post.isPending) return <Skeleton lines={6} />;
+  if (post.data === null)
+    return (
+      <div className="grid max-w-xl gap-4">
+        <h1>글</h1>
+        <EmptyState
+          title="글을 찾을 수 없습니다."
+          description="지워졌거나 주소가 바뀐 글일 수 있습니다."
+          action={<Link href="/posts">글 목록으로 가기</Link>}
+        />
+      </div>
+    );
   // 다시 만들기가 끝나 내용이 바뀌면 편집 입력을 새로 시작한다.
   const key = `${post.data.id}:${post.data.generationStartedAt ?? ''}:${post.data.status === 'generating'}`;
   return <PostDetail key={key} post={post.data} cardUrls={cardUrls} />;
@@ -55,17 +77,20 @@ function PostDetail({ post, cardUrls }: { post: Post; cardUrls: string[] }) {
     return () => {};
   });
   const settings = useQuery({ queryKey: ['settings'], queryFn: getSettings });
-  const request = useRequestGeneration();
+  const eventRequest = useRequestGeneration();
+  const standaloneRequest = useRegeneratePost();
+  const request = post.kind === 'event' ? eventRequest : standaloneRequest;
   const meta = useMetaConnection();
   const [memo, setMemo] = useState(post.operatorMemo);
 
-  const isNews = post.kind === 'news';
+  const isEvent = post.kind === 'event';
   const eventTitle =
     event.data?.title ?? (post.eventId && event.data === null ? deletedEventLabel(post) : '행사');
-  const title = isNews
-    ? post.content?.instagram.slides[0]?.title || '빌더 노트'
-    : `${eventTitle} ${post.stage ? STAGE_LABELS[post.stage] : ''}`.trim();
-  const tone = EVENT_TONES[event.data?.color ?? NEWS_COLOR];
+  const source = isEvent ? eventTitle : standaloneLabel(post.kind);
+  const title = isEvent
+    ? `${eventTitle} ${post.stage ? stageLabel(post.stage, post.countdownDay) : ''}`.trim()
+    : provisionalTitle(post);
+  const tone = EVENT_TONES[postColor(post.kind, event.data?.color, NEWS_COLOR)];
   const act = (action: PostAction) => applyPostAction(post, action);
   const editable = post.status !== 'posted' && post.status !== 'generating';
   const autoInProgress = post.publishMode === 'auto' && post.status !== 'posted';
@@ -74,15 +99,15 @@ function PostDetail({ post, cardUrls }: { post: Post; cardUrls: string[] }) {
     <div className="grid gap-8">
       <div className="grid gap-2.5 border-t-4 pt-4" style={{ borderTopColor: tone.core }}>
         <nav aria-label="현재 위치" className="text-[13px] text-muted">
-          <Link href="/calendar" className="text-muted">
-            발행 달력
+          <Link href="/posts" className="text-muted">
+            글
           </Link>{' '}
-          / {isNews ? '빌더 노트' : eventTitle}
+          / {source}
         </nav>
         <div className="flex flex-wrap items-center gap-3">
           <PostStatusTag status={post.status} />
           <span className="font-mono text-[13px] text-muted">
-            {isNews ? '빌더 노트' : eventTitle} · 만든 시각 {stamp(post.createdAt)}
+            {source} · 만든 시각 {stamp(post.createdAt)}
             {post.scheduledAt && ` · 예약 ${stamp(post.scheduledAt)}`}
           </span>
         </div>
@@ -93,7 +118,13 @@ function PostDetail({ post, cardUrls }: { post: Post; cardUrls: string[] }) {
       <div className="grid gap-x-8 gap-y-10 lg:grid-cols-12">
         <div className="grid content-start gap-10 lg:col-span-8">
           <PostPreview post={post} cardUrls={cardUrls} />
-          {post.content && <RevisePanel post={post} bannedPhrases={settings.data?.bannedPhrases} />}
+          {post.content && (
+            <RevisePanel
+              post={post}
+              bannedPhrases={settings.data?.bannedPhrases}
+              maxChars={effectiveLimits(settings.data).reviseInstructionMaxChars}
+            />
+          )}
           {post.content && (
             <PostEditor
               content={post.content}
@@ -165,15 +196,19 @@ function PostDetail({ post, cardUrls }: { post: Post; cardUrls: string[] }) {
               onAction={act}
               autoPublishReady={canAutoPublish(meta.data, new Date())}
               onRegenerate={
-                post.kind === 'event' && post.eventId && post.stage
-                  ? () =>
-                      request.mutate({
-                        eventId: post.eventId as string,
-                        stage: post.stage as NonNullable<Post['stage']>,
-                        postId: post.id,
-                        operatorMemo: memo,
-                      })
-                  : undefined
+                post.kind !== 'event'
+                  ? () => standaloneRequest.mutate(post.id)
+                  : post.eventId && post.stage
+                    ? () =>
+                        eventRequest.mutate({
+                          eventId: post.eventId as string,
+                          stage: post.stage as NonNullable<Post['stage']>,
+                          // 카운트다운 글은 D-값이 있어야 같은 글을 찾는다.
+                          ...(post.countdownDay !== undefined && { day: post.countdownDay }),
+                          postId: post.id,
+                          operatorMemo: memo,
+                        })
+                    : undefined
               }
             />
             <div role="status" className="text-[13px] text-muted">

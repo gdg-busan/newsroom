@@ -58,7 +58,7 @@ export function AllowlistForm({ allowlist, selfEmail, onAdd, onRemove }: Props) 
       <h2 id="sec-allowlist" className="text-base">
         운영진
       </h2>
-      <ul className="grid gap-2">
+      <ul className="border-b border-line">
         {allowlist.map((email) => {
           const removable = canRemoveFromAllowlist(allowlist, email, selfEmail);
           const reasonId = `${uid}-why-${email}`;
@@ -67,41 +67,49 @@ export function AllowlistForm({ allowlist, selfEmail, onAdd, onRemove }: Props) 
               ? '본인 계정은 삭제할 수 없습니다'
               : '마지막 운영진은 삭제할 수 없습니다';
           return (
-            <li key={email} className="flex flex-wrap items-center gap-3 text-sm">
-              <span className="font-mono text-[13px]">{email}</span>
-              <ConfirmAction
-                label="삭제"
-                triggerLabel={`${email} 삭제`}
-                blockedBy={removable ? undefined : reasonId}
-                onConfirm={() => onRemove(email)}
-              />
-              {!removable && (
-                <span id={reasonId} className="text-[13px] text-muted">
-                  {reason}
-                </span>
-              )}
+            <li
+              key={email}
+              className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-line py-2 text-sm"
+            >
+              <span className="min-w-0 break-all font-mono text-[13px]">{email}</span>
+              <span className="flex flex-wrap items-center gap-3">
+                {!removable && (
+                  <span id={reasonId} className="text-[13px] text-muted">
+                    {reason}
+                  </span>
+                )}
+                <ConfirmAction
+                  label="삭제"
+                  triggerLabel={`${email} 삭제`}
+                  blockedBy={removable ? undefined : reasonId}
+                  onConfirm={() => onRemove(email)}
+                />
+              </span>
             </li>
           );
         })}
       </ul>
-      <form onSubmit={handleSubmit(submit)} noValidate className="grid max-w-md gap-2">
+      <form onSubmit={handleSubmit(submit)} noValidate className="grid gap-2">
         <Label htmlFor={inputId}>운영진 이메일 추가</Label>
-        <Textarea
-          id={inputId}
-          rows={2}
-          aria-invalid={errors.input ? true : undefined}
-          aria-describedby={errors.input ? errorId : undefined}
-          {...register('input')}
-        />
-        <p className="text-[13px] text-muted">
+        <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start">
+          <Textarea
+            id={inputId}
+            rows={1}
+            className="min-h-9"
+            aria-invalid={errors.input ? true : undefined}
+            aria-describedby={errors.input ? `${uid}-hint ${errorId}` : `${uid}-hint`}
+            {...register('input')}
+          />
+          <Button type="submit" className="w-fit" disabled={isSubmitting}>
+            추가
+          </Button>
+        </div>
+        <p id={`${uid}-hint`} className="text-[13px] text-muted">
           쉼표나 줄바꿈으로 여러 명을 한 번에 넣을 수 있습니다.
         </p>
         <div role="alert">
           {errors.input && <ErrorText id={errorId}>{errors.input.message}</ErrorText>}
         </div>
-        <Button type="submit" className="w-fit" disabled={isSubmitting}>
-          추가
-        </Button>
       </form>
     </section>
   );

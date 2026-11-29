@@ -1,10 +1,9 @@
 import { type Event, eventSchema } from '@/entities/event';
-import { postSchema } from '@/entities/post';
+import { postColor, postSchema, standaloneLabel } from '@/entities/post';
 import { renderCardJpeg } from '@/entities/post/api/render-card.server';
 import { cardSigningSecret } from '@/shared/config/env.server';
 import { verifyCard } from '@/shared/lib/cards/sign.server';
 import { adminDb } from '@/shared/lib/firebase/admin.server';
-import { NEWS_COLOR } from '@/shared/ui/event-color';
 
 export const runtime = 'nodejs';
 
@@ -48,8 +47,11 @@ export async function GET(
     slide,
     index: slideIndex,
     total: slides.length,
-    color: post.data.kind === 'news' ? NEWS_COLOR : (event?.color ?? 'blue'),
-    slug: post.data.kind === 'news' ? 'GDG Busan · 빌더 노트' : eventSlug(event),
+    color: postColor(post.data.kind, event?.color, 'blue'),
+    slug:
+      post.data.kind === 'event'
+        ? eventSlug(event)
+        : `GDG Busan · ${standaloneLabel(post.data.kind)}`,
   });
   return new Response(new Uint8Array(jpeg), {
     headers: {

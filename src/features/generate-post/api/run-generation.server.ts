@@ -1,6 +1,6 @@
 import type { Firestore } from 'firebase-admin/firestore';
 import { eventSchema } from '@/entities/event';
-import { postSchema, STAGE_LABELS } from '@/entities/post';
+import { isMemoKind, POST_KIND_LABELS, type Post, postSchema, stageLabel } from '@/entities/post';
 import {
   BudgetExceededError,
   type ClaudeCaller,
@@ -13,16 +13,32 @@ import { buildEventMaterial } from '../model/material';
 import { loadGenerationContext } from './load-context.server';
 import { generatePost } from './pipeline.server';
 
-type Deps = { db: Firestore; caller: ClaudeCaller };
+/** 소식 작업의 결과. `collect-news`의 `runWeeklyNews`가 돌려주는 값 중 「새 글」 요청에서 나오는 것. */
+type NewsResult = 'created' | 'skipped-budget' | 'skipped-no-topic';
+type Deps = {
+  db: Firestore;
+  caller: ClaudeCaller;
+  /** 기술 소식 글을 그 글 문서에 채운다. 기능끼리 import하지 않도록 `scripts/`가 넣어 준다. */
+  runNews?: (post: Post) => Promise<NewsResult>;
+};
 
 const REASONS = {
   budget: '이번 달 Claude 사용 한도에 도달했습니다',
   refusal: 'Claude가 이 글을 만들지 않았습니다. 재료를 확인한 뒤 다시 시도해 주세요',
   format: 'Claude 응답 형식이 맞지 않았습니다. 다시 시도해 주세요',
   unknown: '초안을 만들지 못했습니다. 다시 시도해 주세요',
+  noTopic: '소개할 만한 기술 소식을 찾지 못했습니다',
 };
 
+/** 소식 작업이 글을 채우지 못한 이유. 오류가 아니라 결과로 오므로 따로 옮긴다. */
+class NewsSkippedError extends Error {
+  constructor(readonly reason: string) {
+    super(reason);
+  }
+}
+
 function reasonOf(e: unknown): string | null {
+  if (e instanceof NewsSkippedError) return e.reason;
   if (e instanceof BudgetExceededError) return REASONS.budget;
   if (e instanceof ClaudeRefusalError) return REASONS.refusal;
   if (e instanceof ClaudeFormatError || e instanceof ClaudeContinuationLimitError) {
@@ -32,11 +48,12 @@ function reasonOf(e: unknown): string | null {
 }
 
 /**
- * 행사 글 한 건을 만든다. 재료는 실행 시점의 행사 문서에서 다시 계산한다.
+ * 글 한 건을 만든다. 행사 글의 재료는 실행 시점의 행사 문서에서 다시 계산하고, 메모 글은 글의 메모를,
+ * 기술 소식은 소식 작업(`runNews`)을 쓴다.
  * Claude 쪽 실패는 글을 `failed`로 기록하고 끝낸다. 그 밖의 오류는 기록한 뒤 다시 던진다.
  * 글 내용·재료는 로그에 남기지 않는다.
  */
-export async function runGeneration(postId: string, { db, caller }: Deps): Promise<void> {
+export async function runGeneration(postId: string, { db, caller, runNews }: Deps): Promise<void> {
   const postRef = db.doc(`posts/${postId}`);
   const snap = await postRef.get();
   if (!snap.exists) throw new Error('글을 찾을 수 없습니다');
@@ -56,37 +73,71 @@ export async function runGeneration(postId: string, { db, caller }: Deps): Promi
     }
   };
 
+  const saveDraft = (fields: Pick<Post, 'content' | 'issues' | 'usedFields' | 'checkContext'>) =>
+    postRef.update({
+      ...fields,
+      status: 'draft',
+      updatedAt: nowSeoulIso(),
+      error: null,
+      generationStartedAt: null,
+    });
+
   try {
     const post = postSchema.parse({ ...snap.data(), id: postId });
-    if (post.kind !== 'event' || !post.eventId || !post.stage) {
-      throw new Error('행사 글이 아닙니다');
+    if (post.kind === 'news') {
+      if (!runNews) throw new Error('소식 작업이 없습니다');
+      const result = await runNews(post);
+      if (result === 'skipped-budget') throw new NewsSkippedError(REASONS.budget);
+      if (result === 'skipped-no-topic') throw new NewsSkippedError(REASONS.noTopic);
+      return;
     }
+    if (isMemoKind(post.kind)) {
+      const memo = post.memo ?? '';
+      const { styleSamples, bannedPhrases } = await loadGenerationContext(db);
+      const { content, issues } = await generatePost(caller, {
+        kind: post.kind,
+        stageOrTopic: POST_KIND_LABELS[post.kind],
+        material: memo,
+        memo,
+        instruction: post.instruction,
+        info: {},
+        sources: [],
+        operatorMemo: post.operatorMemo,
+        styleSamples,
+        bannedPhrases,
+      });
+      await saveDraft({
+        content,
+        issues,
+        usedFields: [],
+        checkContext: { info: {}, sources: [], material: memo, memo },
+      });
+      return;
+    }
+    if (!post.eventId || !post.stage) throw new Error('행사 글이 아닙니다');
     const [eventSnap, { styleSamples, bannedPhrases }] = await Promise.all([
       db.doc(`events/${post.eventId}`).get(),
       loadGenerationContext(db),
     ]);
     if (!eventSnap.exists) throw new Error('행사를 찾을 수 없습니다');
     const event = eventSchema.parse({ ...eventSnap.data(), id: eventSnap.id });
-    const { material, info, usedFields } = buildEventMaterial(event, post.stage);
+    const { material, info, usedFields } = buildEventMaterial(event, post.stage, post.countdownDay);
     const { content, issues } = await generatePost(caller, {
       kind: 'event',
-      stageOrTopic: STAGE_LABELS[post.stage],
+      stageOrTopic: stageLabel(post.stage, post.countdownDay),
       material,
       info,
       sources: post.sources,
       operatorMemo: post.operatorMemo,
+      instruction: post.instruction,
       styleSamples,
       bannedPhrases,
     });
-    await postRef.update({
+    await saveDraft({
       content,
       issues,
       usedFields,
       checkContext: { info, sources: post.sources, material },
-      status: 'draft',
-      updatedAt: nowSeoulIso(),
-      error: null,
-      generationStartedAt: null,
     });
   } catch (e) {
     const reason = reasonOf(e);

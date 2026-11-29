@@ -7,8 +7,10 @@ export {
   useStyleSamples,
 } from './api/use-settings';
 export { AllowlistForm } from './ui/allowlist-form';
+export { AutoScheduleForm } from './ui/auto-schedule-form';
 export { CapForm } from './ui/cap-form';
 export { DomainsForm } from './ui/domains-form';
+export { LimitsForm } from './ui/limits-form';
 export { MetaConnectionPanel, MetaConnectionWarning } from './ui/meta-connection-form';
 export { PhrasesForm } from './ui/phrases-form';
 export { StyleSamplesForm } from './ui/style-samples-form';

@@ -50,32 +50,57 @@ test('행사 글이 잡힌 주는 건너뛴다', async () => {
   expect(await runWeeklyNews(deps, MON)).toBe('skipped-event-week');
   expect(news.collectNews).not.toHaveBeenCalled();
 });
-test('같은 주에 소식 글이 이미 있으면 다시 만들지 않는다', async () => {
+test.each([
+  ['초안', 'draft', '2026-11-24T09:00:00+09:00'],
+  ['반려된 글', 'rejected', '2026-11-25T18:00:00+09:00'],
+] as const)(
+  '최근 6일 안에 만든 소식 글(%s)이 있으면 건너뛴다',
+  async (_name, status, createdAt) => {
+    const { deps } = fakeDeps({
+      posts: [makePost({ kind: 'news', eventId: null, stage: null, status, createdAt })],
+    });
+    expect(await runWeeklyNews(deps, MON)).toBe('skipped-already-created');
+    expect(news.collectNews).not.toHaveBeenCalled();
+  },
+);
+test('최근 6일 안의 실패한 소식 글은 세지 않는다', async () => {
   const { deps } = fakeDeps({
     posts: [
       makePost({
         kind: 'news',
         eventId: null,
         stage: null,
-        scheduledAt: '2026-12-03T03:00:00.000Z',
+        status: 'failed',
+        createdAt: '2026-11-25T18:00:00+09:00',
       }),
     ],
   });
-  expect(await runWeeklyNews(deps, MON)).toBe('skipped-already-created');
+  expect(await runWeeklyNews(deps, MON)).toBe('skipped-no-topic');
 });
-test('반려된 소식 글은 이미 만든 것으로 세지 않는다', async () => {
+test('7일 전(지난 월요일)에 만든 소식 글은 세지 않는다', async () => {
   const { deps } = fakeDeps({
     posts: [
       makePost({
         kind: 'news',
         eventId: null,
         stage: null,
-        status: 'rejected',
+        createdAt: '2026-11-23T09:00:00+09:00',
         scheduledAt: '2026-12-03T03:00:00.000Z',
       }),
     ],
   });
   expect(await runWeeklyNews(deps, MON)).toBe('skipped-no-topic');
+});
+test('「새 글」 요청(onDemand)은 주간 건너뛰기 규칙 없이 한 번 돌고, 예약 시각을 정하지 않는다', async () => {
+  const { deps, saved } = fakeDeps({
+    picked: cand('https://blog.google/a'),
+    posts: [makePost({ scheduledAt: '2026-12-02T03:00:00Z' })],
+  });
+  const loadPosts = vi.spyOn(deps, 'loadPosts');
+  expect(await runWeeklyNews(deps, MON, { onDemand: true })).toBe('created');
+  expect(loadPosts).not.toHaveBeenCalled();
+  expect(saved).toHaveLength(1);
+  expect(saved[0]).toMatchObject({ kind: 'news', status: 'draft', scheduledAt: null });
 });
 test('한도 80%를 넘으면 소식 글을 만들지 않는다', async () => {
   const { deps } = fakeDeps({ spentUsd: 81, capUsd: 100 });

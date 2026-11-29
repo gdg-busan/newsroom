@@ -1,13 +1,15 @@
 'use client';
 
 import { useState } from 'react';
-import type { Post, PostAction } from '@/entities/post';
+import { type Post, type PostAction, regenerateBlockedReason } from '@/entities/post';
 import { seoulDate, seoulDateTimeToIso, seoulTime } from '@/shared/lib/date';
 import { Button } from '@/shared/ui/button';
 import { ErrorText } from '@/shared/ui/error-text';
 import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
 import { POST_ISSUES_ID } from './post-checks';
+
+const REGENERATE_BLOCKED_ID = 'regenerate-blocked';
 
 type Props = {
   post: Post;
@@ -27,15 +29,17 @@ export function ApprovalActions({
   issuesId = POST_ISSUES_ID,
   autoPublishReady = false,
 }: Props) {
-  const [when, setWhen] = useState(
-    post.scheduledAt ? `${seoulDate(post.scheduledAt)}T${seoulTime(post.scheduledAt)}` : '',
-  );
+  // 예약이 없으면 「새 글」에서 넣은 희망 시각을 채운다.
+  const initial = post.scheduledAt ?? post.desiredAt;
+  const [when, setWhen] = useState(initial ? `${seoulDate(initial)}T${seoulTime(initial)}` : '');
   const [error, setError] = useState('');
   const [mode, setMode] = useState<'manual' | 'auto'>('manual');
   const publishMode = autoPublishReady ? mode : 'manual';
   const { status } = post;
   const canApprove = status === 'draft' || status === 'needsRecheck';
   const blocked = post.issues.length > 0;
+  // 서버도 같은 이유로 막는다(409). 화면에서 먼저 알린다.
+  const regenerateBlocked = regenerateBlockedReason(post);
 
   async function run(action: PostAction) {
     setError('');
@@ -73,6 +77,7 @@ export function ApprovalActions({
             <label className="flex items-center gap-2 text-sm">
               <input
                 type="radio"
+                className="size-[18px] accent-ink"
                 name="publish-mode"
                 value="manual"
                 checked={publishMode === 'manual'}
@@ -83,6 +88,7 @@ export function ApprovalActions({
             <label className="flex items-center gap-2 text-sm">
               <input
                 type="radio"
+                className="size-[18px] accent-ink"
                 name="publish-mode"
                 value="auto"
                 checked={publishMode === 'auto'}
@@ -106,9 +112,6 @@ export function ApprovalActions({
             type="button"
             aria-disabled={blocked}
             aria-describedby={blocked ? issuesId : undefined}
-            className={
-              blocked ? 'cursor-not-allowed border-line bg-line text-muted hover:bg-line' : ''
-            }
             onClick={approve}
           >
             승인
@@ -125,11 +128,22 @@ export function ApprovalActions({
           </Button>
         )}
         {onRegenerate && status !== 'generating' && status !== 'posted' && (
-          <Button type="button" variant="outline" onClick={onRegenerate}>
+          <Button
+            type="button"
+            variant="outline"
+            aria-disabled={regenerateBlocked ? true : undefined}
+            aria-describedby={regenerateBlocked ? REGENERATE_BLOCKED_ID : undefined}
+            onClick={() => !regenerateBlocked && onRegenerate()}
+          >
             다시 만들기
           </Button>
         )}
       </div>
+      {onRegenerate && regenerateBlocked && status !== 'posted' && (
+        <p id={REGENERATE_BLOCKED_ID} className="text-[13px] text-muted">
+          {regenerateBlocked}
+        </p>
+      )}
       {canApprove && blocked && (
         <p className="text-[13px] text-muted">검사 결과의 문제를 고치면 승인할 수 있습니다.</p>
       )}

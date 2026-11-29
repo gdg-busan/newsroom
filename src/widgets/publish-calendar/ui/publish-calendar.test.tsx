@@ -5,18 +5,27 @@ import type { ReactNode } from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { makeEvent } from '@/entities/event';
 import { makePost } from '@/entities/post';
+import { EVENT_TONES } from '@/shared/ui/event-color';
 
-const data = vi.hoisted(() => ({ posts: [] as unknown[], events: [] as unknown[] }));
+const data = vi.hoisted(() => ({
+  posts: [] as unknown[],
+  events: [] as unknown[],
+  meetings: [] as unknown[],
+}));
 vi.mock('@/shared/lib/query', () => ({
   useFirestoreQuery: (key: unknown[]) => ({
     isPending: false,
     isError: false,
-    data: key[0] === 'posts' ? data.posts : data.events,
+    data: data[key[0] as 'posts' | 'events' | 'meetings'],
   }),
 }));
 vi.mock('@/entities/post', async (orig) => ({
   ...(await orig<typeof import('@/entities/post')>()),
   subscribePosts: vi.fn(),
+}));
+vi.mock('@/entities/meeting', async (orig) => ({
+  ...(await orig<typeof import('@/entities/meeting')>()),
+  subscribeMeetingsBetween: vi.fn(),
 }));
 vi.mock('@/entities/event', async (orig) => ({
   ...(await orig<typeof import('@/entities/event')>()),
@@ -26,7 +35,10 @@ vi.mock('@/entities/event', async (orig) => ({
 import { calendarMonthAtom } from '../model/calendar-atoms';
 import { PublishCalendar } from './publish-calendar';
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  data.meetings = [];
+});
 
 function setup(month = '2026-12') {
   const store = createStore();
@@ -49,11 +61,11 @@ test('표에 caption과 요일 머리글이 있고 글 링크 이름에 상태�
     }),
   ];
   setup();
-  const table = screen.getByRole('table', { name: '2026년 12월 발행 일정' });
+  const table = screen.getByRole('table', { name: '2026년 12월 일정' });
   const heads = within(table).getAllByRole('columnheader');
   expect(heads.map((h) => h.textContent)).toEqual(['월', '화', '수', '목', '금', '토', '일']);
   expect(heads.every((h) => h.getAttribute('scope') === 'col')).toBe(true);
-  expect(screen.getByRole('link', { name: 'DevFest 후기 승인' })).toHaveAttribute(
+  expect(screen.getByRole('link', { name: 'DevFest 회고 승인' })).toHaveAttribute(
     'href',
     '/posts/p1',
   );
@@ -81,7 +93,7 @@ test('이전 달·다음 달 버튼이 달을 바꾼다', async () => {
   const { store } = setup('2026-12');
   await user.click(screen.getByRole('button', { name: '다음 달' }));
   expect(store.get(calendarMonthAtom)).toBe('2027-01');
-  expect(screen.getByRole('table', { name: '2027년 1월 발행 일정' })).toBeInTheDocument();
+  expect(screen.getByRole('table', { name: '2027년 1월 일정' })).toBeInTheDocument();
   await user.click(screen.getByRole('button', { name: '이전 달' }));
   await user.click(screen.getByRole('button', { name: '이전 달' }));
   expect(store.get(calendarMonthAtom)).toBe('2026-11');
@@ -108,9 +120,9 @@ test('행사가 삭제된 글은 남겨 둔 행사 이름과 함께 「삭제된
   ];
   setup();
   expect(
-    screen.getByRole('link', { name: '삭제된 행사 · DevFest 후기 게시 완료' }),
+    screen.getByRole('link', { name: '삭제된 행사 · DevFest 회고 게시 완료' }),
   ).toBeInTheDocument();
-  expect(screen.getByRole('link', { name: '삭제된 행사 후기 게시 완료' })).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: '삭제된 행사 회고 게시 완료' })).toBeInTheDocument();
 });
 
 test('삭제된 행사 글의 범례 색은 달력 띠 색과 같다', () => {
@@ -119,9 +131,129 @@ test('삭제된 행사 글의 범례 색은 달력 띠 색과 같다', () => {
     makePost({ id: 'd1', eventId: 'gone', stage: 'review', scheduledAt: '2026-12-03T03:00:00Z' }),
   ];
   setup();
-  const swatch = within(screen.getByRole('list', { name: '행사 색' })).getByText('삭제된 행사')
+  const swatch = within(screen.getByRole('list', { name: '범례' })).getByText('삭제된 행사')
     .firstElementChild as HTMLElement;
-  const chip = screen.getByRole('link', { name: /삭제된 행사 후기/ });
+  const chip = screen.getByRole('link', { name: /삭제된 행사 회고/ });
   expect(swatch.style.borderColor).not.toBe('');
   expect(swatch.style.borderColor).toBe(chip.style.borderColor);
+});
+
+test('행사는 그날 칸에 행사 색 띠로, 회의는 점과 시각으로 보이고 링크로 이어진다', () => {
+  data.events = [
+    makeEvent(
+      { date: { value: '2026-12-10', confirmed: true } },
+      { id: 'e1', title: 'DevFest', color: 'red' },
+    ),
+  ];
+  data.posts = [];
+  data.meetings = [
+    {
+      id: 'm1',
+      title: '준비 회의',
+      heldAt: '2026-12-10T19:30:00+09:00',
+      eventId: 'e1',
+      attendees: [],
+      status: 'open',
+    },
+  ];
+  setup();
+  const band = screen.getByRole('link', { name: '행사 DevFest' });
+  expect(band).toHaveAttribute('href', '/events/e1');
+  expect(band.style.borderColor).not.toBe('');
+  const meeting = screen.getByRole('link', { name: /19:30 준비 회의/ });
+  expect(meeting).toHaveAttribute('href', '/meetings/m1');
+  // 같은 날 칸 안에 있다.
+  const cell = band.closest('td');
+  expect(cell).toContainElement(meeting);
+  expect(cell).toContainElement(within(cell as HTMLElement).getByText('12.10'));
+});
+
+test('범례의 행사·회의 색은 달력에 그려진 색과 같다', () => {
+  data.events = [
+    makeEvent(
+      { date: { value: '2026-12-10', confirmed: true } },
+      { id: 'e1', title: 'DevFest', color: 'green' },
+    ),
+  ];
+  data.posts = [];
+  data.meetings = [
+    {
+      id: 'm1',
+      title: '준비 회의',
+      heldAt: '2026-12-11T19:30:00+09:00',
+      eventId: null,
+      attendees: [],
+      status: 'open',
+    },
+  ];
+  setup();
+  const legend = within(screen.getByRole('list', { name: '범례' }));
+  const eventSwatch = legend.getByText('DevFest').firstElementChild as HTMLElement;
+  const band = screen.getByRole('link', { name: '행사 DevFest' });
+  expect(eventSwatch.style.borderColor).toBe(band.style.borderColor);
+  expect(eventSwatch.style.backgroundColor).toBe(band.style.backgroundColor);
+  const tone = EVENT_TONES.green;
+  expect(band.style.borderColor).not.toBe('');
+  expect(tone.core).toBeTruthy();
+  const dotLegend = legend.getByText('회의').firstElementChild as HTMLElement;
+  const dot = screen.getByRole('link', { name: /19:30 준비 회의/ })
+    .firstElementChild as HTMLElement;
+  expect(dotLegend.style.backgroundColor).not.toBe('');
+  expect(dotLegend.style.backgroundColor).toBe(dot.style.backgroundColor);
+});
+
+test('아무것도 없는 달은 빈 상태를 보이고, 행사만 있어도 보이지 않는다', () => {
+  data.events = [];
+  data.posts = [];
+  setup();
+  expect(screen.getByText('이 달에 행사·회의·글이 없습니다.')).toBeInTheDocument();
+  cleanup();
+  data.events = [
+    makeEvent({ date: { value: '2026-12-10', confirmed: true } }, { id: 'e1', title: 'DevFest' }),
+  ];
+  data.posts = [];
+  setup();
+  expect(screen.queryByText(/이 달에 행사/)).not.toBeInTheDocument();
+});
+
+test('좁은 화면에서는 표 대신 일정이 있는 날만 날짜별 목록으로 보인다', () => {
+  const original = window.matchMedia;
+  window.matchMedia = ((q: string) => ({
+    matches: true,
+    media: q,
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+  })) as unknown as typeof window.matchMedia;
+  try {
+    data.events = [
+      makeEvent({ date: { value: '2026-12-10', confirmed: true } }, { id: 'e1', title: 'DevFest' }),
+    ];
+    data.posts = [];
+    data.meetings = [
+      {
+        id: 'm1',
+        title: '준비 회의',
+        heldAt: '2026-12-10T19:30:00+09:00',
+        eventId: null,
+        attendees: [],
+        status: 'open',
+      },
+    ];
+    setup();
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    const agenda = screen.getByRole('list', { name: '12월 일정' });
+    const days = within(agenda).getAllByRole('listitem', { name: '' });
+    expect(days).toHaveLength(1);
+    expect(within(agenda).getByText('12.10')).toBeInTheDocument();
+    expect(within(agenda).getByRole('link', { name: '행사 DevFest' })).toBeInTheDocument();
+    expect(within(agenda).getByRole('link', { name: /19:30 준비 회의/ })).toBeInTheDocument();
+    cleanup();
+    data.events = [];
+    data.meetings = [];
+    setup();
+    expect(screen.getByText('이 달에 행사·회의·글이 없습니다.')).toBeInTheDocument();
+    expect(screen.queryByRole('list', { name: '12월 일정' })).not.toBeInTheDocument();
+  } finally {
+    window.matchMedia = original;
+  }
 });

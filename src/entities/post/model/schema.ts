@@ -1,23 +1,75 @@
 import { z } from 'zod';
 import { PUBLIC_FIELD_KEYS } from '@/entities/event/@x/post';
 import { channelPublishSchema } from '@/shared/lib/meta';
+import type { EventColor } from '@/shared/ui/event-color';
 
+/** 행사 글 단계. 게시 순서대로 둔다. 카운트다운은 D-값마다 글이 하나씩이다. */
 export const EVENT_STAGES = [
+  'teaser',
   'recruitOpen',
   'speakerCall',
   'deadlineReminder',
+  'countdown',
   'dayBefore',
   'review',
 ] as const;
 export type EventStage = (typeof EVENT_STAGES)[number];
 
 export const STAGE_LABELS: Record<EventStage, string> = {
+  teaser: '광고',
   recruitOpen: '모집 오픈',
   speakerCall: '발표자 모집',
   deadlineReminder: '마감 리마인드',
+  countdown: '카운트다운',
   dayBefore: '전날 안내',
-  review: '후기',
+  review: '회고',
 };
+
+/** 단계 이름. 카운트다운은 D-값을 붙인다(예: 「카운트다운 D-7」). */
+export const stageLabel = (stage: EventStage, day?: number | null) =>
+  stage === 'countdown' && day ? `${STAGE_LABELS[stage]} D-${day}` : STAGE_LABELS[stage];
+
+/** 행사·단계(카운트다운은 D-값)마다 글은 하나다. id를 고정해 동시에 요청해도 중복이 생기지 않는다. */
+export const stagePostId = (eventId: string, stage: EventStage, day?: number) =>
+  stage === 'countdown' ? `${eventId}__countdown_d${day}` : `${eventId}__${stage}`;
+
+export const POST_KINDS = ['event', 'news', 'recruit', 'teamIntro', 'notice'] as const;
+export type PostKind = (typeof POST_KINDS)[number];
+/** 행사 없이 「새 글」에서 만드는 종류. */
+export const STANDALONE_KINDS = ['news', 'recruit', 'teamIntro', 'notice'] as const;
+export type StandaloneKind = (typeof STANDALONE_KINDS)[number];
+/** 운영진이 쓴 사실 메모를 재료로 쓰는 종류. */
+export const MEMO_KINDS = ['recruit', 'teamIntro', 'notice'] as const;
+export type MemoKind = (typeof MEMO_KINDS)[number];
+export const isMemoKind = (kind: PostKind): kind is MemoKind =>
+  (MEMO_KINDS as readonly string[]).includes(kind);
+
+export const POST_KIND_LABELS: Record<PostKind, string> = {
+  event: '행사 글',
+  news: '기술 소식',
+  recruit: '모집 공고',
+  teamIntro: '운영진 소개',
+  notice: '공지',
+};
+
+/** 일반 글은 행사 색 대신 종류별 고정 색을 쓴다(설계자 판단). 소식은 예전 `NEWS_COLOR`와 같다. */
+export const STANDALONE_KIND_COLORS: Record<StandaloneKind, EventColor> = {
+  news: 'green',
+  recruit: 'blue',
+  teamIntro: 'yellow',
+  notice: 'red',
+};
+
+/** 행사 없는 글을 부르는 이름. 기술 소식은 예전처럼 「빌더 노트」다. */
+export const standaloneLabel = (kind: PostKind) =>
+  kind === 'news' ? '빌더 노트' : POST_KIND_LABELS[kind];
+
+/** 글의 색. 행사 글은 행사 색(없으면 `fallback`), 일반 글은 종류 색. */
+export const postColor = (
+  kind: PostKind,
+  eventColor: EventColor | undefined,
+  fallback: EventColor,
+) => (kind === 'event' ? (eventColor ?? fallback) : STANDALONE_KIND_COLORS[kind]);
 
 export const POST_STATUSES = [
   'generating',
@@ -32,7 +84,7 @@ export const postStatusSchema = z.enum(POST_STATUSES);
 export type PostStatus = z.infer<typeof postStatusSchema>;
 
 export const STATUS_LABELS: Record<PostStatus, string> = {
-  generating: '만드는 중',
+  generating: '생성 중',
   draft: '초안',
   needsRecheck: '재확인 필요',
   approved: '승인',
@@ -105,11 +157,13 @@ export const REVISION_LOG_MAX = 20;
 
 export const postSchema = z.object({
   id: z.string(),
-  kind: z.enum(['event', 'news']),
+  kind: z.enum(POST_KINDS),
   eventId: z.string().nullable(),
   /** 행사를 지울 때 남아 있는 글에 적어 두는 행사 이름. 예전 글과 행사가 있는 글에는 없다. */
   eventTitle: z.string().optional(),
   stage: z.enum(EVENT_STAGES).nullable(),
+  /** 카운트다운 글의 D-값. 다른 글에는 없다. */
+  countdownDay: z.number().int().optional(),
   status: postStatusSchema,
   scheduledAt: z.string().nullable(),
   createdAt: z.string(),
@@ -119,6 +173,12 @@ export const postSchema = z.object({
   issues: z.array(z.string()),
   publishedUrls: z.object({ instagram: z.string().optional(), threads: z.string().optional() }),
   operatorMemo: z.string(),
+  /** 일반 글(모집 공고·운영진 소개·공지)의 사실 메모. 생성 재료다. */
+  memo: z.string().optional(),
+  /** 「새 글」에서 넣은 추가 지시(톤, 강조점). 사실의 근거로 쓰지 않는다. */
+  instruction: z.string().optional(),
+  /** 「새 글」에서 넣은 희망 게시 시각(ISO). 승인 화면의 예약 일시에 채운다. */
+  desiredAt: z.string().optional(),
   error: z.string().nullable(),
   /** `generating`으로 바꾼 시각(ISO). 작업이 멈췄는지 판단하는 기준이다. */
   generationStartedAt: z.string().nullable().default(null),
@@ -132,6 +192,8 @@ export const postSchema = z.object({
       info: z.partialRecord(z.enum(PUBLIC_FIELD_KEYS), z.string()),
       sources: z.array(z.string()),
       material: z.string(),
+      /** 메모 글이면 그 메모. 날짜·링크·연락처를 메모와 대조한다. */
+      memo: z.string().optional(),
     })
     .nullable()
     .default(null),
@@ -168,4 +230,33 @@ export function isStaleGeneration(
   if (post.status !== 'generating') return false;
   const started = post.generationStartedAt ? Date.parse(post.generationStartedAt) : Number.NaN;
   return Number.isNaN(started) || now - started > GENERATION_STALE_MS;
+}
+
+/** 채널 상태는 있는지만 본다. 서버가 검증 전 문서 데이터로도 부를 수 있게 넓게 받는다. */
+type PublishState = {
+  status: PostStatus;
+  publish: { instagram: unknown; threads: unknown; lockedUntil: string | null };
+};
+
+/** 자동 발행 작업이 이 글을 잡고 있다(`lockedUntil`이 미래). */
+export const isPublishLocked = (p: Pick<PublishState, 'publish'>, now = Date.now()) =>
+  !!p.publish.lockedUntil && Date.parse(p.publish.lockedUntil) > now;
+
+/**
+ * 게시했거나 외부(Instagram·Threads)에 닿았을 수 있는 글. 지우거나 처음부터 다시 만들지 않는다.
+ * 컨테이너·미디어 id는 지우지 않고 표시만 바꾼다는 규칙(Task 17)과 같은 이유다.
+ */
+export const hasReachedChannels = (p: PublishState) =>
+  p.status === 'posted' || !!p.publish.instagram || !!p.publish.threads;
+
+/**
+ * 다시 만들 수 없는 이유. 게시했거나 채널에 보내기 시작한 글은 내용이 바뀌면 올라간 게시물과 어긋나고,
+ * 발행 작업이 잡은 글은 그 작업과 겹친다. 화면과 서버(`markGenerating`·`markStandaloneRegenerating`)가 같이 쓴다.
+ */
+export function regenerateBlockedReason(p: PublishState, now = Date.now()): string | null {
+  if (p.status === 'posted') return '게시한 글은 다시 만들 수 없습니다';
+  if (p.publish.instagram || p.publish.threads)
+    return '이미 인스타그램·스레드로 보내기 시작한 글은 다시 만들 수 없습니다';
+  if (isPublishLocked(p, now)) return '발행 중인 글이라 다시 만들 수 없습니다';
+  return null;
 }

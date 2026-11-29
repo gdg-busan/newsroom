@@ -6,6 +6,11 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-export default function Page() {
-  return <MeetingNewPage />;
+export default async function Page({
+  searchParams,
+}: {
+  searchParams: Promise<{ eventId?: string | string[] }>;
+}) {
+  const { eventId } = await searchParams;
+  return <MeetingNewPage eventId={Array.isArray(eventId) ? eventId[0] : eventId} />;
 }

@@ -1,6 +1,7 @@
 'use client';
 
-import { useState } from 'react';
+import Link from 'next/link';
+import { type ReactNode, useState } from 'react';
 import { type Event, getEvent, PUBLIC_FIELD_KEYS, subscribeEvent } from '@/entities/event';
 import {
   addBlock,
@@ -16,10 +17,13 @@ import { useOperator } from '@/features/auth';
 import { saveEvent } from '@/features/edit-event';
 import { BlockEditor, TaskFollowUp } from '@/features/edit-meeting';
 import { ExtractionPanel, type FieldProposal } from '@/features/extract-meeting';
-import { seoulDate } from '@/shared/lib/date';
+import { seoulDateLine, seoulTime } from '@/shared/lib/date';
 import { useFirestoreQuery } from '@/shared/lib/query';
 import { Button } from '@/shared/ui/button';
+import { EmptyState } from '@/shared/ui/empty-state';
+import { ErrorState } from '@/shared/ui/error-state';
 import { ErrorText } from '@/shared/ui/error-text';
+import { Skeleton } from '@/shared/ui/skeleton';
 
 function FollowUp({ meeting }: { meeting: Meeting }) {
   const tasks = useFirestoreQuery<Task[]>(
@@ -27,7 +31,7 @@ function FollowUp({ meeting }: { meeting: Meeting }) {
     (onData, onError) => subscribeTasks(meeting.eventId, onData, onError),
   );
   if (tasks.isError) return <ErrorText role="alert">할 일을 불러오지 못했습니다.</ErrorText>;
-  if (tasks.isPending) return <p className="text-sm text-muted">불러오는 중입니다.</p>;
+  if (tasks.isPending) return <Skeleton lines={2} label="할 일을 불러오는 중입니다" />;
   // 이 회의에서 만든 할 일은 지난 회의의 것이 아니다.
   const past = carryOverTasks(tasks.data, meeting.eventId).filter(
     (t) => t.meetingId !== meeting.id,
@@ -88,20 +92,26 @@ export function MeetingBoard({ id }: { id: string }) {
 
   const [addError, setAddError] = useState('');
 
-  const status = (message: string, alert = false) => (
-    <div className="grid max-w-3xl gap-4">
+  const frame = (body: ReactNode) => (
+    <div className="grid max-w-xl gap-4">
       <h1>회의</h1>
-      {alert ? (
-        <ErrorText role="alert">{message}</ErrorText>
-      ) : (
-        <p className="text-muted">{message}</p>
-      )}
+      {body}
     </div>
   );
-  if (meeting.isError || blocks.isError) return status('회의를 불러오지 못했습니다.', true);
+  if (meeting.isError || blocks.isError)
+    return frame(
+      <ErrorState title="회의를 불러오지 못했습니다." onRetry={() => window.location.reload()} />,
+    );
   if (meeting.isPending || blocks.isPending || operator.status !== 'ok')
-    return status('불러오는 중입니다.');
-  if (meeting.data === null) return status('회의를 찾을 수 없습니다.');
+    return frame(<Skeleton lines={6} />);
+  if (meeting.data === null)
+    return frame(
+      <EmptyState
+        title="회의를 찾을 수 없습니다."
+        description="지워졌거나 주소가 바뀐 회의일 수 있습니다."
+        action={<Link href="/meetings">회의 목록으로 가기</Link>}
+      />,
+    );
   const current = meeting.data;
   const { email } = operator;
 
@@ -109,7 +119,9 @@ export function MeetingBoard({ id }: { id: string }) {
     <div className="grid max-w-3xl gap-10">
       <div className="grid gap-1">
         <p className="font-mono text-[13px] text-muted">
-          <time dateTime={current.heldAt}>{seoulDate(current.heldAt)}</time>
+          <time dateTime={current.heldAt}>
+            {seoulDateLine(new Date(current.heldAt))} {seoulTime(current.heldAt)}
+          </time>
         </p>
         <h1>{current.title}</h1>
       </div>

@@ -78,6 +78,12 @@
     font-weight: 700;
     line-height: 1.4;
   }
+  /* 구역 안의 소제목. 굵기를 정하지 않으면 본문과 구별되지 않는다(Task 28 점검). */
+  h3 {
+    font-size: 15px;
+    font-weight: 700;
+    line-height: 1.5;
+  }
   table,
   time {
     font-variant-numeric: tabular-nums;

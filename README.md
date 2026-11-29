@@ -2,8 +2,8 @@
 
 GDG 부산 운영진(6명)이 쓰는 내부 도구다. 회의록과 행사 기록을 관리하고, 회의에서 확정한 행사 정보와 회고를 재료로 Claude가 인스타그램·스레드 글을 만든다. 운영진은 글을 검토하고 승인만 한다.
 
-- 설계 명세: [`docs/superpowers/specs/2026-11-28-newsroom-design.md`](docs/superpowers/specs/2026-11-28-newsroom-design.md)
-- 구현 계획: [`docs/superpowers/plans/2026-11-28-newsroom-mvp.md`](docs/superpowers/plans/2026-11-28-newsroom-mvp.md)
+- 설계 명세: [MVP](docs/superpowers/specs/2026-11-28-newsroom-design.md), [화면 구성 개편과 글 발행 분리](docs/superpowers/specs/2026-11-28-editorial-redesign-design.md)
+- 구현 계획: [MVP](docs/superpowers/plans/2026-11-28-newsroom-mvp.md), [화면 구성 개편](docs/superpowers/plans/2026-11-28-editorial-redesign.md)
 - 개발 방식(기능 추가·수정 전에 읽는다): [`docs/agents/development.md`](docs/agents/development.md)
 
 공개 저장소이므로 코드·테스트·문서·이슈에는 가상 데이터만 쓴다.
@@ -89,5 +89,5 @@ GDG 공용 계정으로 만든다. 새로 설정하는 순서는 다음과 같�
 - **Claude 월 한도**: 「설정」의 월 사용 한도(기본 100달러, `monthlyCapUsd`)에 가까워지면 기술 소식 글 생성부터 멈춘다. 모든 Claude 호출은 `@/shared/lib/claude`를 거쳐 사용량을 기록한다.
 - **Threads 토큰 갱신**: `refresh-meta-tokens` 워크플로가 매주 월요일 08:00(서울)에 장기 토큰을 갱신한다. 60일 안에 한 번도 갱신하지 못하면 만료되므로 실패 알림을 확인한다.
 - **Instagram 토큰 폐기**: Instagram 토큰은 만료일이 없어 폐기(테스터 제거, 비밀번호 변경)돼도 설정 화면에 만료 경고가 뜨지 않는다. 실패는 글의 게시 상태에 오류 190으로 나타나므로, 이 오류가 보이면 개발 담당이 `scripts/connect-meta.ts`로 Instagram 토큰을 다시 넣는다.
-- **예약 작업**: 발행 15분마다(`publish`), 티켓타코 인원 동기화 매일 08:00(`sync-ticketa`), 기술 소식 매주 월요일 09:00(`weekly-news`). 시각은 서울 기준이다.
+- **예약 작업**: 발행 15분마다(`publish`), 티켓타코 인원 동기화 매일 08:00(`sync-ticketa`), 행사 글 자동 일정 매일 08:00(`plan-event-posts`, 예정일이 가까운 단계의 초안 생성을 `generate.yml`로 요청하고 게시는 승인 뒤에만 한다. 저장소 기본 토큰을 쓰므로 따로 넣을 Secret은 없다), 기술 소식 매주 월요일 09:00(`weekly-news`). 시각은 서울 기준이다.
 - **웹훅 비밀값 교체**: 웹훅 주소에 비밀값이 들어 있어 Vercel 요청 로그에 남는다. 로그 열람 권한을 제한하고, 값이 새면 `TICKETA_WEBHOOK_SECRET`을 바꾼 뒤 티켓타코의 웹훅 주소도 함께 바꾼다.
