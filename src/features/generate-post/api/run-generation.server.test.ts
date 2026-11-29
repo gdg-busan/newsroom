@@ -224,6 +224,31 @@ test('후기 글은 고른 사진을 순서대로 줄여 넘기고, 고른 사�
   expect(store.has('events/e1/photos/ph1/blob/full')).toBe(true);
 });
 
+test('생성하는 동안 새로 고른 사진은 지우지 않는다', async () => {
+  gen.generatePost.mockClear();
+  const f = await reviewSetup();
+  // 생성 중에 운영진이 안 골랐던 사진(ph3)과 이 글에서 뺐던 사진(ph4)을 다시 고른다.
+  gen.generatePost.mockImplementation(async () => {
+    f.store.set('events/e1/photos/ph3', {
+      ...f.store.get('events/e1/photos/ph3'),
+      selectedOrder: 3,
+    });
+    f.store.set('events/e1/photos/ph4', {
+      ...f.store.get('events/e1/photos/ph4'),
+      selectedOrder: 4,
+    });
+    return { content: sampleContent(), issues: [] };
+  });
+  await f.run();
+  for (const id of ['ph3', 'ph4']) {
+    expect(f.store.get(`events/e1/photos/${id}`)).toMatchObject({
+      selectedOrder: expect.any(Number),
+    });
+    expect(f.store.has(`events/e1/photos/${id}/blob/full`)).toBe(true);
+  }
+  gen.generatePost.mockReset();
+});
+
 test('고른 사진이 없으면 사진 없이 만들고 아무 사진도 지우지 않는다', async () => {
   gen.generatePost.mockClear();
   gen.generatePost.mockResolvedValue({ content: sampleContent(), issues: [] });

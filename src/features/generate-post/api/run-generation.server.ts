@@ -110,8 +110,10 @@ async function prepareReviewPhotos(
 }
 
 /**
- * 저장한 초안이 쓰지 않는 사진을 지운다. 초안은 이미 저장됐으므로 실패해도 글을 `failed`로 바꾸지 않고
- * 글 id·오류 이름만 남긴다. 남은 사진은 매일 정리 작업이 지운다.
+ * 저장한 초안이 쓰지 않는 사진을 지운다. 생성하는 동안 운영진이 다시 고른 사진은 남기도록 지우기 직전에
+ * 사진 목록을 다시 읽어, 그때도 고르지 않았고 다른 글이 쓰지 않는 사진만 지운다.
+ * 초안은 이미 저장됐으므로 실패해도 글을 `failed`로 바꾸지 않고 글 id·오류 이름만 남긴다.
+ * 남은 사진은 매일 정리 작업이 지운다.
  */
 async function deleteUnusedPhotos(
   db: Firestore,
@@ -120,8 +122,21 @@ async function deleteUnusedPhotos(
   content: PostContent,
 ): Promise<void> {
   const kept = new Set(photoRefsOf(content).map((r) => `${r.eventId}/${r.photoId}`));
-  const refs = unused.filter((r) => !kept.has(`${r.eventId}/${r.photoId}`));
   try {
+    const eventIds = [...new Set(unused.map((r) => r.eventId))];
+    const stillUnused = new Set(
+      (
+        await Promise.all(eventIds.map((id) => listEventPhotos(db, id).then((ps) => ({ id, ps }))))
+      ).flatMap(({ id, ps }) =>
+        ps
+          .filter((p) => p.selectedOrder === null && (!p.usedByPostId || p.usedByPostId === postId))
+          .map((p) => `${id}/${p.id}`),
+      ),
+    );
+    // ponytail: 다시 읽은 뒤 지우기 전 사이(수 ms)에 고른 사진은 지울 수 있다. 문제가 되면 사진마다 트랜잭션으로 확인한다.
+    const refs = unused.filter(
+      (r) => !kept.has(`${r.eventId}/${r.photoId}`) && stillUnused.has(`${r.eventId}/${r.photoId}`),
+    );
     await deletePhotosAdmin(db, refs);
   } catch (e) {
     console.error('쓰지 않는 사진을 지우지 못했습니다', postId, (e as Error).name);
