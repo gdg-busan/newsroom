@@ -9,6 +9,8 @@ const serverSchema = z.object({
   APP_BASE_URL: z.url().optional(),
   TICKETA_API_KEY: z.string().min(1).optional(),
   TICKETA_WEBHOOK_SECRET: z.string().min(1).optional(),
+  GOOGLE_OAUTH_CLIENT_ID: z.string().min(1).optional(),
+  GOOGLE_OAUTH_CLIENT_SECRET: z.string().min(1).optional(),
 });
 
 /** 서버·스크립트에서만 호출한다. */
@@ -52,3 +54,10 @@ export const ticketaApiKey = (): string | null => process.env.TICKETA_API_KEY ||
 
 /** 웹훅 수신 경로의 비밀값. 없으면 `null`이고 웹훅 경로는 404를 돌려준다. */
 export const ticketaWebhookSecret = (): string | null => process.env.TICKETA_WEBHOOK_SECRET || null;
+
+/** Google OAuth 클라이언트(데스크톱 앱). 둘 중 하나라도 없으면 `null`이고 Google 연결은 없는 것으로 본다. */
+export const googleOAuthClient = (): { clientId: string; clientSecret: string } | null => {
+  const clientId = process.env.GOOGLE_OAUTH_CLIENT_ID;
+  const clientSecret = process.env.GOOGLE_OAUTH_CLIENT_SECRET;
+  return clientId && clientSecret ? { clientId, clientSecret } : null;
+};

@@ -32,8 +32,8 @@
 
 동작·범위·인터페이스·화면·명령·환경 변수가 바뀌면 같은 작업 안에서 관련 문서도 고친다. 커밋하기 전에 아래 문서에서 바뀐 내용을 찾아 맞춘다.
 
-- [설계 명세](../superpowers/specs/2026-11-28-newsroom-design.md): 동작·범위·결정이 바뀌었을 때
-- 구현 계획([MVP](../superpowers/plans/2026-11-28-newsroom-mvp.md), [화면 개편](../superpowers/plans/2026-11-28-editorial-redesign.md)): Task 내용·인터페이스·실행 순서가 바뀌었을 때. 끝의 ‘Spec 대응표’도 맞춘다. 새 기능 묶음은 새 명세·계획 파일로 만들고 여기에 링크한다.
+- 설계 명세([편집실](../superpowers/specs/2026-11-28-newsroom-design.md), [회의 Calendar 초대](../superpowers/specs/2026-11-29-meeting-calendar-design.md)): 동작·범위·결정이 바뀌었을 때
+- 구현 계획([MVP](../superpowers/plans/2026-11-28-newsroom-mvp.md), [화면 개편](../superpowers/plans/2026-11-28-editorial-redesign.md), [회의 Calendar 초대](../superpowers/plans/2026-11-29-meeting-calendar.md)): Task 내용·인터페이스·실행 순서가 바뀌었을 때. 끝의 ‘Spec 대응표’도 맞춘다. 새 기능 묶음은 새 명세·계획 파일로 만들고 여기에 링크한다.
 - `docs/agents/*.md`, `AGENTS.md`: 개발 절차·규칙·이슈 기준이 바뀌었을 때
 - `README.md`, `.env.example`: 설치·실행 명령이나 환경 변수가 바뀌었을 때
 
@@ -113,6 +113,8 @@ Task 1~20 검토와 배포에서 나온 규칙이다. 새 교훈은 「규칙 �
 - 화면 점검 E2E(`tests/e2e/screens.spec.ts`)는 화면을 고칠 때마다 다시 돌리고 `test-results/screens/*.png`를 직접 열어 본다. 전체 캡처 전에 「불러오는 중」 표시가 사라지고 이미지가 다 받아질 때까지 기다린다. 기다리지 않으면 카드 미리보기가 빈 칸으로 찍힌다(Task 28).
 - 빈 `role="alert"` 영역을 `grid gap-*`의 칸으로 두면 빈 줄 간격이 생긴다. 제목과 같은 칸으로 묶는다(Task 28).
 - 같은 저장소에서 다른 세션의 개발 서버(:8000)가 돌 수 있다. 끄거나 `.next`를 지우지 않는다. E2E는 `.next/e2e`에 빌드한다(Task 13).
+- 커밋은 경로를 지정해 만든다. `git commit -a`는 사용자 작업 파일(`.gitignore`·`mise.toml`)을 함께 넣는다(2026-11-29 C 설계 커밋에서 발생, 푸시 전 되돌림).
+- OAuth 앱은 「프로덕션」으로 둔다. 「테스트」 상태의 refresh token은 7일 뒤 만료된다(Google OAuth 문서, Task 29).
 
 ## 검증
 
