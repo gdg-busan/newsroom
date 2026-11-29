@@ -1,11 +1,12 @@
 /** `app/globals.css`의 `@theme` 색 변수(`--color-paper` 등)와 같은 값이다. */
 export const TOKENS = {
-  paper: '#F6F4EF',
+  paper: '#F7F7F8',
   sheet: '#FFFFFF',
-  ink: '#1E1E1E',
-  muted: '#5D5950',
-  line: '#D8D3C8',
-  border: '#8C877C',
+  ink: '#18181B',
+  muted: '#52525B',
+  line: '#E4E4E7',
+  hover: '#F4F4F5',
+  border: '#8A8A93',
   error: '#A4231A',
   focus: '#4285F4',
 } as const;

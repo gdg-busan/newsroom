@@ -10,7 +10,7 @@ export default function OperatorLayout({ children }: { children: ReactNode }) {
   return (
     <AuthGate>
       <AppHeader />
-      <main className="px-4 py-10 sm:px-10">{children}</main>
+      <main className="min-h-screen bg-paper px-4 py-8 sm:px-10">{children}</main>
     </AuthGate>
   );
 }

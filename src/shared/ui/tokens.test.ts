@@ -29,6 +29,18 @@ test('행사 연한 톤 위 잉크 글자는 4.5:1 이상이다', () => {
     expect(contrastRatio(TOKENS.ink, t.pastel)).toBeGreaterThanOrEqual(4.5);
 });
 
+test('차분한 작업 도구 색 값', () => {
+  expect(TOKENS).toMatchObject({
+    paper: '#F7F7F8',
+    sheet: '#FFFFFF',
+    ink: '#18181B',
+    muted: '#52525B',
+    line: '#E4E4E7',
+    border: '#8A8A93',
+    hover: '#F4F4F5',
+  });
+});
+
 test('globals.css의 @theme 색 변수는 TOKENS와 같은 값이다', () => {
   const css = readFileSync('app/globals.css', 'utf8');
   for (const [name, hex] of Object.entries(TOKENS)) {

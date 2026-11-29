@@ -1,18 +1,19 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
-/* 「교정지 + 행사 색」 토큰. 값은 `src/shared/ui/tokens.ts`의 TOKENS와 같다. */
+/* 「차분한 작업 도구」 토큰. 값은 `src/shared/ui/tokens.ts`의 TOKENS와 같다. */
 @theme {
-  --color-paper: #f6f4ef;
+  --color-paper: #f7f7f8;
   --color-sheet: #ffffff;
-  --color-ink: #1e1e1e;
-  --color-muted: #5d5950;
-  --color-line: #d8d3c8;
-  --color-border: #8c877c;
+  --color-ink: #18181b;
+  --color-muted: #52525b;
+  --color-line: #e4e4e7;
+  --color-hover: #f4f4f5;
+  --color-border: #8a8a93;
   --color-error: #a4231a;
   --color-focus: #4285f4;
-  --radius-sm: 4px;
-  --radius-md: 4px;
+  --radius-sm: 6px;
+  --radius-md: 6px;
   --radius-lg: 8px;
 }
 
@@ -34,26 +35,26 @@
   --color-popover-foreground: var(--popover-foreground);
   --font-sans: var(--font-pretendard), "Pretendard Variable", system-ui, sans-serif;
   --font-serif: var(--font-noto-serif-kr), serif;
-  --font-mono: var(--font-google-sans-code), ui-monospace, monospace;
+  --font-mono: var(--font-sans);
 }
 
 :root {
-  --radius: 4px;
-  --background: #f6f4ef;
-  --foreground: #1e1e1e;
-  --primary: #1e1e1e;
+  --radius: 6px;
+  --background: #f7f7f8;
+  --foreground: #18181b;
+  --primary: #18181b;
   --primary-foreground: #ffffff;
   --secondary: #ffffff;
-  --secondary-foreground: #1e1e1e;
-  --muted-foreground: #5d5950;
-  --accent: #f6f4ef;
-  --accent-foreground: #1e1e1e;
+  --secondary-foreground: #18181b;
+  --muted-foreground: #52525b;
+  --accent: #f4f4f5;
+  --accent-foreground: #18181b;
   --destructive: #a4231a;
-  --border: #8c877c;
-  --input: #8c877c;
+  --border: #8a8a93;
+  --input: #8a8a93;
   --ring: #4285f4;
   --popover: #ffffff;
-  --popover-foreground: #1e1e1e;
+  --popover-foreground: #18181b;
 }
 
 @layer base {
@@ -63,26 +64,27 @@
   body {
     @apply bg-paper font-sans text-ink;
     font-size: 15px;
-    line-height: 1.65;
+    line-height: 24px;
+    font-variant-numeric: tabular-nums;
     word-break: keep-all;
     overflow-wrap: break-word;
   }
   h1 {
-    font-size: 28px;
+    font-size: 24px;
     font-weight: 700;
-    line-height: 1.35;
+    line-height: 32px;
     letter-spacing: -0.02em;
   }
   h2 {
     font-size: 18px;
-    font-weight: 700;
-    line-height: 1.4;
+    font-weight: 600;
+    line-height: 26px;
   }
   /* 구역 안의 소제목. 굵기를 정하지 않으면 본문과 구별되지 않는다(Task 28 점검). */
   h3 {
     font-size: 15px;
-    font-weight: 700;
-    line-height: 1.5;
+    font-weight: 600;
+    line-height: 24px;
   }
   table,
   time {
