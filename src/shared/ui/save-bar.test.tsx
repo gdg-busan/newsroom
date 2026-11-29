@@ -167,3 +167,15 @@ test('lets navigation proceed when the user confirms leaving', () => {
   expect(clickLink(screen.getByRole('link', { name: '다른 화면' }))).toBe(false);
   expect(confirm).toHaveBeenCalledTimes(1);
 });
+
+test('asks before a link to the same path with a different query', () => {
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+  render(
+    <SaveGroup>
+      <Member id="a" isDirty />
+      <a href={`${window.location.pathname}?section=b`}>다른 하위 화면</a>
+    </SaveGroup>,
+  );
+  expect(clickLink(screen.getByRole('link', { name: '다른 하위 화면' }))).toBe(true);
+  expect(confirm).toHaveBeenCalledWith('저장하지 않은 변경이 있습니다. 이 화면을 떠날까요?');
+});

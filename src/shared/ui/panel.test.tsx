@@ -20,3 +20,13 @@ test('Panel은 제목을 이름으로 가진 region이고 actions를 그린다',
   expect(screen.getByRole('button', { name: '편집' })).toBeInTheDocument();
   expect(screen.getByRole('heading', { level: 2, name: '기본 정보' })).toBeInTheDocument();
 });
+
+test('하위 화면 안의 Panel은 제목을 h3로 내린다', () => {
+  render(
+    <Panel title="금지 표현" level={3}>
+      <p>본문</p>
+    </Panel>,
+  );
+  expect(screen.getByRole('heading', { level: 3, name: '금지 표현' })).toBeInTheDocument();
+  expect(screen.getByRole('region', { name: '금지 표현' })).toBeInTheDocument();
+});

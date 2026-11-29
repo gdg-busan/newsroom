@@ -26,7 +26,12 @@ const SCREEN_LIST: { name: string; path: string; h1?: string | RegExp }[] = [
   { name: 'meeting-new', path: '/meetings/new?date=2026-12-03', h1: '새 회의' },
   { name: 'calendar', path: '/calendar', h1: '달력' },
   { name: 'surveys', path: '/surveys', h1: '만족도' },
-  { name: 'settings', path: '/settings', h1: '설정' },
+  // 설정은 하위 화면마다 연다.
+  ...(['team', 'quality', 'automation', 'connections'] as const).map((section) => ({
+    name: `settings-${section}`,
+    path: `/settings?section=${section}`,
+    h1: '설정',
+  })),
   { name: 'not-found', path: '/없는/주소', h1: '찾을 수 없는 화면입니다' },
 ];
 

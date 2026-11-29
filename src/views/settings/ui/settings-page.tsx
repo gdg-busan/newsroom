@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useState } from 'react';
 import { effectiveAutoSchedule, effectiveLimits, storedLimits } from '@/entities/settings';
 import { useOperator } from '@/features/auth';
@@ -19,24 +20,20 @@ import {
   useSettingsActions,
   useStyleSamples,
 } from '@/features/manage-settings';
+import { cn } from '@/shared/lib/utils';
 import { ErrorState } from '@/shared/ui/error-state';
 import { ErrorText } from '@/shared/ui/error-text';
-import { SectionIndex } from '@/shared/ui/section-index';
+import { SaveBar, SaveGroup } from '@/shared/ui/save-bar';
 import { Skeleton } from '@/shared/ui/skeleton';
+import { SETTINGS_SECTIONS, type SettingsSection } from '../model/sections';
 
-const SECTIONS = [
-  ['sec-allowlist', '운영진'],
-  ['sec-samples', '문체 샘플'],
-  ['sec-phrases', '금지 표현'],
-  ['sec-domains', '소식 출처'],
-  ['sec-usage', 'Claude 사용량'],
-  ['sec-schedule', '자동 일정'],
-  ['sec-limits', '입력 제한'],
-  ['sec-meta', 'Meta 연결'],
-  ['sec-google', 'Google Calendar 연결'],
-] as const;
-
-export function SettingsPage({ now = new Date() }: { now?: Date }) {
+export function SettingsPage({
+  section = 'team',
+  now = new Date(),
+}: {
+  section?: SettingsSection;
+  now?: Date;
+}) {
   const operator = useOperator();
   const settings = useSettings();
   const samples = useStyleSamples();
@@ -55,7 +52,7 @@ export function SettingsPage({ now = new Date() }: { now?: Date }) {
         setError('변경을 저장하지 못했습니다. 다시 시도해 주세요');
       }
     };
-  // 폼은 reject를 보고 자기 오류를 띄우므로 저장 함수는 그대로 던진다.
+  // 저장 바가 reject를 보고 실패를 알리므로 저장 함수는 그대로 던진다.
   const save = (patch: Parameters<typeof act.saveSection>[0]) => act.saveSection(patch);
 
   if (settings.isError || samples.isError || usage.isError) {
@@ -78,49 +75,93 @@ export function SettingsPage({ now = new Date() }: { now?: Date }) {
   const { spentUsd, byKind } = usageSummary(usage.data, now);
   const limits = effectiveLimits(s);
 
+  const title = SETTINGS_SECTIONS.find(([id]) => id === section)?.[1];
+
   return (
-    <div className="grid gap-6">
-      <div>
-        <h1>설정</h1>
-        <div role="alert">{error && <ErrorText>{error}</ErrorText>}</div>
-      </div>
-      <SectionIndex label="설정 섹션" sections={SECTIONS}>
-        <AllowlistForm
-          allowlist={s.allowlist}
-          selfEmail={operator.email}
-          onAdd={act.addAllowlist}
-          onRemove={guard(act.removeAllowlist)}
-        />
-        <StyleSamplesForm
-          samples={samples.data}
-          maxChars={limits.styleSampleMaxChars}
-          onAdd={act.addSample}
-          onDelete={guard(act.deleteSample)}
-        />
-        {/* 둘 다 한 줄 한 항목 목록이라 넓은 화면에서는 나란히 둔다. */}
-        <div className="grid gap-10 xl:grid-cols-2">
-          <PhrasesForm
-            maxItems={limits.bannedPhrasesMax}
-            values={s.bannedPhrases}
-            onSave={(v) => save({ bannedPhrases: v })}
-          />
-          <DomainsForm
-            maxItems={limits.newsDomainsMax}
-            values={s.newsDomains}
-            onSave={(v) => save({ newsDomains: v })}
-          />
+    // 하위 화면마다 저장 바를 따로 둔다. 옮길 때 바꾼 값이 있으면 저장 바가 먼저 묻는다.
+    <SaveGroup key={section}>
+      <div className="grid gap-6">
+        <div>
+          <h1>설정</h1>
+          <div role="alert">{error && <ErrorText>{error}</ErrorText>}</div>
         </div>
-        <CapForm
-          capUsd={s.monthlyCapUsd}
-          spentUsd={spentUsd}
-          byKind={byKind}
-          onSave={(v) => save({ monthlyCapUsd: v })}
-        />
-        <AutoScheduleForm value={effectiveAutoSchedule(s)} onSave={act.saveAutoSchedule} />
-        <LimitsForm stored={storedLimits(s)} onSave={act.saveLimits} />
-        <MetaConnectionPanel now={now} />
-        <GoogleConnectionPanel />
-      </SectionIndex>
-    </div>
+        <div className="grid gap-x-8 gap-y-6 lg:grid-cols-[13rem_minmax(0,1fr)]">
+          <nav aria-label="설정 메뉴" className="lg:sticky lg:top-6 lg:self-start">
+            <ul className="flex flex-wrap gap-1 lg:grid">
+              {SETTINGS_SECTIONS.map(([id, label]) => (
+                <li key={id}>
+                  <Link
+                    href={`/settings?section=${id}`}
+                    data-plain
+                    aria-current={id === section ? 'page' : undefined}
+                    className={cn(
+                      'block rounded-md border px-3 py-2 text-sm',
+                      id === section
+                        ? 'border-line bg-sheet font-semibold'
+                        : 'border-transparent hover:bg-hover',
+                    )}
+                  >
+                    {label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+          <div className="grid min-w-0 content-start gap-6">
+            <h2>{title}</h2>
+            {section === 'team' && (
+              <AllowlistForm
+                allowlist={s.allowlist}
+                selfEmail={operator.email}
+                onAdd={act.addAllowlist}
+                onRemove={guard(act.removeAllowlist)}
+              />
+            )}
+            {section === 'quality' && (
+              <>
+                <StyleSamplesForm
+                  samples={samples.data}
+                  maxChars={limits.styleSampleMaxChars}
+                  onAdd={act.addSample}
+                  onDelete={guard(act.deleteSample)}
+                />
+                {/* 둘 다 한 줄 한 항목 목록이라 넓은 화면에서는 나란히 둔다. */}
+                <div className="grid gap-6 xl:grid-cols-2">
+                  <PhrasesForm
+                    maxItems={limits.bannedPhrasesMax}
+                    values={s.bannedPhrases}
+                    onSave={(v) => save({ bannedPhrases: v })}
+                  />
+                  <DomainsForm
+                    maxItems={limits.newsDomainsMax}
+                    values={s.newsDomains}
+                    onSave={(v) => save({ newsDomains: v })}
+                  />
+                </div>
+                <LimitsForm stored={storedLimits(s)} onSave={act.saveLimits} />
+              </>
+            )}
+            {section === 'automation' && (
+              <>
+                <CapForm
+                  capUsd={s.monthlyCapUsd}
+                  spentUsd={spentUsd}
+                  byKind={byKind}
+                  onSave={(v) => save({ monthlyCapUsd: v })}
+                />
+                <AutoScheduleForm value={effectiveAutoSchedule(s)} onSave={act.saveAutoSchedule} />
+              </>
+            )}
+            {section === 'connections' && (
+              <>
+                <MetaConnectionPanel now={now} />
+                <GoogleConnectionPanel />
+              </>
+            )}
+          </div>
+        </div>
+      </div>
+      <SaveBar />
+    </SaveGroup>
   );
 }

@@ -1,12 +1,13 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useEffect, useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
-import { Button } from '@/shared/ui/button';
 import { ErrorText } from '@/shared/ui/error-text';
 import { Label } from '@/shared/ui/label';
+import { Panel } from '@/shared/ui/panel';
+import { useSaveMember } from '@/shared/ui/save-bar';
 import { Textarea } from '@/shared/ui/textarea';
 
 type FormValues = { text: string };
@@ -52,13 +53,13 @@ type Props = ListLimits & {
   label: string;
   hint: string;
   values: string[];
+  /** 실패하면 던진다. 저장 바가 실패를 알린다. */
   onSave: (values: string[]) => Promise<void> | void;
 };
 
 /** 「금지 표현」「소식 출처」가 함께 쓰는 한 줄 한 항목 편집 폼. */
 export function ListForm({ id, title, label, hint, values, onSave, ...limits }: Props) {
   const uid = useId();
-  const [done, setDone] = useState('');
   // biome-ignore lint/correctness/useExhaustiveDependencies: limits는 상수 모양이라 값으로 비교한다
   const schema = useMemo(
     () => listSchema(limits),
@@ -68,8 +69,7 @@ export function ListForm({ id, title, label, hint, values, onSave, ...limits }: 
     register,
     handleSubmit,
     reset,
-    setError,
-    formState: { errors, isSubmitting, isDirty },
+    formState: { errors, isDirty },
   } = useForm<FormValues>({
     resolver: zodResolver(schema),
     defaultValues: { text: values.join('\n') },
@@ -79,26 +79,24 @@ export function ListForm({ id, title, label, hint, values, onSave, ...limits }: 
     if (!isDirty) reset({ text: values.join('\n') });
   }, [values, isDirty, reset]);
 
-  async function submit({ text }: FormValues) {
-    setDone('');
-    try {
+  const submit = async () => {
+    let ok = false;
+    await handleSubmit(async ({ text }) => {
       const next = parseLines(text);
       await onSave(next);
       reset({ text: next.join('\n') });
-      setDone('저장했습니다');
-    } catch {
-      setError('text', { message: '저장하지 못했습니다. 다시 시도해 주세요' });
-    }
-  }
+      ok = true;
+    })();
+    return ok;
+  };
+  useSaveMember({ id, isDirty, submit, reset: () => reset() });
 
   const inputId = `${uid}-text`;
   const errorId = `${uid}-error`;
   return (
-    <section aria-labelledby={id} className="grid content-start gap-4">
-      <h2 id={id} className="text-base">
-        {title}
-      </h2>
-      <form onSubmit={handleSubmit(submit)} noValidate className="grid gap-2">
+    <Panel title={title} titleId={id} level={3}>
+      {/* 저장은 저장 바가 한다. */}
+      <form onSubmit={(e) => e.preventDefault()} noValidate className="grid gap-2">
         <Label htmlFor={inputId}>{label}</Label>
         <Textarea
           id={inputId}
@@ -113,13 +111,7 @@ export function ListForm({ id, title, label, hint, values, onSave, ...limits }: 
         <div role="alert">
           {errors.text && <ErrorText id={errorId}>{errors.text.message}</ErrorText>}
         </div>
-        <Button type="submit" className="w-fit" disabled={isSubmitting}>
-          저장
-        </Button>
-        <p role="status" className="text-[13px] text-muted">
-          {isDirty ? '' : done}
-        </p>
       </form>
-    </section>
+    </Panel>
   );
 }

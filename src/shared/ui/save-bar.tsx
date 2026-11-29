@@ -116,7 +116,11 @@ export function SaveGroup({ children }: { children: ReactNode }) {
       const a = (e.target as Element | null)?.closest?.('a[href]') as HTMLAnchorElement | null;
       if (!a || (a.target && a.target !== '_self')) return;
       const url = new URL(a.href, window.location.href);
-      if (url.origin !== window.location.origin || url.pathname === window.location.pathname) {
+      // 주소가 같으면(해시만 다른 링크 포함) 화면을 떠나지 않는다. 검색어(`?section=`)가 다르면 하위 화면을 옮긴다.
+      if (
+        url.origin !== window.location.origin ||
+        (url.pathname === window.location.pathname && url.search === window.location.search)
+      ) {
         return;
       }
       if (!window.confirm(LEAVE_MESSAGE)) {

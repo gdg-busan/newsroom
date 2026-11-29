@@ -1,14 +1,24 @@
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, render as rtlRender, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, test, vi } from 'vitest';
 import { DEFAULT_AUTO_SCHEDULE } from '@/entities/settings';
+import { SaveBar, SaveGroup } from '@/shared/ui/save-bar';
 import { AutoScheduleForm } from './auto-schedule-form';
 
 afterEach(cleanup);
 
+/** 폼은 저장 버튼 없이 저장 바에 등록한다. */
+const render = (ui: React.ReactElement) =>
+  rtlRender(
+    <SaveGroup>
+      {ui}
+      <SaveBar />
+    </SaveGroup>,
+  );
+
 test('기본값을 일상어로 보인다', () => {
   render(<AutoScheduleForm value={DEFAULT_AUTO_SCHEDULE} onSave={vi.fn()} />);
-  expect(screen.getByRole('heading', { level: 2, name: '자동 일정' })).toBeInTheDocument();
+  expect(screen.getByRole('heading', { level: 3, name: '자동 일정' })).toBeInTheDocument();
   expect(screen.getByLabelText('광고 일수')).toHaveValue(21);
   expect(
     within(screen.getByRole('group', { name: '광고' })).getByText('일 전'),
