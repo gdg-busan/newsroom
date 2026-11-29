@@ -210,4 +210,29 @@ describe('createClaudeCaller', () => {
     expect(spy).toHaveBeenCalled();
     spy.mockRestore();
   });
+  test('이미지를 넘기면 사용자 메시지에서 글보다 앞에 이미지 블록으로 붙인다', async () => {
+    const fake = fakeAnthropic({ stop_reason: 'end_turn', content: [text('{"a":1}')] });
+    const caller = createClaudeCaller({
+      anthropic: fake.client,
+      recordUsage: vi.fn(),
+      getSpentAndCap: room,
+    });
+    await caller.structured({
+      ...opts,
+      images: [
+        { mediaType: 'image/jpeg', data: 'AAA' },
+        { mediaType: 'image/jpeg', data: 'BBB' },
+      ],
+    });
+    expect(fake.requests[0].messages).toEqual([
+      {
+        role: 'user',
+        content: [
+          { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: 'AAA' } },
+          { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: 'BBB' } },
+          { type: 'text', text: 'p' },
+        ],
+      },
+    ]);
+  });
 });

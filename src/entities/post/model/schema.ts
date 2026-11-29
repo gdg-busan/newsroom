@@ -106,11 +106,30 @@ export const bodyParagraphCount = (body: string) => body.split(/\n\s*\n/).filter
 
 // 저장된 글은 구조만 본다. 운영진이 고친 글이 읽히지 않으면 안 되므로 빈 값·긴 값도 읽고,
 // 내용 규칙은 `runChecks`가 문제로 알린다.
-export const slideSchema = z.object({ title: z.string(), body: z.string(), alt: z.string() });
+/** 후기 사진 참조. 사진은 `events/{eventId}/photos/{photoId}`에 있다. */
+export const slidePhotoSchema = z.object({ eventId: z.string(), photoId: z.string() });
+export type SlidePhoto = z.infer<typeof slidePhotoSchema>;
+
+/** 사진 슬라이드(`photo` 있음)는 `title`·`body`가 비어 있고 `alt`만 쓴다. */
+export const slideSchema = z.object({
+  title: z.string(),
+  body: z.string(),
+  alt: z.string(),
+  photo: slidePhotoSchema.optional(),
+});
 export type Slide = z.infer<typeof slideSchema>;
 
+/**
+ * 저장된 글의 슬라이드 수 상한. 사진 글은 표지 + 사진 8장 + 마무리로 10장이다.
+ * 미확인: Instagram 캐러셀 최대 10장(문서 기준)
+ */
+export const SLIDES_MAX = 10;
+
 export const postContentSchema = z.object({
-  instagram: z.object({ slides: z.array(slideSchema).min(3).max(5), caption: z.string() }),
+  instagram: z.object({
+    slides: z.array(slideSchema).min(3).max(SLIDES_MAX),
+    caption: z.string(),
+  }),
   threads: z.object({ text: z.string() }),
 });
 
@@ -119,21 +138,71 @@ export const postContentSchema = z.object({
  * 길이 제한은 여기서 거부하지 않는다. 형식 오류는 다시 시도 없이 생성 작업을 실패시키므로
  * `runChecks`의 길이 문제로 보고 다시 쓰기로 고친다.
  */
+/** Claude가 쓰는 글자 카드. 제목·본문·대체 텍스트가 모두 있어야 한다. */
+const generatedSlideSchema = slideSchema.omit({ photo: true }).extend({
+  alt: z.string().min(1),
+  title: z.string().min(1),
+  body: z.string().min(1),
+});
+
 export const generatedContentSchema = postContentSchema.extend({
   instagram: postContentSchema.shape.instagram.extend({
-    slides: z
-      .array(
-        slideSchema.extend({
-          alt: z.string().min(1),
-          title: z.string().min(1),
-          body: z.string().min(1),
-        }),
-      )
-      .min(3)
-      .max(5),
+    slides: z.array(generatedSlideSchema).min(3).max(5),
   }),
 });
 export type PostContent = z.infer<typeof postContentSchema>;
+
+/** 슬라이드 순서대로의 사진 참조. */
+export const photoRefsOf = (content: PostContent | null): SlidePhoto[] =>
+  content?.instagram.slides.flatMap((s) => (s.photo ? [s.photo] : [])) ?? [];
+
+export const hasPhotoSlides = (content: PostContent | null) => photoRefsOf(content).length > 0;
+
+/**
+ * 사진 후기 글의 Claude 생성 결과. 표지·마무리 카드와 고른 순서대로의 사진 대체 텍스트만 쓴다.
+ * 사진 카드의 순서와 사진 id는 코드가 `assemblePhotoContent`로 채운다.
+ */
+export const generatedPhotoContentSchema = z.object({
+  cover: generatedSlideSchema,
+  closing: generatedSlideSchema,
+  photoAlts: z.array(z.string()),
+  caption: z.string(),
+  threads: z.object({ text: z.string() }),
+});
+export type GeneratedPhotoContent = z.infer<typeof generatedPhotoContentSchema>;
+
+/** 표지 → 사진(`photos` 순서) → 마무리. 빠진 대체 텍스트는 빈 칸으로 두고 `runChecks`가 알린다. */
+export function assemblePhotoContent(g: GeneratedPhotoContent, photos: SlidePhoto[]): PostContent {
+  return {
+    instagram: {
+      slides: [
+        g.cover,
+        ...photos.map((photo, i) => ({ title: '', body: '', alt: g.photoAlts[i] ?? '', photo })),
+        g.closing,
+      ],
+      caption: g.caption,
+    },
+    threads: g.threads,
+  };
+}
+
+/** `assemblePhotoContent`의 반대. 「글자 표지 → 사진 → 글자 마무리」 모양이 아니면 `null`. */
+export function toPhotoDraft(c: PostContent): GeneratedPhotoContent | null {
+  const slides = c.instagram.slides;
+  const cover = slides[0];
+  const closing = slides.at(-1);
+  const middle = slides.slice(1, -1);
+  if (!cover || !closing || cover.photo || closing.photo || !middle.length) return null;
+  if (middle.some((s) => !s.photo)) return null;
+  const text = ({ title, body, alt }: Slide) => ({ title, body, alt });
+  return {
+    cover: text(cover),
+    closing: text(closing),
+    photoAlts: middle.map((s) => s.alt),
+    caption: c.instagram.caption,
+    threads: c.threads,
+  };
+}
 
 /** AI 수정 요청이 고치는 범위. `slide.index`는 0부터다. */
 export const revisionScopeSchema = z.discriminatedUnion('kind', [
@@ -194,6 +263,8 @@ export const postSchema = z.object({
       material: z.string(),
       /** 메모 글이면 그 메모. 날짜·링크·연락처를 메모와 대조한다. */
       memo: z.string().optional(),
+      /** 출처 말고 글에 써도 되는 링크(후기 앨범 링크). 예전 글에는 없다. */
+      allowedUrls: z.array(z.string()).optional(),
     })
     .nullable()
     .default(null),

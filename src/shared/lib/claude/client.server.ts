@@ -22,6 +22,8 @@ export interface ClaudeCaller {
     schema: z.ZodType<T>;
     effort: 'medium' | 'high';
     tools?: Anthropic.Messages.ToolUnion[];
+    /** 사용자 메시지의 글 앞에 붙일 이미지(base64). */
+    images?: { mediaType: 'image/jpeg'; data: string }[];
   }): Promise<T>;
 }
 
@@ -33,7 +35,7 @@ type Deps = {
 
 export function createClaudeCaller({ anthropic, recordUsage, getSpentAndCap }: Deps): ClaudeCaller {
   return {
-    async structured({ kind, system, prompt, schema, effort, tools }) {
+    async structured({ kind, system, prompt, schema, effort, tools, images }) {
       const { spentUsd, capUsd } = await getSpentAndCap();
       if (!canRun(kind, spentUsd, capUsd)) {
         throw new BudgetExceededError(
@@ -43,7 +45,16 @@ export function createClaudeCaller({ anthropic, recordUsage, getSpentAndCap }: D
 
       // create + 직접 파싱: parse()는 서버 도구 중간 text 블록까지 JSON으로 읽으려 해 실패한다.
       const { schema: jsonSchema } = zodOutputFormat(schema);
-      const messages: Anthropic.Beta.BetaMessageParam[] = [{ role: 'user', content: prompt }];
+      const content: Anthropic.Beta.BetaMessageParam['content'] = images?.length
+        ? [
+            ...images.map((i) => ({
+              type: 'image' as const,
+              source: { type: 'base64' as const, media_type: i.mediaType, data: i.data },
+            })),
+            { type: 'text' as const, text: prompt },
+          ]
+        : prompt;
+      const messages: Anthropic.Beta.BetaMessageParam[] = [{ role: 'user', content }];
       const used = { inputTokens: 0, outputTokens: 0, webSearches: 0 };
       let response: Anthropic.Beta.BetaMessage | undefined;
       let turns = 0;

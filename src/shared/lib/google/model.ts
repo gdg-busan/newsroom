@@ -3,4 +3,6 @@ export type GoogleConnectionStatus = {
   connected: boolean;
   accountEmail: string | null;
   needsReauth: boolean;
+  /** 연결 권한에 시트 읽기가 있고 연결이 살아 있다. */
+  canReadSheets: boolean;
 };

@@ -31,7 +31,13 @@ export function useMonthUsage(now: Date = new Date()) {
   );
 }
 
-const EMPTY_BY_KIND: Record<UsageKind, number> = { extract: 0, eventPost: 0, news: 0, revise: 0 };
+const EMPTY_BY_KIND: Record<UsageKind, number> = {
+  extract: 0,
+  eventPost: 0,
+  news: 0,
+  revise: 0,
+  survey: 0,
+};
 
 export function usageSummary(logs: UsageLog[], now: Date) {
   const byKind = { ...EMPTY_BY_KIND };

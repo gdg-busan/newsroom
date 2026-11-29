@@ -3,12 +3,14 @@ import {
   allText,
   DEFAULT_BANNED_PHRASES,
   findBannedPhrases,
+  findEmptyFields,
   findFactMismatches,
   findLengthIssues,
   findMissingAlt,
   findUnbackedFirstPerson,
   runChecks,
   sampleContent,
+  samplePhotoContent,
 } from '..';
 
 test('확정 날짜와 다른 날짜를 찾는다', () => {
@@ -294,4 +296,35 @@ test('메모 글은 확정 날짜가 없어도 메모에 없는 날짜를 찾는
   expect(runChecks(withText('12월 3일에 모집합니다'), memoCtx('모집 마감 12월 5일'))).toEqual([
     '날짜 「12월 3일」가 메모에 없습니다',
   ]);
+});
+
+test('사진 슬라이드는 제목·본문이 비어도 빈 칸·길이 문제가 없다', () => {
+  const c = samplePhotoContent();
+  expect(findEmptyFields(c)).toEqual([]);
+  expect(findLengthIssues(c)).toEqual([]);
+  expect(findMissingAlt(c)).toEqual([]);
+});
+
+test('사진 슬라이드의 대체 텍스트가 비면 잡는다', () => {
+  const c = samplePhotoContent();
+  c.instagram.slides[1].alt = '';
+  expect(findMissingAlt(c)).toEqual(['카드 2의 대체 텍스트가 10자보다 짧습니다']);
+});
+
+test('재료에 적힌 링크는 근거가 아니고, 허용 링크(후기 앨범 링크)만 글에 써도 된다', () => {
+  const ctx = {
+    info: {},
+    sources: ['https://blog.google/a'],
+    operatorMemo: '',
+    material: '원문 요약. 자세히는 https://unknown.example.com/x',
+    bannedPhrases: [],
+  };
+  const c = sampleContent();
+  c.threads.text = '원문 https://blog.google/a 자세히 https://unknown.example.com/x';
+  expect(runChecks(c, ctx).filter((i) => i.includes('링크'))).toHaveLength(1);
+  const album = { ...ctx, sources: [], material: '앨범 링크: https://photos.example.com/a' };
+  c.threads.text = '사진은 https://photos.example.com/a 에서 볼 수 있어요';
+  expect(runChecks(c, album).filter((i) => i.includes('링크'))).toHaveLength(1);
+  const allowed = { ...album, allowedUrls: ['https://photos.example.com/a'] };
+  expect(runChecks(c, allowed).filter((i) => i.includes('링크'))).toEqual([]);
 });

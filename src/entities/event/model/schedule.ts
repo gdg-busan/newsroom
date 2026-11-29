@@ -102,21 +102,24 @@ function computedDueDate(event: Event, stage: OffsetStage, offsetDays: number): 
 /**
  * 단계·D-값마다 한 줄. `today`는 서울 날짜(YYYY-MM-DD).
  * 예정일 당일부터는 `past`다. 초안을 승인할 시간이 없으므로 자동으로 만들지 않는다.
+ * `awaitingPhotos`(앨범 링크는 있는데 고른 사진이 없음)면 후기는 사진을 기다리도록 `needsConfirm`이다.
+ * 사진은 이 엔티티가 읽지 않으므로 위 계층이 계산해 넘긴다.
  */
 export function computeSchedule(
   event: Event,
   auto: AutoSchedule,
   today: string,
   existingPostIds: ReadonlySet<string> = new Set(),
+  opts: { awaitingPhotos?: boolean } = {},
 ): ScheduleRow[] {
   const schedule = readSchedule(event, auto);
   const info = confirmedPublicInfo(event);
-  const hasReviewMaterial = !!(event.retro.trim() || event.surveySummary.trim());
+  const reviewReady = !!(event.retro.trim() || event.surveySummary.trim()) && !opts.awaitingPhotos;
   const state = (stage: EventStage, postId: string, dueDate: string | null): ScheduleState => {
     if (existingPostIds.has(postId)) return 'exists';
     if (dueDate && today >= dueDate) return 'past';
     const missing = STAGE_REQUIRED_FIELDS[stage].some((k) => !info[k]);
-    if (!dueDate || missing || (stage === 'review' && !hasReviewMaterial)) return 'needsConfirm';
+    if (!dueDate || missing || (stage === 'review' && !reviewReady)) return 'needsConfirm';
     return addSeoulDays(dueDate, -auto.draftLeadDays) <= today ? 'due' : 'planned';
   };
 

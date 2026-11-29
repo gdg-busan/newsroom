@@ -20,6 +20,7 @@ const SCREEN_LIST: { name: string; path: string; h1?: string | RegExp }[] = [
   { name: 'meeting', path: `/meetings/${SEED.meetingId}` },
   { name: 'meeting-new', path: '/meetings/new?date=2026-12-03', h1: '새 회의' },
   { name: 'calendar', path: '/calendar', h1: '달력' },
+  { name: 'surveys', path: '/surveys', h1: '만족도' },
   { name: 'settings', path: '/settings', h1: '설정' },
   { name: 'not-found', path: '/없는/주소', h1: '찾을 수 없는 화면입니다' },
 ];
@@ -129,7 +130,7 @@ test.describe('빈 데이터', () => {
   // 운영진 허용 목록(`config/settings`)만 남기고 지운다. 지운 문서는 끝나면 되돌린다.
   const saved = new Map<string, DocumentData>();
   test.beforeAll(async () => {
-    for (const name of ['events', 'posts', 'meetings', 'tasks', 'styleSamples']) {
+    for (const name of ['events', 'posts', 'meetings', 'tasks', 'styleSamples', 'surveys']) {
       for (const d of (await db().collection(name).get()).docs) {
         saved.set(d.ref.path, d.data());
         await d.ref.delete();

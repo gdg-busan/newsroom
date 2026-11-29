@@ -1,11 +1,17 @@
 import { expect, test } from 'vitest';
 import {
+  assemblePhotoContent,
+  type GeneratedPhotoContent,
   generatedContentSchema,
+  hasPhotoSlides,
   isStaleGeneration,
   makePost,
+  photoRefsOf,
   postContentSchema,
   postSchema,
   sampleContent,
+  samplePhotoContent,
+  toPhotoDraft,
 } from '..';
 
 const withSlides = (n: number) => {
@@ -18,11 +24,25 @@ const withSlides = (n: number) => {
   return c;
 };
 
-test('슬라이드는 3~5장만 허용한다', () => {
+test('저장된 글은 3~10장(사진 글은 표지·사진 8장·마무리), 생성 결과는 3~5장만 허용한다', () => {
   expect(postContentSchema.safeParse(withSlides(2)).success).toBe(false);
   expect(postContentSchema.safeParse(withSlides(3)).success).toBe(true);
-  expect(postContentSchema.safeParse(withSlides(5)).success).toBe(true);
-  expect(postContentSchema.safeParse(withSlides(6)).success).toBe(false);
+  expect(postContentSchema.safeParse(withSlides(7)).success).toBe(true);
+  expect(postContentSchema.safeParse(withSlides(10)).success).toBe(true);
+  expect(postContentSchema.safeParse(withSlides(11)).success).toBe(false);
+  expect(generatedContentSchema.safeParse(withSlides(6)).success).toBe(false);
+});
+
+test('사진 슬라이드의 사진 참조를 순서대로 모은다', () => {
+  const c = samplePhotoContent();
+  expect(postContentSchema.parse(c)).toEqual(c);
+  expect(photoRefsOf(c)).toEqual([
+    { eventId: 'e1', photoId: 'ph1' },
+    { eventId: 'e1', photoId: 'ph2' },
+  ]);
+  expect(hasPhotoSlides(c)).toBe(true);
+  expect(hasPhotoSlides(sampleContent())).toBe(false);
+  expect(photoRefsOf(null)).toEqual([]);
 });
 
 test('저장된 글은 빈 문자열도 읽고, 생성 결과는 거부한다', () => {
@@ -92,4 +112,33 @@ test('일반 글 종류와 메모·희망 시각을 읽고, 이 필드가 없는
   }
   const { memo: _m, desiredAt: _d, instruction: _i, ...old } = makePost({ kind: 'news' });
   expect(postSchema.safeParse(old).success).toBe(true);
+});
+
+const photoDraft: GeneratedPhotoContent = {
+  cover: { title: '표지', body: '표지 본문', alt: '표지 카드' },
+  closing: { title: '마무리', body: '마무리 본문', alt: '마무리 카드' },
+  photoAlts: ['사진 1', '사진 2', '사진 3'],
+  caption: '캡션',
+  threads: { text: '스레드' },
+};
+const refs = ['b', 'a', 'c'].map((photoId) => ({ eventId: 'e1', photoId }));
+
+test('사진 글은 표지 → 고른 순서대로 사진 → 마무리로 조립하고 사진 카드는 대체 텍스트만 둔다', () => {
+  const c = assemblePhotoContent(photoDraft, refs);
+  expect(c.instagram.slides).toHaveLength(5);
+  expect(photoRefsOf(c)).toEqual(refs);
+  expect(c.instagram.slides[0]).toEqual(photoDraft.cover);
+  expect(c.instagram.slides[4]).toEqual(photoDraft.closing);
+  expect(c.instagram.slides[2]).toEqual({ title: '', body: '', alt: '사진 2', photo: refs[1] });
+  expect(postContentSchema.parse(c)).toEqual(c);
+  expect(toPhotoDraft(c)).toEqual(photoDraft);
+});
+
+test('대체 텍스트가 모자라면 빈 칸으로 두고, 사진 글 모양이 아니면 초안 형식으로 바꾸지 않는다', () => {
+  const c = assemblePhotoContent({ ...photoDraft, photoAlts: ['하나'] }, refs);
+  expect(c.instagram.slides.map((s) => s.alt).slice(1, 4)).toEqual(['하나', '', '']);
+  expect(toPhotoDraft(sampleContent())).toBeNull();
+  const mixed = samplePhotoContent();
+  mixed.instagram.slides.splice(2, 0, { title: '끼운 글', body: '본문', alt: '카드' });
+  expect(toPhotoDraft(mixed)).toBeNull();
 });

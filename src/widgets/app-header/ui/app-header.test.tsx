@@ -37,7 +37,7 @@ test('「글」 메뉴는 「오늘」 바로 뒤에 있다', () => {
   expect(screen.getByRole('link', { name: '글' })).toHaveAttribute('href', '/posts');
 });
 
-test('메뉴 순서는 오늘·글·행사·회의·달력·설정이다', () => {
+test('메뉴 순서는 오늘·글·행사·회의·달력·만족도·설정이다', () => {
   render(<AppHeader />);
   expect(screen.getAllByRole('link').map((l) => l.textContent)).toEqual([
     '오늘',
@@ -45,8 +45,10 @@ test('메뉴 순서는 오늘·글·행사·회의·달력·설정이다', () =>
     '행사',
     '회의',
     '달력',
+    '만족도',
     '설정',
   ]);
   expect(screen.getByRole('link', { name: '회의' })).toHaveAttribute('href', '/meetings');
   expect(screen.getByRole('link', { name: '달력' })).toHaveAttribute('href', '/calendar');
+  expect(screen.getByRole('link', { name: '만족도' })).toHaveAttribute('href', '/surveys');
 });

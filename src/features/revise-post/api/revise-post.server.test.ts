@@ -1,5 +1,12 @@
 import { expect, test } from 'vitest';
-import { DEFAULT_BANNED_PHRASES, makePost, type PostContent, sampleContent } from '@/entities/post';
+import {
+  DEFAULT_BANNED_PHRASES,
+  makePost,
+  type PostContent,
+  sampleContent,
+  samplePhotoContent,
+  toPhotoDraft,
+} from '@/entities/post';
 import type { ClaudeCaller } from '@/shared/lib/claude/client.server';
 import { type ReviseInput, revisePost } from './revise-post.server';
 
@@ -69,4 +76,67 @@ test('카드 범위는 1부터 센 번호로 알린다', async () => {
   const { caller, calls } = fakeCaller([sampleContent()]);
   await revisePost(caller, reviseInput({ scope: { kind: 'slide', index: 1 } }));
   expect(calls[0].prompt).toContain('카드 2');
+});
+
+test('사진 글의 전체 수정은 표지·사진 대체 텍스트·마무리 형식으로 보내고, 사진과 위치는 그대로 다시 조립한다', async () => {
+  const current = samplePhotoContent();
+  const draft = toPhotoDraft(current);
+  const revised = {
+    cover: { title: '새 표지', body: '새 본문', alt: '새 표지라고 적힌 카드' },
+    closing: { title: '새 마무리', body: '새 본문', alt: '새 마무리라고 적힌 카드' },
+    photoAlts: ['발표자가 화면을 가리키는 사진', '참가자들이 웃고 있는 사진'],
+    caption: '새 캡션',
+    threads: { text: '새 스레드' },
+  };
+  const { caller, calls } = fakeCaller([revised as never]);
+  const r = await revisePost(
+    caller,
+    reviseInput({ post: makePost({ content: current }), scope: { kind: 'all' } }),
+  );
+  expect(calls[0].prompt).toContain(JSON.stringify(draft, null, 2));
+  // 사진 수를 바꾼 응답은 받지 않는다.
+  expect(calls[0].schema.safeParse({ ...revised, photoAlts: ['하나'] }).success).toBe(false);
+  expect(r.content.instagram.slides).toHaveLength(4);
+  expect(r.content.instagram.slides[0]).toEqual(revised.cover);
+  expect(r.content.instagram.slides[2]).toEqual({
+    ...current.instagram.slides[2],
+    alt: '참가자들이 웃고 있는 사진',
+  });
+  expect(r.content.instagram.caption).toBe('새 캡션');
+});
+
+test('사진 글의 카드 하나 수정은 지금처럼 원래 장수로 검증하고 사진 카드는 대체 텍스트만 바꾼다', async () => {
+  const current = samplePhotoContent();
+  const revised = samplePhotoContent();
+  revised.instagram.slides = revised.instagram.slides.map(({ photo: _p, ...s }) => ({
+    ...s,
+    alt: `${s.alt} 고침`,
+  }));
+  const { caller } = fakeCaller([revised]);
+  const r = await revisePost(
+    caller,
+    reviseInput({ post: makePost({ content: current }), scope: { kind: 'slide', index: 2 } }),
+  );
+  expect(r.content.instagram.slides[2]).toEqual({
+    ...current.instagram.slides[2],
+    alt: `${current.instagram.slides[2].alt} 고침`,
+  });
+  expect(r.content.instagram.slides[1]).toEqual(current.instagram.slides[1]);
+});
+
+test('검사는 재료의 허용 링크(후기 앨범 링크)를 받는다', async () => {
+  const { caller, calls } = fakeCaller([withThreads('사진 https://photos.example.com/a')]);
+  const r = await revisePost(
+    caller,
+    reviseInput({
+      material: {
+        info: {},
+        sources: [],
+        material: '앨범 링크: https://photos.example.com/a',
+        allowedUrls: ['https://photos.example.com/a'],
+      },
+    }),
+  );
+  expect(r.issues).toEqual([]);
+  expect(calls).toHaveLength(1);
 });

@@ -1,5 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, test } from '@playwright/test';
+import { getApps, initializeApp } from 'firebase-admin/app';
+import { getFirestore } from 'firebase-admin/firestore';
 import { loginAs, SEED } from './fixtures';
 
 const SCREENS = '.superpowers/sdd/2026-11-28-editorial-redesign/task-27-screens';
@@ -152,4 +154,52 @@ test('초대 없는 회의를 「회의 삭제」로 지우면 목록으로 가�
   await expect(page).toHaveURL(/\/meetings$/);
   await expect(page.getByRole('table', { name: '회의 목록' })).toBeVisible();
   await expect(page.getByRole('link', { name: title })).toHaveCount(0);
+});
+
+test.describe('이름이 긴 행사가 있을 때 회의 만들기', () => {
+  const LONG_ID = 'e2e-long-title-event';
+  // 가상 행사 이름. 공백 없는 긴 글자까지 섞어 선택칸의 최소 너비를 키운다.
+  const LONG_TITLE = `Builder Day 부산 예시 행사 ${'가나다라마바사아자차'.repeat(4)} 끝`;
+  const db = () => {
+    if (!getApps().length) initializeApp({ projectId: 'demo-newsroom' });
+    return getFirestore();
+  };
+  test.beforeAll(async () => {
+    process.env.FIRESTORE_EMULATOR_HOST ??= '127.0.0.1:8080';
+    const seed = await db().doc(`events/${SEED.eventId}`).get();
+    await db()
+      .doc(`events/${LONG_ID}`)
+      .set({ ...seed.data(), title: LONG_TITLE });
+  });
+  test.afterAll(async () => {
+    await db().doc(`events/${LONG_ID}`).delete();
+  });
+
+  /** 대화상자 안에서 가로로 잘리거나 넘치는 곳이 없는지 확인한다. */
+  async function expectFits(page: Page, root: ReturnType<Page['locator']>, name: string) {
+    for (const width of [1280, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      const box = await root.boundingBox();
+      expect(await root.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+      for (const label of ['행사', '제목', '길이']) {
+        const field = await root.getByLabel(label).first().boundingBox();
+        expect(field && box && field.x + field.width <= box.x + box.width).toBe(true);
+      }
+      await page.screenshot({ path: `test-results/meeting-long-title/${name}-${width}.png` });
+    }
+  }
+
+  test('달력의 「새 회의」 대화상자에서 행사·제목 칸이 잘리지 않는다', async ({ page }) => {
+    await page.goto('/calendar');
+    await page.getByRole('button', { name: '새 회의' }).click();
+    const dialog = page.getByRole('dialog', { name: '새 회의' });
+    await expect(dialog.getByRole('option', { name: LONG_TITLE })).toBeAttached();
+    await expectFits(page, dialog, 'dialog');
+  });
+
+  test('/meetings/new 화면에서도 칸이 잘리지 않는다', async ({ page }) => {
+    await page.goto('/meetings/new');
+    await expect(page.getByRole('option', { name: LONG_TITLE })).toBeAttached();
+    await expectFits(page, page.getByRole('main'), 'page');
+  });
 });

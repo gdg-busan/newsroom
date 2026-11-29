@@ -13,6 +13,7 @@ const LINKS = [
   { href: '/events', label: '행사' },
   { href: '/meetings', label: '회의' },
   { href: '/calendar', label: '달력' },
+  { href: '/surveys', label: '만족도' },
   { href: '/settings', label: '설정' },
 ];
 

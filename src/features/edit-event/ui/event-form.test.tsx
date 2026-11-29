@@ -55,9 +55,15 @@ test('「회고」는 다른 구역의 값이 비어 있어도 회고와 만족�
   );
   expect(screen.queryByLabelText('행사 제목')).toBeNull();
   await userEvent.type(screen.getByLabelText('회고'), '좋았다');
-  await userEvent.click(screen.getByRole('button', { name: '회고 저장' }));
+  await userEvent.type(screen.getByLabelText('구글 포토 앨범 링크'), 'https://photos.app.goo.gl/x');
+  await userEvent.type(screen.getByLabelText('설문 시트 링크'), 'https://docs.google.com/s/1');
+  await userEvent.click(screen.getByRole('button', { name: '후기 재료 저장' }));
   await waitFor(() => expect(onSave).toHaveBeenCalledOnce());
-  expect(onSave.mock.calls[0][0]).toEqual({ retro: '좋았다', surveySummary: '' });
+  expect(onSave.mock.calls[0][0]).toEqual({
+    retro: '좋았다',
+    surveySummary: '',
+    review: { albumUrl: 'https://photos.app.goo.gl/x', sheetUrl: 'https://docs.google.com/s/1' },
+  });
 });
 
 test('「운영」은 운영 정보만 저장한다', async () => {

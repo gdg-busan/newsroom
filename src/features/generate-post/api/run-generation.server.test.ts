@@ -1,3 +1,4 @@
+import sharp from 'sharp';
 import { expect, test, vi } from 'vitest';
 import { makeEvent } from '@/entities/event';
 import { makePost, sampleContent } from '@/entities/post';
@@ -155,4 +156,158 @@ test('기술 소식 글은 소식 작업(runNews)에 넘기고, 고를 소식이
     status: 'failed',
     error: '소개할 만한 기술 소식을 찾지 못했습니다',
   });
+});
+
+const photoDoc = (selectedOrder: number | null, usedByPostId: string | null = null) => ({
+  thumb: new Uint8Array([1]),
+  width: 1080,
+  height: 1350,
+  size: 1,
+  uploadedAt: '2026-11-28T10:00:00.000Z',
+  uploadedBy: 'u1',
+  selectedOrder,
+  usedByPostId,
+});
+
+const reviewSetup = async () => {
+  const jpeg = await sharp({
+    create: { width: 1080, height: 1350, channels: 3, background: '#888888' },
+  })
+    .jpeg()
+    .toBuffer();
+  const f = setup({ stage: 'review' });
+  f.store.set('events/e1', {
+    ...f.store.get('events/e1'),
+    retro: '회고',
+    review: { albumUrl: 'https://photos.example.com/a', sheetUrl: '' },
+  });
+  const photos = {
+    // ph1은 이 글이 쓰던 사진(다시 만들기), ph2는 새로 고른 사진
+    ph1: photoDoc(2, 'p1'),
+    ph2: photoDoc(1),
+    ph3: photoDoc(null),
+    // 이 글에서 뺀 사진은 지우고, 다른 글이 쓰는 사진은 남긴다
+    ph4: photoDoc(null, 'p1'),
+    ph5: photoDoc(null, 'other'),
+  };
+  for (const [id, d] of Object.entries(photos)) {
+    f.store.set(`events/e1/photos/${id}`, d);
+    f.store.set(`events/e1/photos/${id}/blob/full`, { data: jpeg });
+  }
+  return f;
+};
+
+test('후기 글은 고른 사진을 순서대로 줄여 넘기고, 고른 사진에 글을 기록하고 쓰지 않는 사진을 지운다', async () => {
+  gen.generatePost.mockClear();
+  gen.generatePost.mockResolvedValue({ content: sampleContent(), issues: [] });
+  const { store, run } = await reviewSetup();
+  await run();
+  const input = gen.generatePost.mock.calls[0][1];
+  expect(input.photos.map((p: { ref: { photoId: string } }) => p.ref)).toEqual([
+    { eventId: 'e1', photoId: 'ph2' },
+    { eventId: 'e1', photoId: 'ph1' },
+  ]);
+  const meta = await sharp(Buffer.from(input.photos[0].jpegBase64, 'base64')).metadata();
+  expect(meta).toMatchObject({ format: 'jpeg', width: 540 });
+  expect(input.material).toContain('앨범 링크: https://photos.example.com/a');
+  expect(input.allowedUrls).toEqual(['https://photos.example.com/a']);
+  expect(store.get('posts/p1')?.checkContext).toMatchObject({
+    allowedUrls: ['https://photos.example.com/a'],
+  });
+  expect(store.get('events/e1/photos/ph1')).toMatchObject({ usedByPostId: 'p1', selectedOrder: 2 });
+  expect(store.get('events/e1/photos/ph2')).toMatchObject({ usedByPostId: 'p1', selectedOrder: 1 });
+  for (const id of ['ph3', 'ph4']) {
+    expect(store.has(`events/e1/photos/${id}`)).toBe(false);
+    expect(store.has(`events/e1/photos/${id}/blob/full`)).toBe(false);
+  }
+  expect(store.has('events/e1/photos/ph5')).toBe(true);
+  expect(store.has('events/e1/photos/ph1/blob/full')).toBe(true);
+});
+
+test('고른 사진이 없으면 사진 없이 만들고 아무 사진도 지우지 않는다', async () => {
+  gen.generatePost.mockClear();
+  gen.generatePost.mockResolvedValue({ content: sampleContent(), issues: [] });
+  const { store, run } = await reviewSetup();
+  for (const id of ['ph1', 'ph2'])
+    store.set(`events/e1/photos/${id}`, {
+      ...store.get(`events/e1/photos/${id}`),
+      selectedOrder: null,
+    });
+  await run();
+  expect(gen.generatePost.mock.calls[0][1].photos).toBeUndefined();
+  expect(store.has('events/e1/photos/ph3')).toBe(true);
+});
+
+test('고른 사진은 앞에서부터 8장까지만 쓴다', async () => {
+  gen.generatePost.mockClear();
+  gen.generatePost.mockResolvedValue({ content: sampleContent(), issues: [] });
+  const { store, run } = await reviewSetup();
+  const blob = store.get('events/e1/photos/ph1/blob/full');
+  for (let i = 1; i <= 9; i++) {
+    store.set(`events/e1/photos/n${i}`, photoDoc(10 + i));
+    store.set(`events/e1/photos/n${i}/blob/full`, blob as Record<string, unknown>);
+  }
+  await run();
+  const refs = gen.generatePost.mock.calls[0][1].photos.map(
+    (p: { ref: { photoId: string } }) => p.ref.photoId,
+  );
+  expect(refs).toEqual(['ph2', 'ph1', 'n1', 'n2', 'n3', 'n4', 'n5', 'n6']);
+  expect(store.get('events/e1/photos/n7')).toMatchObject({ usedByPostId: null });
+});
+
+test('원본이 없는 고른 사진은 빼고 이 글에 쓴다고 적지 않는다', async () => {
+  gen.generatePost.mockClear();
+  gen.generatePost.mockResolvedValue({ content: sampleContent(), issues: [] });
+  const { store, run } = await reviewSetup();
+  store.delete('events/e1/photos/ph2/blob/full');
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  await run();
+  log.mockRestore();
+  expect(
+    gen.generatePost.mock.calls[0][1].photos.map(
+      (p: { ref: { photoId: string } }) => p.ref.photoId,
+    ),
+  ).toEqual(['ph1']);
+  expect(store.get('events/e1/photos/ph2')).toMatchObject({ usedByPostId: null });
+});
+
+test('다시 만들기가 실패하면 사진을 지우지 않는다', async () => {
+  gen.generatePost.mockClear();
+  gen.generatePost.mockRejectedValue(new ClaudeRefusalError('x'));
+  const { store, run } = await reviewSetup();
+  await run();
+  expect(store.get('posts/p1')).toMatchObject({ status: 'failed' });
+  for (const id of ['ph3', 'ph4']) {
+    expect(store.has(`events/e1/photos/${id}`)).toBe(true);
+    expect(store.has(`events/e1/photos/${id}/blob/full`)).toBe(true);
+  }
+});
+
+test('다시 만들면 되돌릴 이전 내용을 비워 지운 사진을 되살리지 않는다', async () => {
+  gen.generatePost.mockClear();
+  gen.generatePost.mockResolvedValue({ content: sampleContent(), issues: [] });
+  const { store, run } = await reviewSetup();
+  const old = sampleContent();
+  old.instagram.slides = [
+    ...old.instagram.slides,
+    { title: '', body: '', alt: '사진', photo: { eventId: 'e1', photoId: 'ph4' } },
+  ];
+  store.set('posts/p1', { ...store.get('posts/p1'), previousContent: old });
+  await run();
+  expect(store.has('events/e1/photos/ph4')).toBe(false);
+  expect(store.get('posts/p1')?.previousContent).toBeNull();
+});
+
+test('새 글이 쓰는 사진은 고른 상태가 아니어도 지우지 않는다', async () => {
+  gen.generatePost.mockClear();
+  const content = sampleContent();
+  content.instagram.slides = [
+    ...content.instagram.slides,
+    { title: '', body: '', alt: '사진', photo: { eventId: 'e1', photoId: 'ph4' } },
+  ];
+  gen.generatePost.mockResolvedValue({ content, issues: [] });
+  const { store, run } = await reviewSetup();
+  await run();
+  expect(store.has('events/e1/photos/ph4')).toBe(true);
+  expect(store.has('events/e1/photos/ph3')).toBe(false);
 });

@@ -144,18 +144,23 @@ export function findUnbackedFirstPerson(text: string, operatorMemo: string): str
     : [];
 }
 
-/** 비어 있는 카드 제목·본문을 찾는다. 대체 텍스트는 `findMissingAlt`가 본다. */
+/** 비어 있는 카드 제목·본문을 찾는다. 대체 텍스트는 `findMissingAlt`가 본다. 사진 카드는 글자가 없다. */
 export function findEmptyFields(c: PostContent): string[] {
-  return c.instagram.slides.flatMap((s, i) => [
-    ...(s.title.trim() ? [] : [`카드 ${i + 1}의 제목이 비어 있습니다`]),
-    ...(s.body.trim() ? [] : [`카드 ${i + 1}의 본문이 비어 있습니다`]),
-  ]);
+  return c.instagram.slides.flatMap((s, i) =>
+    s.photo
+      ? []
+      : [
+          ...(s.title.trim() ? [] : [`카드 ${i + 1}의 제목이 비어 있습니다`]),
+          ...(s.body.trim() ? [] : [`카드 ${i + 1}의 본문이 비어 있습니다`]),
+        ],
+  );
 }
 
 export function findMissingAlt(c: PostContent): string[] {
   return c.instagram.slides.flatMap((s, i) => {
     const alt = s.alt.trim();
-    if (alt === s.title.trim()) return [`카드 ${i + 1}의 대체 텍스트가 제목과 같습니다`];
+    if (!s.photo && alt === s.title.trim())
+      return [`카드 ${i + 1}의 대체 텍스트가 제목과 같습니다`];
     if (alt.length < MIN_ALT_LENGTH)
       return [`카드 ${i + 1}의 대체 텍스트가 ${MIN_ALT_LENGTH}자보다 짧습니다`];
     return [];
@@ -172,17 +177,21 @@ export function findLengthIssues(c: PostContent): string[] {
 }
 
 const slideLengthIssues = (c: PostContent) =>
-  c.instagram.slides.flatMap((s, i) => [
-    ...(s.title.length > SLIDE_TITLE_MAX
-      ? [`카드 ${i + 1}의 제목이 ${SLIDE_TITLE_MAX}자를 넘습니다`]
-      : []),
-    ...(s.body.length > SLIDE_BODY_MAX
-      ? [`카드 ${i + 1}의 본문이 ${SLIDE_BODY_MAX}자를 넘습니다`]
-      : []),
-    ...(bodyParagraphCount(s.body) > SLIDE_BODY_MAX_PARAGRAPHS
-      ? [`카드 ${i + 1}의 본문이 ${SLIDE_BODY_MAX_PARAGRAPHS}문단을 넘습니다`]
-      : []),
-  ]);
+  c.instagram.slides.flatMap((s, i) =>
+    s.photo
+      ? []
+      : [
+          ...(s.title.length > SLIDE_TITLE_MAX
+            ? [`카드 ${i + 1}의 제목이 ${SLIDE_TITLE_MAX}자를 넘습니다`]
+            : []),
+          ...(s.body.length > SLIDE_BODY_MAX
+            ? [`카드 ${i + 1}의 본문이 ${SLIDE_BODY_MAX}자를 넘습니다`]
+            : []),
+          ...(bodyParagraphCount(s.body) > SLIDE_BODY_MAX_PARAGRAPHS
+            ? [`카드 ${i + 1}의 본문이 ${SLIDE_BODY_MAX_PARAGRAPHS}문단을 넘습니다`]
+            : []),
+        ],
+  );
 
 export function runChecks(
   c: PostContent,
@@ -193,6 +202,8 @@ export function runChecks(
     material: string;
     /** 메모 글이면 그 메모. 공개 정보 자리에서 날짜·링크·연락처의 근거가 된다. */
     memo?: string;
+    /** 출처 말고 글에 써도 되는 링크(후기 앨범 링크). 재료 속 다른 링크는 근거로 받지 않는다. */
+    allowedUrls?: string[];
     bannedPhrases: string[];
   },
 ): string[] {
@@ -202,7 +213,13 @@ export function runChecks(
     ctx.sources.length > 0 && !ctx.sources.some((s) => urls.includes(normalizeUrl(s)));
   return [
     ...findBannedPhrases(text, ctx.bannedPhrases).map((p) => `금지 표현 「${p}」를 썼습니다`),
-    ...findFactMismatches(text, ctx.info, ctx.sources, ctx.material, ctx.memo),
+    ...findFactMismatches(
+      text,
+      ctx.info,
+      [...ctx.sources, ...(ctx.allowedUrls ?? [])],
+      ctx.material,
+      ctx.memo,
+    ),
     ...findUnknownContacts(
       text,
       [...Object.values(ctx.info), ctx.material, ctx.memo ?? '', ...ctx.sources].join('\n'),

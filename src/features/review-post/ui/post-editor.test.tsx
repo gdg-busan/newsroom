@@ -1,7 +1,7 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, test, vi } from 'vitest';
-import { sampleContent } from '@/entities/post';
+import { sampleContent, samplePhotoContent } from '@/entities/post';
 import { PostEditor } from './post-editor';
 
 afterEach(cleanup);
@@ -31,4 +31,24 @@ test('고치던 중이면 덮어쓰지 않고 알린 뒤 「최신 내용 불러
   expect(screen.getByRole('status')).toHaveTextContent('다른 사람이 이 글을 고쳤습니다');
   await user.click(screen.getByRole('button', { name: '최신 내용 불러오기' }));
   expect(screen.getByLabelText('인스타그램 캡션')).toHaveValue('다른 사람이 고친 캡션');
+});
+
+test('사진 카드는 제목·본문 없이 대체 텍스트만 고치고, 저장해도 사진은 그대로다', async () => {
+  const user = userEvent.setup();
+  const onSave = vi.fn().mockResolvedValue(undefined);
+  const content = samplePhotoContent();
+  render(<PostEditor content={content} updatedAt="t1" onSave={onSave} />);
+  expect(screen.getByLabelText('카드 1 제목')).toBeInTheDocument();
+  expect(screen.queryByLabelText('카드 2 제목')).toBeNull();
+  expect(screen.queryByLabelText('카드 2 본문')).toBeNull();
+  expect(screen.getByRole('group', { name: '카드 2 사진 카드' })).toBeInTheDocument();
+  const alt = screen.getByLabelText('카드 2 대체 텍스트');
+  await user.clear(alt);
+  await user.type(alt, '무대에서 발표하는 사람을 찍은 사진');
+  await user.click(screen.getByRole('button', { name: '수정 저장' }));
+  const saved = onSave.mock.calls[0][0];
+  expect(saved.instagram.slides[1]).toEqual({
+    ...content.instagram.slides[1],
+    alt: '무대에서 발표하는 사람을 찍은 사진',
+  });
 });

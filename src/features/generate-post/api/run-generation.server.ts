@@ -1,6 +1,23 @@
 import type { Firestore } from 'firebase-admin/firestore';
+import sharp from 'sharp';
 import { eventSchema } from '@/entities/event';
-import { isMemoKind, POST_KIND_LABELS, type Post, postSchema, stageLabel } from '@/entities/post';
+import {
+  isMemoKind,
+  POST_KIND_LABELS,
+  type Post,
+  type PostContent,
+  photoRefsOf,
+  postSchema,
+  type SlidePhoto,
+  stageLabel,
+} from '@/entities/post';
+import { MAX_SELECTED_PHOTOS, selectedPhotos } from '@/entities/review-photo';
+import {
+  deletePhotosAdmin,
+  listEventPhotos,
+  markPhotosUsed,
+  readPhotoJpeg,
+} from '@/entities/review-photo/api/photo-repo.server';
 import {
   BudgetExceededError,
   type ClaudeCaller,
@@ -11,7 +28,7 @@ import {
 import { nowSeoulIso } from '@/shared/lib/date';
 import { buildEventMaterial } from '../model/material';
 import { loadGenerationContext } from './load-context.server';
-import { generatePost } from './pipeline.server';
+import { type GenerateInput, generatePost } from './pipeline.server';
 
 /** 소식 작업의 결과. `collect-news`의 `runWeeklyNews`가 돌려주는 값 중 「새 글」 요청에서 나오는 것. */
 type NewsResult = 'created' | 'skipped-budget' | 'skipped-no-topic';
@@ -47,6 +64,70 @@ function reasonOf(e: unknown): string | null {
   return null;
 }
 
+/** Claude에 넘기는 사진 폭. 원본(1080px)을 줄여 토큰을 아낀다. */
+const PHOTO_PROMPT_WIDTH = 540;
+
+type ReviewPhotos = { photos: GenerateInput['photos']; unused: SlidePhoto[] };
+
+/**
+ * 후기 글에 쓸 사진을 고른 순서대로 준비하고 고른 사진에 이 글을 적는다. 어느 글에도 쓰이지 않거나
+ * 이 글에서 뺀 사진은 `unused`로 돌려주고, 초안을 저장한 뒤에 지운다(명세 §5 「지우기」). 생성이 실패하면
+ * 예전 글이 그 사진을 계속 가리키므로 먼저 지우지 않는다. 고른 사진이 없으면 아무것도 지우지 않는다.
+ * 고른 사진은 8장까지라 표지·마무리를 더해 10장이다. 미확인: Instagram 캐러셀 최대 10장(문서 기준)
+ */
+async function prepareReviewPhotos(
+  db: Firestore,
+  postId: string,
+  eventId: string,
+): Promise<ReviewPhotos> {
+  const none: ReviewPhotos = { photos: undefined, unused: [] };
+  const all = await listEventPhotos(db, eventId);
+  // 화면이 8장까지만 고르게 하지만 서버에서도 고른 순서대로 앞의 8장만 쓴다.
+  const selected = selectedPhotos(all).slice(0, MAX_SELECTED_PHOTOS);
+  if (!selected.length) return none;
+  const ref = (photoId: string) => ({ eventId, photoId });
+  // 원본을 먼저 읽는다. 원본이 없는 사진은 빼고, 이 글에 쓴다고 적지 않는다.
+  const photos: NonNullable<GenerateInput['photos']> = [];
+  for (const p of selected) {
+    const jpeg = await readPhotoJpeg(db, ref(p.id));
+    if (!jpeg) {
+      console.error('사진 원본이 없어 건너뜁니다', p.id);
+      continue;
+    }
+    const small = await sharp(jpeg).resize({ width: PHOTO_PROMPT_WIDTH }).jpeg().toBuffer();
+    photos.push({ ref: ref(p.id), jpegBase64: small.toString('base64') });
+  }
+  if (!photos.length) return none;
+  await markPhotosUsed(
+    db,
+    photos.map((p) => p.ref),
+    postId,
+  );
+  const unused = all
+    .filter((p) => p.selectedOrder === null && (!p.usedByPostId || p.usedByPostId === postId))
+    .map((p) => ref(p.id));
+  return { photos, unused };
+}
+
+/**
+ * 저장한 초안이 쓰지 않는 사진을 지운다. 초안은 이미 저장됐으므로 실패해도 글을 `failed`로 바꾸지 않고
+ * 글 id·오류 이름만 남긴다. 남은 사진은 매일 정리 작업이 지운다.
+ */
+async function deleteUnusedPhotos(
+  db: Firestore,
+  postId: string,
+  unused: SlidePhoto[],
+  content: PostContent,
+): Promise<void> {
+  const kept = new Set(photoRefsOf(content).map((r) => `${r.eventId}/${r.photoId}`));
+  const refs = unused.filter((r) => !kept.has(`${r.eventId}/${r.photoId}`));
+  try {
+    await deletePhotosAdmin(db, refs);
+  } catch (e) {
+    console.error('쓰지 않는 사진을 지우지 못했습니다', postId, (e as Error).name);
+  }
+}
+
 /**
  * 글 한 건을 만든다. 행사 글의 재료는 실행 시점의 행사 문서에서 다시 계산하고, 메모 글은 글의 메모를,
  * 기술 소식은 소식 작업(`runNews`)을 쓴다.
@@ -76,6 +157,8 @@ export async function runGeneration(postId: string, { db, caller, runNews }: Dep
   const saveDraft = (fields: Pick<Post, 'content' | 'issues' | 'usedFields' | 'checkContext'>) =>
     postRef.update({
       ...fields,
+      // 새로 만든 글은 내용을 통째로 바꾼다. 되돌리면 지운 사진을 가리키는 예전 글이 돌아오므로 비운다.
+      previousContent: null,
       status: 'draft',
       updatedAt: nowSeoulIso(),
       error: null,
@@ -121,7 +204,15 @@ export async function runGeneration(postId: string, { db, caller, runNews }: Dep
     ]);
     if (!eventSnap.exists) throw new Error('행사를 찾을 수 없습니다');
     const event = eventSchema.parse({ ...eventSnap.data(), id: eventSnap.id });
-    const { material, info, usedFields } = buildEventMaterial(event, post.stage, post.countdownDay);
+    const { material, info, usedFields, allowedUrls } = buildEventMaterial(
+      event,
+      post.stage,
+      post.countdownDay,
+    );
+    const { photos, unused } =
+      post.stage === 'review'
+        ? await prepareReviewPhotos(db, postId, post.eventId)
+        : { photos: undefined, unused: [] };
     const { content, issues } = await generatePost(caller, {
       kind: 'event',
       stageOrTopic: stageLabel(post.stage, post.countdownDay),
@@ -132,13 +223,16 @@ export async function runGeneration(postId: string, { db, caller, runNews }: Dep
       instruction: post.instruction,
       styleSamples,
       bannedPhrases,
+      allowedUrls,
+      ...(photos && { photos }),
     });
     await saveDraft({
       content,
       issues,
       usedFields,
-      checkContext: { info, sources: post.sources, material },
+      checkContext: { info, sources: post.sources, material, allowedUrls },
     });
+    await deleteUnusedPhotos(db, postId, unused, content);
   } catch (e) {
     const reason = reasonOf(e);
     if (await fail(reason ?? REASONS.unknown)) {

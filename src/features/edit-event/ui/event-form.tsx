@@ -1,7 +1,7 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useEffect } from 'react';
+import { type ReactNode, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import {
@@ -39,6 +39,14 @@ const formSchema = z.object({
   purpose: z.string(),
   retro: z.string(),
   surveySummary: z.string(),
+  review: z.object({
+    albumUrl: z.string().refine((v) => v === '' || v.startsWith('https://'), {
+      message: '링크는 https://로 시작해야 합니다',
+    }),
+    sheetUrl: z.string().refine((v) => v === '' || v.startsWith('https://'), {
+      message: '링크는 https://로 시작해야 합니다',
+    }),
+  }),
   ops: z.object({ budget: z.string(), contacts: z.string(), notes: z.string() }),
 });
 type FormValues = z.infer<typeof formSchema>;
@@ -48,12 +56,12 @@ export type EventFormSection = 'overview' | 'ops' | 'retro';
 const SECTION_FIELDS = {
   overview: ['title', 'color', 'public', 'purpose'],
   ops: ['ops'],
-  retro: ['retro', 'surveySummary'],
+  retro: ['retro', 'surveySummary', 'review'],
 } as const satisfies Record<EventFormSection, readonly (keyof FormValues)[]>;
 const SECTION_SCHEMAS = {
   overview: formSchema.pick({ title: true, color: true, public: true, purpose: true }),
   ops: formSchema.pick({ ops: true }),
-  retro: formSchema.pick({ retro: true, surveySummary: true }),
+  retro: formSchema.pick({ retro: true, surveySummary: true, review: true }),
 };
 /** 구역이 돌려주는 값. 「운영」만 `ops`를 담는다. */
 export type EventFormPatch = Partial<FormValues>;
@@ -69,6 +77,8 @@ type Props = {
   applyValues?: { seq: number; values: Partial<Record<PublicFieldKey, string>> } | null;
   /** 제안을 폼에 채운 뒤 부르는 콜백. 부모는 이 값을 비워 다시 마운트돼도 되풀이 채우지 않게 한다. */
   onApplied?: (seq: number) => void;
+  /** 「후기 재료」 구역에서 링크 아래에 끼워 넣는 칸. 폼의 시트 링크와 요약 입력칸 채우기를 받는다. */
+  extra?: (api: { sheetUrl: string; applySummary: (text: string) => void }) => ReactNode;
 };
 
 export function EventForm({
@@ -79,11 +89,13 @@ export function EventForm({
   status = '',
   applyValues = null,
   onApplied,
+  extra,
 }: Props) {
   const fields = SECTION_FIELDS[section];
   const {
     register,
     setValue,
+    watch,
     handleSubmit,
     formState: { errors, isSubmitting },
   } = useForm<FormValues>({
@@ -96,6 +108,7 @@ export function EventForm({
       purpose: event.purpose,
       retro: event.retro,
       surveySummary: event.surveySummary,
+      review: event.review,
       ops,
     },
   });
@@ -235,21 +248,52 @@ export function EventForm({
       )}
 
       {section === 'retro' && (
-        <div className="grid gap-x-10 gap-y-6 xl:grid-cols-2">
-          {(
-            [
-              ['retro', '회고'],
-              ['surveySummary', '만족도 요약'],
-            ] as const
-          ).map(([name, label]) => (
-            <div key={name} className="grid content-start gap-2">
-              <label htmlFor={`event-${name}`} className="text-[13px] font-semibold">
-                {label}
-              </label>
-              <Textarea id={`event-${name}`} rows={6} {...register(name)} />
-            </div>
-          ))}
-        </div>
+        <>
+          <div className="grid gap-x-10 gap-y-6 xl:grid-cols-2">
+            {(
+              [
+                ['albumUrl', '구글 포토 앨범 링크'],
+                ['sheetUrl', '설문 시트 링크'],
+              ] as const
+            ).map(([key, label]) => {
+              const error = errors.review?.[key]?.message;
+              return (
+                <div key={key} className="grid content-start gap-2">
+                  <label htmlFor={`review-${key}`} className="text-[13px] font-semibold">
+                    {label}
+                  </label>
+                  <Input
+                    id={`review-${key}`}
+                    inputMode="url"
+                    aria-invalid={!!error}
+                    aria-describedby={error ? `review-${key}-error` : undefined}
+                    {...register(`review.${key}`)}
+                  />
+                  {error && <ErrorText id={`review-${key}-error`}>{error}</ErrorText>}
+                </div>
+              );
+            })}
+          </div>
+          {extra?.({
+            sheetUrl: watch('review.sheetUrl').trim(),
+            applySummary: (text) => setValue('surveySummary', text, { shouldDirty: true }),
+          })}
+          <div className="grid gap-x-10 gap-y-6 xl:grid-cols-2">
+            {(
+              [
+                ['retro', '회고'],
+                ['surveySummary', '만족도 요약'],
+              ] as const
+            ).map(([name, label]) => (
+              <div key={name} className="grid content-start gap-2">
+                <label htmlFor={`event-${name}`} className="text-[13px] font-semibold">
+                  {label}
+                </label>
+                <Textarea id={`event-${name}`} rows={6} {...register(name)} />
+              </div>
+            ))}
+          </div>
+        </>
       )}
 
       <div className="flex flex-wrap items-center gap-3">
@@ -267,5 +311,5 @@ export function EventForm({
 const SAVE_LABELS: Record<EventFormSection, string> = {
   overview: '개요 저장',
   ops: '운영 정보 저장',
-  retro: '회고 저장',
+  retro: '후기 재료 저장',
 };

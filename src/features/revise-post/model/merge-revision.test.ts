@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
-import { sampleContent } from '@/entities/post';
-import { mergeRevision } from './merge-revision';
+import { type PostContent, sampleContent, samplePhotoContent } from '@/entities/post';
+import { mergeRevision, revisionSchemaFor } from './merge-revision';
 
 const revisedAll = () => {
   const c = sampleContent();
@@ -52,4 +52,63 @@ test('고친 결과에 그 카드가 없으면 원래 카드를 둔다', () => {
   revised.instagram.slides = revised.instagram.slides.slice(0, 1);
   const merged = mergeRevision(current, revised, { kind: 'slide', index: 2 });
   expect(merged).toEqual(current);
+});
+
+/** Claude가 사진 카드까지 글자 카드로 바꾸고 사진 참조를 지운 결과. */
+const revisedPhoto = (): PostContent => ({
+  instagram: {
+    caption: '바뀐 캡션',
+    slides: samplePhotoContent().instagram.slides.map((_s, i) => ({
+      title: `새 제목 ${i}`,
+      body: `새 본문 ${i}`,
+      alt: `새 대체 텍스트 ${i}입니다 길게`,
+    })),
+  },
+  threads: { text: '바뀐 스레드' },
+});
+
+test('사진 카드를 고치면 대체 텍스트만 바뀐다', () => {
+  const current = samplePhotoContent();
+  const merged = mergeRevision(current, revisedPhoto(), { kind: 'slide', index: 1 });
+  expect(merged.instagram.slides[1]).toEqual({
+    ...current.instagram.slides[1],
+    alt: '새 대체 텍스트 1입니다 길게',
+  });
+});
+
+test('전체를 고쳐도 사진 카드의 위치와 사진은 그대로다', () => {
+  const current = samplePhotoContent();
+  const merged = mergeRevision(current, revisedPhoto(), { kind: 'all' });
+  expect(merged.instagram.slides.map((s) => s.photo)).toEqual(
+    current.instagram.slides.map((s) => s.photo),
+  );
+  expect(merged.instagram.slides[1]).toMatchObject({ title: '', body: '' });
+  expect(merged.instagram.slides[0].title).toBe('새 제목 0');
+  expect(merged.instagram.caption).toBe('바뀐 캡션');
+});
+
+test('사진 글의 검증 스키마는 원래 장수를 받고 사진 카드의 빈 제목을 받는다', () => {
+  const current = samplePhotoContent();
+  const schema = revisionSchemaFor(current);
+  const ok = revisedPhoto();
+  ok.instagram.slides[1] = { title: '', body: '', alt: '사진 대체 텍스트입니다 길게' };
+  expect(schema.safeParse(ok).success).toBe(true);
+  const short = revisedPhoto();
+  short.instagram.slides.pop();
+  expect(schema.safeParse(short).success).toBe(false);
+  const noAlt = revisedPhoto();
+  noAlt.instagram.slides[1].alt = '';
+  expect(schema.safeParse(noAlt).success).toBe(false);
+  // 사진이 없는 글은 지금 생성 스키마를 그대로 쓴다.
+  expect(revisionSchemaFor(sampleContent()).safeParse(ok).success).toBe(false);
+});
+
+test('사진 글의 검증 스키마도 글자 카드의 빈 제목·본문은 거부한다', () => {
+  const schema = revisionSchemaFor(samplePhotoContent());
+  const emptyText = revisedPhoto();
+  emptyText.instagram.slides[0].title = '';
+  expect(schema.safeParse(emptyText).success).toBe(false);
+  const emptyBody = revisedPhoto();
+  emptyBody.instagram.slides[3].body = '';
+  expect(schema.safeParse(emptyBody).success).toBe(false);
 });

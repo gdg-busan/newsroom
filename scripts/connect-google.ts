@@ -16,9 +16,9 @@ import {
   connectGoogle,
 } from '@/shared/lib/google/connect.server';
 import { GoogleApiError } from '@/shared/lib/google/oauth.server';
-import { writeGoogleConnection } from '@/shared/lib/google/tokens.server';
+import { SHEETS_SCOPE, writeGoogleConnection } from '@/shared/lib/google/tokens.server';
 
-const SCOPE = 'https://www.googleapis.com/auth/calendar.events openid email';
+const SCOPE = `https://www.googleapis.com/auth/calendar.events ${SHEETS_SCOPE} openid email`;
 
 const { values: v } = parseArgs({
   options: {

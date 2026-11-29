@@ -50,7 +50,7 @@ export async function refreshAccessToken(deps: GoogleDeps, refreshToken: string)
 export async function exchangeCode(
   deps: GoogleDeps,
   { code, redirectUri, codeVerifier }: { code: string; redirectUri: string; codeVerifier: string },
-): Promise<{ refreshToken: string; idToken: string }> {
+): Promise<{ refreshToken: string; idToken: string; scope: string }> {
   const body = await tokenRequest(deps, {
     code,
     redirect_uri: redirectUri,
@@ -58,7 +58,11 @@ export async function exchangeCode(
     grant_type: 'authorization_code',
   });
   const str = (v: unknown) => (typeof v === 'string' ? v : '');
-  return { refreshToken: str(body.refresh_token), idToken: str(body.id_token) };
+  return {
+    refreshToken: str(body.refresh_token),
+    idToken: str(body.id_token),
+    scope: str(body.scope),
+  };
 }
 
 /**

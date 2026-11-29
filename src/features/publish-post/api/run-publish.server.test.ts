@@ -1,6 +1,6 @@
 import { expect, test, vi } from 'vitest';
 import { type Event, makeEvent } from '@/entities/event';
-import { makePost, type Post } from '@/entities/post';
+import { makePost, type Post, photoRefsOf, samplePhotoContent } from '@/entities/post';
 import type { ChannelPublish, MetaPlatform } from '@/shared/lib/meta';
 import { PublishAbortError } from '@/shared/lib/meta/graph.server';
 import type { MetaAccount, MetaConnection } from '@/shared/lib/meta/tokens.server';
@@ -47,6 +47,7 @@ function setup(o: {
   clock?: () => Date;
   ig?: (call: { existing: ChannelPublish | null }) => Promise<ChannelPublish>;
   th?: (call: { existing: ChannelPublish | null }) => Promise<ChannelPublish>;
+  deletePhotos?: PublishDeps['deletePhotos'];
 }) {
   const store = new Map(o.posts.map((p) => [p.id, structuredClone(p)]));
   const progress: [string, MetaPlatform, ChannelPublish['state']][] = [];
@@ -55,6 +56,7 @@ function setup(o: {
   const thCalls: Parameters<ReturnType<PublishDeps['threads']>['publishText']>[0][] = [];
   const logs: unknown[] = [];
   let runs = 0;
+  const deletePhotos = vi.fn(o.deletePhotos ?? (async () => {}));
   const assertOwned = (id: string, runId: string, at: Date) => {
     const p = store.get(id);
     if (!p || !ownsLock(p, runId, at)) throw new PublishAbortError();
@@ -124,8 +126,9 @@ function setup(o: {
     log: (e) => void logs.push(e),
     clock: o.clock ?? (() => NOW),
     newRunId: () => `run-${++runs}`,
+    deletePhotos,
   };
-  return { deps, store, progress, claims, igCalls, thCalls, logs };
+  return { deps, store, progress, claims, igCalls, thCalls, logs, deletePhotos };
 }
 
 test('예약 시각이 지난 글을 두 채널에 올리고 게시 완료와 주소를 기록한다', async () => {
@@ -313,3 +316,35 @@ test.each([3, 5, 15])(
     expect(t.thCalls).toHaveLength(1);
   },
 );
+
+test('사진 글이 게시 완료되면 그 글의 사진을 한 번 지우고, 실패하면 지우지 않는다', async () => {
+  const content = samplePhotoContent();
+  const t = setup({ posts: [due({ content })] });
+  await runPublish(t.deps, NOW);
+  expect(t.deletePhotos).toHaveBeenCalledOnce();
+  expect(t.deletePhotos).toHaveBeenCalledWith(photoRefsOf(content));
+
+  const failed = setup({ posts: [due({ content })], th: async () => fail('스레드 오류') });
+  await runPublish(failed.deps, NOW);
+  expect(failed.store.get('p1')?.status).toBe('failed');
+  expect(failed.deletePhotos).not.toHaveBeenCalled();
+});
+
+test('사진 지우기가 실패해도 게시 결과는 게시 완료이고 글 id와 오류 이름만 남긴다', async () => {
+  const t = setup({
+    posts: [due({ content: samplePhotoContent() })],
+    deletePhotos: async () => {
+      throw new TypeError('비밀 경로 포함 메시지');
+    },
+  });
+  expect(await runPublish(t.deps, NOW)).toEqual({ published: 1, failed: 0 });
+  expect(t.store.get('p1')?.status).toBe('posted');
+  expect(t.logs).toContainEqual({ postId: 'p1', step: 'deletePhotos', code: 'TypeError' });
+  expect(JSON.stringify(t.logs)).not.toContain('비밀');
+});
+
+test('사진이 없는 글은 사진 지우기를 부르지 않는다', async () => {
+  const t = setup({ posts: [due()] });
+  await runPublish(t.deps, NOW);
+  expect(t.deletePhotos).not.toHaveBeenCalled();
+});

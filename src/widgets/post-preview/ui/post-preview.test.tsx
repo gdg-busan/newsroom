@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, test, vi } from 'vitest';
-import { makePost } from '@/entities/post';
+import { makePost, samplePhotoContent } from '@/entities/post';
 import { PostPreview } from './post-preview';
 
 afterEach(cleanup);
@@ -87,4 +87,32 @@ test('복사에 실패하면 실패를 알린다', async () => {
 test('내용이 없으면 안내만 보인다', () => {
   render(<PostPreview post={makePost({ content: null })} cardUrls={[]} />);
   expect(screen.getByText('아직 만든 내용이 없습니다')).toBeInTheDocument();
+});
+
+test('게시 전 사진 카드는 카드 주소로 사진을 보인다', () => {
+  render(<PostPreview post={makePost({ content: samplePhotoContent() })} cardUrls={urls} />);
+  expect(screen.getAllByAltText('발표자가 화면 앞에서 설명하는 행사 사진')[0]).toHaveAttribute(
+    'src',
+    urls[1],
+  );
+});
+
+test('게시 완료 글의 사진 카드는 이미지 대신 지운 사실과 게시물 링크를 보인다', () => {
+  const posted = makePost({
+    status: 'posted',
+    content: samplePhotoContent(),
+    publishedUrls: { instagram: 'https://www.instagram.com/p/example' },
+  });
+  render(<PostPreview post={posted} cardUrls={urls} />);
+  const items = within(screen.getByRole('list', { name: '카드 목록' })).getAllByRole('listitem');
+  expect(within(items[0]).getByRole('img')).toHaveAttribute('src', urls[0]);
+  for (const i of [1, 2]) {
+    expect(within(items[i]).queryByRole('img')).toBeNull();
+    expect(within(items[i]).getByText('게시 후 사진을 지웠습니다')).toBeInTheDocument();
+    expect(within(items[i]).getByRole('link', { name: '게시물 보기' })).toHaveAttribute(
+      'href',
+      'https://www.instagram.com/p/example',
+    );
+    expect(within(items[i]).queryByText(`${i + 1}번 카드 이미지 받기`)).toBeNull();
+  }
 });

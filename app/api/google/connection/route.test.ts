@@ -56,6 +56,7 @@ test('연결 상태만 돌려주고 토큰은 담지 않는다', async () => {
     connected: true,
     accountEmail: 'contact@example.test',
     needsReauth: true,
+    canReadSheets: false,
   });
 });
 
@@ -65,6 +66,7 @@ test('연결이 없으면 connected false', async () => {
     connected: false,
     accountEmail: null,
     needsReauth: false,
+    canReadSheets: false,
   });
 });
 
@@ -74,5 +76,6 @@ test('OAuth 클라이언트 환경 변수가 없으면 연결 문서가 있어�
     connected: false,
     accountEmail: null,
     needsReauth: false,
+    canReadSheets: false,
   });
 });

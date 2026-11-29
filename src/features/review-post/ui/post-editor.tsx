@@ -75,25 +75,38 @@ export function PostEditor({ content, updatedAt, readOnly, onSave }: Props) {
       {slides.map((s, i) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: 카드 번호가 곧 식별자이고 장 수는 바뀌지 않는다
         <fieldset key={i} className="grid gap-3 border-t border-line pt-3">
-          <legend className="pr-2 text-[15px] font-bold">카드 {i + 1}</legend>
-          <div className="grid gap-1.5">
-            <Label htmlFor={`c${i}-title`}>카드 {i + 1} 제목</Label>
-            <Input
-              id={`c${i}-title`}
-              value={s.title}
-              readOnly={readOnly}
-              onChange={(e) => setSlide(i, { title: e.target.value })}
-            />
-          </div>
-          <div className="grid gap-1.5">
-            <Label htmlFor={`c${i}-body`}>카드 {i + 1} 본문</Label>
-            <Textarea
-              id={`c${i}-body`}
-              value={s.body}
-              readOnly={readOnly}
-              onChange={(e) => setSlide(i, { body: e.target.value })}
-            />
-          </div>
+          <legend className="pr-2 text-[15px] font-bold">
+            카드 {i + 1}
+            {s.photo && (
+              <>
+                {' '}
+                <span className="text-[13px] font-normal text-muted">사진 카드</span>
+              </>
+            )}
+          </legend>
+          {/* 사진 카드는 대체 텍스트만 고친다. 사진을 빼거나 바꾸려면 행사의 후기 사진에서 고른 뒤 다시 만든다. */}
+          {!s.photo && (
+            <>
+              <div className="grid gap-1.5">
+                <Label htmlFor={`c${i}-title`}>카드 {i + 1} 제목</Label>
+                <Input
+                  id={`c${i}-title`}
+                  value={s.title}
+                  readOnly={readOnly}
+                  onChange={(e) => setSlide(i, { title: e.target.value })}
+                />
+              </div>
+              <div className="grid gap-1.5">
+                <Label htmlFor={`c${i}-body`}>카드 {i + 1} 본문</Label>
+                <Textarea
+                  id={`c${i}-body`}
+                  value={s.body}
+                  readOnly={readOnly}
+                  onChange={(e) => setSlide(i, { body: e.target.value })}
+                />
+              </div>
+            </>
+          )}
           <div className="grid gap-1.5">
             <Label htmlFor={`c${i}-alt`}>카드 {i + 1} 대체 텍스트</Label>
             <Textarea

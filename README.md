@@ -82,10 +82,10 @@ GDG 공용 계정으로 만든다. 새로 설정하는 순서는 다음과 같�
 
      두 계정의 username이 `--expect-username`(기본 `gdg_busan`, 대소문자 무시)과 다르면 아무것도 저장하지 않고 종료 코드 1로 끝난다. 하나만 넣어도 된다. 출력은 대상 프로젝트 id, 플랫폼·username·만료뿐이다. `FIRESTORE_EMULATOR_HOST`가 설정돼 있으면 `--emulator` 없이는 중단한다. 일부만 저장되고 실패하면 저장된 플랫폼과 실패한 플랫폼을 알려 주므로, 다시 실행해 실패한 쪽만 넣는다. 끝나면 토큰 파일을 지운다.
    - 이후 Threads는 주간 작업이 갱신하고 Instagram은 만료되지 않는다.
-6. **Google Calendar**(운영진 회의 초대): GDG 계정의 refresh token을 Firestore `system/google`에 저장한다. 운영진은 아무것도 하지 않는다.
+6. **Google 연결**(Calendar 회의 초대, 설문 응답 시트 읽기): GDG 계정의 refresh token을 Firestore `system/google`에 저장한다. 운영진은 아무것도 하지 않는다.
    1. 브라우저에서 GDG 계정(`contact.gdgbusan@gmail.com`)으로 로그인했는지 확인한다.
-   2. Google Cloud 프로젝트 `newsroom-72406`에서 Google Calendar API를 켠다.
-   3. OAuth 동의 화면(외부, 앱 이름 「GDG 부산 편집실」)에 권한 `calendar.events`·`openid`·`email`을 넣고 게시 상태를 「프로덕션」으로 둔다. 「테스트」 상태의 refresh token은 7일 뒤 만료된다. 확인되지 않은 앱 경고는 승인할 때 한 번 넘긴다.
+   2. Google Cloud 프로젝트 `newsroom-72406`에서 Google Calendar API와 Google Sheets API를 켠다.
+   3. OAuth 동의 화면(외부, 앱 이름 「GDG 부산 편집실」)에 권한 `calendar.events`·`spreadsheets.readonly`·`openid`·`email`을 넣고 게시 상태를 「프로덕션」으로 둔다. 「테스트」 상태의 refresh token은 7일 뒤 만료된다. 확인되지 않은 앱 경고는 승인할 때 한 번 넘긴다.
    4. 「데스크톱 앱」 OAuth 클라이언트를 만들고 client id·secret을 Vercel(Production)과 개발 담당 로컬 환경에 넣는다. 값은 화면이나 로그에 출력하지 않는다.
    5. 로컬에서 연결 스크립트를 실행한다. `FIREBASE_SERVICE_ACCOUNT_JSON`과 위 두 값이 환경에 있어야 한다.
 
@@ -94,6 +94,7 @@ GDG 공용 계정으로 만든다. 새로 설정하는 순서는 다음과 같�
       ```
 
       대상 Firebase 프로젝트와 승인 주소를 출력한다. 주소를 GDG 계정으로 로그인한 브라우저에서 열고 승인하면 `127.0.0.1`의 임시 포트로 결과를 받아 저장한다. 계정이 `--expect-email`(기본 `contact.gdgbusan@gmail.com`, 대소문자 무시)과 다르면 저장하지 않고 종료 코드 1로 끝난다. 「refresh token을 받지 못했습니다」가 나오면 GDG 계정의 [서드 파티 연결](https://myaccount.google.com/connections)에서 앱을 해제하고 다시 실행한다. `FIRESTORE_EMULATOR_HOST`가 설정돼 있으면 `--emulator` 없이는 중단한다.
+   6. 시트 읽기 권한을 더한 뒤에는 Sheets API 사용 설정 → `pnpm exec tsx scripts/connect-google.ts` 다시 실행으로 다시 연결한다. 이전에 연결했다면 설정에 「시트 읽기 권한이 없습니다」가 보인다. `spreadsheets.readonly` 추가로 동의 화면을 다시 검토받아야 하는지는 미확인이다.
 
 알려진 제약: `pnpm-workspace.yaml`의 overrides로 `firebase-admin`의 `jwks-rsa`를 3.2.2에 고정했다. 4.x는 Vercel 함수에서 `ERR_REQUIRE_ESM`으로 서버 API가 모두 실패한다.
 

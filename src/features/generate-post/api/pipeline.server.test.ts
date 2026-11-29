@@ -125,3 +125,77 @@ test('일반 글은 메모를 데이터 블록에 넣고, 메모가 시켜도 �
   expect(calls[0].prompt).toContain('<instruction>\n짧게\n</instruction>');
   expect(out.issues).toContain('전화번호 「010-1111-2222」가 메모에 없습니다');
 });
+
+const photoDraft = {
+  cover: {
+    title: '빌더 데이 후기',
+    body: '함께해 주셔서 고맙습니다',
+    alt: '빌더 데이 후기라고 적힌 표지 카드',
+  },
+  closing: {
+    title: '다음에 만나요',
+    body: '다음 모임도 열립니다',
+    alt: '다음에 만나요라고 적힌 마무리 카드',
+  },
+  photoAlts: [
+    '발표자가 화면 앞에서 설명하는 모습',
+    '손을 들고 질문하는 참가자',
+    '참가자들이 모여 찍은 단체 사진',
+  ],
+  caption: '후기',
+  threads: { text: '앨범 https://photos.example.com/a' },
+};
+const photos = ['ph2', 'ph1', 'ph3'].map((photoId, i) => ({
+  ref: { eventId: 'e1', photoId },
+  jpegBase64: `IMG${i}`,
+}));
+
+test('사진이 있으면 사진 스키마와 이미지로 부르고, 사진 카드를 고른 순서대로 끼워 검사한다', async () => {
+  const { caller, calls } = fakeCaller([photoDraft, { problems: [] }, photoDraft]);
+  const out = await generatePost(caller, {
+    ...input,
+    stageOrTopic: '회고',
+    material: '앨범 링크: https://photos.example.com/a',
+    allowedUrls: ['https://photos.example.com/a'],
+    photos,
+  });
+  expect(calls).toHaveLength(3);
+  for (const c of calls) {
+    expect(c.images).toEqual([
+      { mediaType: 'image/jpeg', data: 'IMG0' },
+      { mediaType: 'image/jpeg', data: 'IMG1' },
+      { mediaType: 'image/jpeg', data: 'IMG2' },
+    ]);
+  }
+  expect(calls[0].schema.safeParse(photoDraft).success).toBe(true);
+  expect(calls[0].schema.safeParse(sampleContent()).success).toBe(false);
+  expect(calls[0].system).toContain('사진 속 인물 이름을 짐작해 쓰지 않습니다');
+  expect(calls[0].system).toContain('대체 텍스트는 사진에 보이는 것만 씁니다');
+  expect(calls[0].prompt).toContain('사진 3장');
+  expect(calls[0].system).toContain('스레드 글에 앨범 링크를 넣습니다');
+  const slides = out.content.instagram.slides;
+  expect(slides).toHaveLength(5);
+  expect(slides.slice(1, 4).map((s) => s.photo?.photoId)).toEqual(['ph2', 'ph1', 'ph3']);
+  expect(slides[1].alt).toBe('발표자가 화면 앞에서 설명하는 모습');
+  expect(out.issues).toEqual([]);
+});
+
+test('사진 대체 텍스트가 빠지면 조립한 글의 검사 문제로 다시 쓴다', async () => {
+  const short = { ...photoDraft, photoAlts: ['발표자가 화면 앞에서 설명하는 모습'] };
+  const { caller, calls } = fakeCaller([photoDraft, { problems: [] }, short, photoDraft]);
+  const out = await generatePost(caller, {
+    ...input,
+    material: '앨범 링크: https://photos.example.com/a',
+    allowedUrls: ['https://photos.example.com/a'],
+    photos,
+  });
+  expect(calls).toHaveLength(4);
+  expect(out.content.instagram.slides[3].alt).toBe('참가자들이 모여 찍은 단체 사진');
+});
+
+test('사진이 없으면 지금처럼 글자 카드 스키마로 부르고 이미지를 넘기지 않는다', async () => {
+  const { caller, calls } = fakeCaller([sampleContent(), { problems: [] }, sampleContent()]);
+  await generatePost(caller, input);
+  expect(calls[0].images).toBeUndefined();
+  expect(calls[0].schema.safeParse(sampleContent()).success).toBe(true);
+});

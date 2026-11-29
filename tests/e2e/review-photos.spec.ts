@@ -1,0 +1,138 @@
+import { mkdirSync } from 'node:fs';
+import { expect, test } from '@playwright/test';
+import { getApps, initializeApp } from 'firebase-admin/app';
+import { getFirestore } from 'firebase-admin/firestore';
+import sharp from 'sharp';
+import { loginAs, SEED } from './fixtures';
+
+const EVENT_ID = 'e2e-photo-event';
+const POST_ID = `${EVENT_ID}__review`;
+const OUT = 'test-results/review-photos';
+
+// `pnpm test:e2e`의 `firebase emulators:exec`가 FIRESTORE_EMULATOR_HOST를 넣어 준다. 에뮬레이터에만 쓴다.
+const db = () => {
+  if (!process.env.FIRESTORE_EMULATOR_HOST) throw new Error('에뮬레이터에서만 돕니다');
+  const app = getApps()[0] ?? initializeApp({ projectId: 'demo-newsroom' });
+  return getFirestore(app);
+};
+
+/** 잡음을 넣은 가짜 사진. 잡음이 많아 품질을 낮춰야 800KB 아래로 들어간다. */
+const fakePhoto = (width: number, height: number) =>
+  sharp({
+    create: {
+      width,
+      height,
+      channels: 3,
+      background: '#888',
+      noise: { type: 'gaussian', mean: 128, sigma: 40 },
+    },
+  })
+    .jpeg({ quality: 90 })
+    .toBuffer();
+
+test.beforeAll(async () => {
+  const seed = await db().doc(`events/${SEED.eventId}`).get();
+  await db()
+    .doc(`events/${EVENT_ID}`)
+    .set({ ...seed.data(), title: '사진 시험 행사 (예시)' });
+});
+
+test.afterAll(async () => {
+  const photos = await db().collection(`events/${EVENT_ID}/photos`).get();
+  for (const d of photos.docs) {
+    await db().doc(`${d.ref.path}/blob/full`).delete();
+    await d.ref.delete();
+  }
+  await db().doc(`posts/${POST_ID}`).delete();
+  await db().doc(`events/${EVENT_ID}`).delete();
+});
+
+test('사진을 줄여 올리고 키보드로 고르고 순서를 바꾸며, 사진 카드는 원본 JPEG로 보인다', async ({
+  page,
+}) => {
+  mkdirSync(OUT, { recursive: true });
+  await loginAs(page, SEED.operator);
+  await page.goto(`/events/${EVENT_ID}`);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('사진 시험 행사 (예시)');
+
+  await page.locator('input[type="file"][accept="image/*"]').setInputFiles([
+    { name: 'wide.jpg', mimeType: 'image/jpeg', buffer: await fakePhoto(4000, 3000) },
+    { name: 'tall.jpg', mimeType: 'image/jpeg', buffer: await fakePhoto(1500, 3000) },
+    { name: 'small.jpg', mimeType: 'image/jpeg', buffer: await fakePhoto(800, 1000) },
+  ]);
+  await expect(page.getByRole('status').filter({ hasText: '사진 3장을 올렸습니다.' })).toBeVisible({
+    timeout: 30_000,
+  });
+  await expect(page.getByText('고른 사진 0장 / 올린 사진 3장')).toBeVisible();
+
+  await page.getByRole('button', { name: '사진 2', exact: true }).click();
+  // 키보드로도 고른다.
+  await page.getByRole('button', { name: '사진 3', exact: true }).focus();
+  await page.keyboard.press('Space');
+  await expect(page.getByRole('button', { name: '사진 3, 2번째로 고름' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await page.getByRole('button', { name: '앞으로 (사진 3)' }).click();
+  await expect(page.getByRole('button', { name: '사진 3, 1번째로 고름' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '사진 2, 2번째로 고름' })).toBeVisible();
+  await expect(page.getByText('고른 사진 2장 / 올린 사진 3장')).toBeVisible();
+  await page
+    .getByRole('heading', { name: '후기 사진' })
+    .locator('xpath=../..')
+    .screenshot({ path: `${OUT}/grid.png` });
+
+  // 저장된 원본은 1080×1350 JPEG이고 800KB 이하다.
+  const photos = (await db().collection(`events/${EVENT_ID}/photos`).get()).docs;
+  expect(photos).toHaveLength(3);
+  for (const d of photos) {
+    const data = (await db().doc(`${d.ref.path}/blob/full`).get()).data()?.data as Buffer;
+    expect(data.length).toBeLessThanOrEqual(800_000);
+    expect(await sharp(data).metadata()).toMatchObject({ width: 1080, height: 1350 });
+  }
+
+  // 고른 순서대로 사진 카드를 끼운 가짜 글.
+  const chosen = photos
+    .filter((d) => d.data().selectedOrder !== null)
+    .sort((a, b) => a.data().selectedOrder - b.data().selectedOrder);
+  const seedPost = (await db().doc(`posts/${SEED.draftPostId}`).get()).data() ?? {};
+  const text = (n: number) => ({
+    title: `사진 시험 ${n}`,
+    body: '가짜 후기 카드입니다',
+    alt: `「사진 시험 ${n}」이 적힌 카드`,
+  });
+  await db()
+    .doc(`posts/${POST_ID}`)
+    .set({
+      ...seedPost,
+      eventId: EVENT_ID,
+      stage: 'review',
+      status: 'draft',
+      content: {
+        instagram: {
+          slides: [
+            text(1),
+            ...chosen.map((d) => ({
+              title: '',
+              body: '',
+              alt: '행사장 모습을 담은 가짜 사진',
+              photo: { eventId: EVENT_ID, photoId: d.id },
+            })),
+            text(2),
+          ],
+          caption: '가짜 캡션',
+        },
+        threads: { text: '가짜 스레드 글' },
+      },
+    });
+  await page.goto(`/posts/${POST_ID}`);
+  const cards = page.getByRole('list', { name: '카드 목록' }).getByRole('img');
+  await expect(cards).toHaveCount(4);
+  const photoCard = page.getByAltText('행사장 모습을 담은 가짜 사진').first();
+  await expect
+    .poll(() => photoCard.evaluate((img: HTMLImageElement) => img.naturalWidth))
+    .toBe(1080);
+  await page
+    .getByRole('list', { name: '카드 목록' })
+    .screenshot({ path: `${OUT}/post-preview.png` });
+});

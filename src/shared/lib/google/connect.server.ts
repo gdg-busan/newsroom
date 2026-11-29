@@ -38,7 +38,7 @@ export async function connectGoogle(
   },
 ): Promise<string[]> {
   assertGoogleTarget(opts);
-  const { refreshToken, idToken } = await exchangeCode(deps, opts);
+  const { refreshToken, idToken, scope } = await exchangeCode(deps, opts);
   let email: string;
   try {
     email = emailFromIdToken(idToken);
@@ -57,6 +57,7 @@ export async function connectGoogle(
       accountEmail: email,
       connectedAt: deps.now.toISOString(),
       status: 'ok',
+      scopes: scope,
     });
   } catch {
     throw new ConnectGoogleError('연결을 저장하지 못했습니다. 다시 실행해 주세요');

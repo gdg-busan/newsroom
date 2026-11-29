@@ -17,7 +17,7 @@ const tx = {
 
 vi.mock('@/shared/lib/firebase', () => ({ getDb: () => ({}) }));
 vi.mock('firebase/firestore', () => ({
-  collection: (_db: unknown, name: string) => name,
+  collection: (_db: unknown, ...path: string[]) => path.join('/'),
   query: (name: string) => name,
   where: vi.fn(),
   doc: (_db: unknown, ...path: string[]) => ref(...path),
@@ -28,7 +28,9 @@ vi.mock('firebase/firestore', () => ({
           ? posts.map((p) => ({ id: p.id, ref: ref('posts', p.id) }))
           : name === 'meetings'
             ? [{ id: 'm1', ref: ref('meetings', 'm1') }]
-            : [{ id: 't1', ref: ref('tasks', 't1') }],
+            : name === 'events/e1/photos'
+              ? ['ph1', 'ph2'].map((id) => ({ id, ref: ref('events', 'e1', 'photos', id) }))
+              : [{ id: 't1', ref: ref('tasks', 't1') }],
     }),
   runTransaction: (_db: unknown, fn: (t: typeof tx) => unknown) => fn(tx),
 }));
@@ -74,4 +76,17 @@ test('지난 잠금은 막지 않는다', async () => {
     }),
   );
   expect(await deleteEvent('e1')).toBe('deleted');
+});
+
+test('설문 문서도 함께 지운다', async () => {
+  await deleteEvent('e1');
+  expect(tx.delete).toHaveBeenCalledWith({ path: 'surveys/e1' });
+});
+
+test('후기 사진의 미리보기·원본 문서도 함께 지운다', async () => {
+  await deleteEvent('e1');
+  for (const id of ['ph1', 'ph2']) {
+    expect(tx.delete).toHaveBeenCalledWith({ path: `events/e1/photos/${id}` });
+    expect(tx.delete).toHaveBeenCalledWith({ path: `events/e1/photos/${id}/blob/full` });
+  }
 });

@@ -14,6 +14,25 @@ export function sampleContent(): PostContent {
   };
 }
 
+/** 표지 → 사진 2장 → 마무리. 사진 슬라이드는 제목·본문이 비어 있다. */
+export function samplePhotoContent(): PostContent {
+  const text = (n: number) => ({
+    title: `제목 ${n}`,
+    body: `본문 ${n}`,
+    alt: `「제목 ${n}」과 「본문 ${n}」이 적힌 카드`,
+  });
+  const photo = (photoId: string) => ({
+    title: '',
+    body: '',
+    alt: '발표자가 화면 앞에서 설명하는 행사 사진',
+    photo: { eventId: 'e1', photoId },
+  });
+  return {
+    instagram: { slides: [text(1), photo('ph1'), photo('ph2'), text(2)], caption: '캡션' },
+    threads: { text: '스레드 글' },
+  };
+}
+
 export function makePost(overrides: Partial<Post> = {}): Post {
   return {
     id: 'p1',
