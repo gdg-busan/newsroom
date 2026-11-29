@@ -68,10 +68,10 @@ export function ColumnReviewTable({ columns, onChange }: Props) {
                         variant="link"
                         size="xs"
                         aria-expanded={open === i}
-                        aria-label={`${c.header} ${label} ${open === i ? '접기' : '펼치기'}`}
                         onClick={() => setOpen(open === i ? null : i)}
                       >
-                        {label} {open === i ? '접기' : '펼치기'}
+                        <span className="sr-only">{c.header}</span> {label}{' '}
+                        {open === i ? '접기' : '펼치기'}
                       </Button>
                     </div>
                   )}
@@ -214,6 +214,11 @@ function Detail({
           aria-label="긍정 값 추가"
           className="h-8"
           onChange={(e) => setAdded(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key !== 'Enter') return;
+            e.preventDefault();
+            add();
+          }}
         />
         <Button type="button" variant="outline" size="sm" onClick={add}>
           추가

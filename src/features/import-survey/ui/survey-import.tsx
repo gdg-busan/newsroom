@@ -29,6 +29,8 @@ export function SurveyImport({ eventId, sheetUrl, survey, onApplySummary }: Prop
   const [busy, setBusy] = useState<'classify' | 'save' | 'themes' | null>(null);
   const [columns, setColumns] = useState<SurveyColumn[] | null>(null);
   const [sheetTitle, setSheetTitle] = useState('');
+  // 저장은 분류한 시트로 보낸다. 그 사이 링크 입력이 바뀌어도 열과 시트가 어긋나지 않는다.
+  const [classifiedUrl, setClassifiedUrl] = useState('');
   const [error, setError] = useState('');
   const [status, setStatus] = useState('');
   const [themes, setThemes] = useState<Survey['themes']>(null);
@@ -50,11 +52,15 @@ export function SurveyImport({ eventId, sheetUrl, survey, onApplySummary }: Prop
   const classify = run('classify', async () => {
     const out = await classifySurveyRequest(eventId, sheetUrl);
     setSheetTitle(out.sheetTitle);
+    setClassifiedUrl(sheetUrl);
     setColumns(out.columns);
   });
   const save = run('save', async () => {
     if (!columns) return;
-    const { responseCount } = await saveSurveyRequest(eventId, { sheetUrl, columns });
+    const { responseCount } = await saveSurveyRequest(eventId, {
+      sheetUrl: classifiedUrl,
+      columns,
+    });
     setColumns(null);
     setThemes(null);
     setStatus(`응답 ${responseCount}건을 가져왔습니다.`);
@@ -65,7 +71,13 @@ export function SurveyImport({ eventId, sheetUrl, survey, onApplySummary }: Prop
   });
 
   return (
-    <div className="grid gap-4">
+    // 폼 안에 들어가므로 입력칸의 Enter가 「후기 재료 저장」을 제출하지 않게 막는다.
+    <fieldset
+      className="m-0 grid min-w-0 gap-4 border-0 p-0"
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' && e.target instanceof HTMLInputElement) e.preventDefault();
+      }}
+    >
       <div className="grid gap-1">
         <h3 className="text-base">설문 응답</h3>
         {survey && (
@@ -75,23 +87,31 @@ export function SurveyImport({ eventId, sheetUrl, survey, onApplySummary }: Prop
         )}
       </div>
 
-      <div className="flex flex-wrap items-center gap-3">
-        <Button
-          type="button"
-          variant="outline"
-          disabled={!sheetUrl || noPermission || busy !== null}
-          onClick={classify}
-        >
-          {busy === 'classify' ? '분류하는 중' : '응답 가져오기'}
-        </Button>
-        {noPermission && (
-          <p className="text-[13px] text-muted">
-            시트 읽기 권한이 없습니다. 개발 담당에게 다시 연결을 요청해 주세요.
-          </p>
-        )}
-        {!sheetUrl && !noPermission && (
-          <p className="text-[13px] text-muted">설문 시트 링크를 입력하고 저장한 뒤 가져옵니다.</p>
-        )}
+      <div>
+        <div className="flex flex-wrap items-center gap-3">
+          <Button
+            type="button"
+            variant="outline"
+            disabled={!sheetUrl || noPermission || busy !== null}
+            onClick={classify}
+          >
+            {busy === 'classify' ? '분류하는 중' : '응답 가져오기'}
+          </Button>
+          {noPermission && (
+            <p className="text-[13px] text-muted">
+              시트 읽기 권한이 없습니다. 개발 담당에게 다시 연결을 요청해 주세요.
+            </p>
+          )}
+          {!sheetUrl && !noPermission && (
+            <p className="text-[13px] text-muted">
+              설문 시트 링크를 넣고 「응답 가져오기」를 누릅니다.
+            </p>
+          )}
+        </div>
+        <div role="alert">{error && <ErrorText className="mt-2">{error}</ErrorText>}</div>
+        <p role="status" className="mt-2 text-[13px] text-muted empty:hidden">
+          {status}
+        </p>
       </div>
 
       {columns && (
@@ -130,11 +150,6 @@ export function SurveyImport({ eventId, sheetUrl, survey, onApplySummary }: Prop
           </Button>
         </div>
       )}
-
-      <div role="alert">{error && <ErrorText>{error}</ErrorText>}</div>
-      <p role="status" className="text-[13px] text-muted">
-        {status}
-      </p>
-    </div>
+    </fieldset>
   );
 }

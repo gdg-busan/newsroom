@@ -55,17 +55,27 @@ afterEach(() => {
 
 function setup(props: Partial<Parameters<typeof SurveyImport>[0]> = {}) {
   const onApplySummary = vi.fn();
+  const onSubmit = vi.fn((e: React.FormEvent) => e.preventDefault());
   const user = userEvent.setup();
-  render(
-    <SurveyImport
-      eventId="e1"
-      sheetUrl="https://docs.google.com/spreadsheets/d/fake/edit"
-      survey={null}
-      onApplySummary={onApplySummary}
-      {...props}
-    />,
+  // 실제 화면에서는 폼 안에 들어가므로 같은 조건으로 그린다.
+  const ui = (p: Partial<Parameters<typeof SurveyImport>[0]>) => (
+    <form onSubmit={onSubmit}>
+      <SurveyImport
+        eventId="e1"
+        sheetUrl="https://docs.google.com/spreadsheets/d/fake/edit"
+        survey={null}
+        onApplySummary={onApplySummary}
+        {...p}
+      />
+    </form>
   );
-  return { user, onApplySummary };
+  const { rerender } = render(ui(props));
+  return {
+    user,
+    onApplySummary,
+    onSubmit,
+    rerender: (p: Parameters<typeof SurveyImport>[0]) => rerender(ui(p)),
+  };
 }
 
 const fetchTable = async (user: ReturnType<typeof userEvent.setup>) => {
@@ -146,4 +156,52 @@ test('요약이 있으면 「만족도 요약에 넣기」가 요약 글을 넘�
   expect(rebuildThemesRequest).toHaveBeenCalledWith('e1');
   await user.click(screen.getByRole('button', { name: '만족도 요약에 넣기' }));
   expect(onApplySummary).toHaveBeenLastCalledWith(expect.stringContaining('새 시사점'));
+});
+
+test('입력칸에서 Enter를 눌러도 폼이 제출되지 않고, 긍정 값 추가 칸의 Enter는 값을 더한다', async () => {
+  const { user, onSubmit } = setup();
+  await fetchTable(user);
+  await user.click(screen.getByRole('button', { name: /다시 참여하시겠어요\? 긍정 값 펼치기/ }));
+  await user.type(screen.getByLabelText('긍정 값 추가'), '네{Enter}');
+  expect(screen.getByRole('checkbox', { name: '네' })).toBeChecked();
+  await user.click(screen.getByRole('button', { name: /전반 만족도 점수 대응 펼치기/ }));
+  await user.type(screen.getByLabelText('보통 점수'), '{Enter}');
+  expect(onSubmit).not.toHaveBeenCalled();
+});
+
+test('알림·상태 영역은 비어 있을 때 간격을 만들지 않는다', () => {
+  setup();
+  const grid = screen.getByRole('button', { name: '응답 가져오기' }).closest('.gap-4');
+  for (const el of Array.from(grid?.children ?? []))
+    expect(el.matches('[role="alert"], [role="status"]')).toBe(false);
+});
+
+test('펼치기 버튼은 aria-label 없이 보이는 글자 앞에 열 제목을 sr-only로 붙인다', async () => {
+  const { user } = setup();
+  await fetchTable(user);
+  const btn = screen.getByRole('button', { name: '전반 만족도 점수 대응 펼치기' });
+  expect(btn).not.toHaveAttribute('aria-label');
+  expect(btn.querySelector('.sr-only')).toHaveTextContent('전반 만족도');
+});
+
+test('저장은 분류한 시트 링크로 보낸다(그 뒤 링크 입력이 바뀌어도)', async () => {
+  const { user, rerender } = setup();
+  await fetchTable(user);
+  rerender({
+    eventId: 'e1',
+    sheetUrl: 'https://docs.google.com/spreadsheets/d/other/edit',
+    survey: null,
+    onApplySummary: vi.fn(),
+  });
+  await user.click(screen.getByRole('button', { name: '저장' }));
+  expect(saveSurveyRequest.mock.calls[0][1].sheetUrl).toBe(
+    'https://docs.google.com/spreadsheets/d/fake/edit',
+  );
+});
+
+test('시트 링크가 비어 있으면 가져오는 방법을 안내한다', () => {
+  setup({ sheetUrl: '' });
+  expect(
+    screen.getByText('설문 시트 링크를 넣고 「응답 가져오기」를 누릅니다.'),
+  ).toBeInTheDocument();
 });
