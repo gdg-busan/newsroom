@@ -114,13 +114,56 @@ test('asks before leaving when dirty', () => {
   expect(click.defaultPrevented).toBe(true);
 });
 
+// 저장 바의 캡처 리스너 뒤에 붙어 막았는지 기록하고, jsdom이 실제로 이동하지 않게 기본 동작을 취소한다.
+function clickLink(el: Element, init: MouseEventInit = {}) {
+  let prevented = false;
+  const spy = (e: Event) => {
+    prevented = e.defaultPrevented;
+    e.preventDefault();
+  };
+  document.addEventListener('click', spy, true);
+  el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, ...init }));
+  document.removeEventListener('click', spy, true);
+  return prevented;
+}
+
 test('does not ask when clean', () => {
   const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
   setup(<Member id="a" isDirty={false} />);
   const unload = new Event('beforeunload', { cancelable: true });
   window.dispatchEvent(unload);
   expect(unload.defaultPrevented).toBe(false);
-  const click = new MouseEvent('click', { bubbles: true, cancelable: true });
-  screen.getByRole('link', { name: '다른 화면' }).dispatchEvent(click);
+  expect(clickLink(screen.getByRole('link', { name: '다른 화면' }))).toBe(false);
   expect(confirm).not.toHaveBeenCalled();
+});
+
+test('does not ask for links that stay on the page or open elsewhere', () => {
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+  render(
+    <SaveGroup>
+      <Member id="a" isDirty />
+      <a href="#section">같은 화면</a>
+      <a href={window.location.pathname}>같은 경로</a>
+      <a href="/other" target="_blank" rel="noopener">
+        새 창
+      </a>
+      <a href="https://example.com/other">다른 출처</a>
+      <a href="/other">수정키</a>
+    </SaveGroup>,
+  );
+  for (const name of ['같은 화면', '같은 경로', '새 창', '다른 출처']) {
+    expect(clickLink(screen.getByRole('link', { name }))).toBe(false);
+  }
+  const link = screen.getByRole('link', { name: '수정키' });
+  for (const key of ['metaKey', 'ctrlKey', 'shiftKey', 'altKey']) {
+    expect(clickLink(link, { [key]: true })).toBe(false);
+  }
+  expect(confirm).not.toHaveBeenCalled();
+});
+
+test('lets navigation proceed when the user confirms leaving', () => {
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+  setup(<Member id="a" isDirty />);
+  expect(clickLink(screen.getByRole('link', { name: '다른 화면' }))).toBe(false);
+  expect(confirm).toHaveBeenCalledTimes(1);
 });
