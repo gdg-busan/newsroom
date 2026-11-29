@@ -18,6 +18,7 @@ const SCREEN_LIST: { name: string; path: string; h1?: string | RegExp }[] = [
   { name: 'event-detail', path: `/events/${SEED.eventId}` },
   { name: 'meetings', path: '/meetings', h1: '회의' },
   { name: 'meeting', path: `/meetings/${SEED.meetingId}` },
+  { name: 'meeting-new', path: '/meetings/new?date=2026-12-03', h1: '새 회의' },
   { name: 'calendar', path: '/calendar', h1: '달력' },
   { name: 'settings', path: '/settings', h1: '설정' },
   { name: 'not-found', path: '/없는/주소', h1: '찾을 수 없는 화면입니다' },
@@ -101,6 +102,24 @@ test.describe('일반 데이터', () => {
       await page.goto(path);
       await check(page, name, h1);
     });
+  }
+});
+
+test('calendar-new-meeting', async ({ page }) => {
+  await page.goto('/calendar');
+  await page.getByRole('button', { name: '새 회의' }).click();
+  await expect(page.getByRole('dialog', { name: '새 회의' })).toBeVisible();
+  // 대화상자가 열리면 본문(`main`)이 가려지므로 `check` 대신 캡처와 axe만 본다.
+  for (const width of WIDTHS) {
+    await page.setViewportSize({ width, height: 900 });
+    await settle(page);
+    await page.screenshot({ path: `${SCREENS}/calendar-new-meeting-${width}.png` });
+    const { violations } = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+      .analyze();
+    expect
+      .soft(violations.map(({ id, nodes }) => ({ id, targets: nodes.map((n) => n.target) })))
+      .toEqual([]);
   }
 });
 

@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { type ReactNode, useState } from 'react';
 import { type Event, getEvent, PUBLIC_FIELD_KEYS, subscribeEvent } from '@/entities/event';
 import {
@@ -17,9 +18,11 @@ import { useOperator } from '@/features/auth';
 import { saveEvent } from '@/features/edit-event';
 import { BlockEditor, TaskFollowUp } from '@/features/edit-meeting';
 import { ExtractionPanel, type FieldProposal } from '@/features/extract-meeting';
+import { deleteMeetingRequest, InviteStatus } from '@/features/schedule-meeting';
 import { seoulDateLine, seoulTime } from '@/shared/lib/date';
 import { useFirestoreQuery } from '@/shared/lib/query';
 import { Button } from '@/shared/ui/button';
+import { ConfirmAction } from '@/shared/ui/confirm-action';
 import { EmptyState } from '@/shared/ui/empty-state';
 import { ErrorState } from '@/shared/ui/error-state';
 import { ErrorText } from '@/shared/ui/error-text';
@@ -90,7 +93,9 @@ export function MeetingBoard({ id }: { id: string }) {
     subscribeBlocks(id, onData, onError),
   );
 
+  const router = useRouter();
   const [addError, setAddError] = useState('');
+  const [deleteError, setDeleteError] = useState('');
 
   const frame = (body: ReactNode) => (
     <div className="grid max-w-xl gap-4">
@@ -124,6 +129,7 @@ export function MeetingBoard({ id }: { id: string }) {
           </time>
         </p>
         <h1>{current.title}</h1>
+        <InviteStatus meeting={current} />
       </div>
       {addError && <ErrorText role="alert">{addError}</ErrorText>}
       {SECTION_KEYS.map((key) => (
@@ -157,6 +163,32 @@ export function MeetingBoard({ id }: { id: string }) {
         </section>
       ))}
       <Extraction meeting={current} email={email} getIdToken={operator.getIdToken} />
+      <section
+        aria-labelledby="sec-delete"
+        className="grid justify-items-start gap-2 border-t border-line pt-6"
+      >
+        <h2 id="sec-delete">회의 삭제</h2>
+        {current.calendar?.status === 'created' && (
+          <p className="text-sm text-muted">참석자에게 취소 메일이 갑니다.</p>
+        )}
+        <ConfirmAction
+          label="회의 삭제"
+          confirmLabel="정말 삭제"
+          size="default"
+          onConfirm={async () => {
+            setDeleteError('');
+            try {
+              await deleteMeetingRequest(id);
+              router.push('/meetings');
+            } catch (e) {
+              setDeleteError(
+                e instanceof Error ? e.message : '삭제하지 못했습니다. 다시 시도해 주세요.',
+              );
+            }
+          }}
+        />
+        <div role="alert">{deleteError && <ErrorText>{deleteError}</ErrorText>}</div>
+      </section>
     </div>
   );
 }

@@ -1,7 +1,7 @@
 import { expect, test, vi } from 'vitest';
 import { makeEvent } from '@/entities/event';
 import { makePost, type Post } from '@/entities/post';
-import { fakeFirestore } from './fake-firestore';
+import { fakeFirestore } from '@/shared/lib/firebase/fake-firestore.server';
 import {
   GenerationBlockedError,
   GenerationConflictError,

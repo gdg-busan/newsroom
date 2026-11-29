@@ -8,6 +8,7 @@ import {
   AutoScheduleForm,
   CapForm,
   DomainsForm,
+  GoogleConnectionPanel,
   LimitsForm,
   MetaConnectionPanel,
   PhrasesForm,
@@ -32,6 +33,7 @@ const SECTIONS = [
   ['sec-schedule', '자동 일정'],
   ['sec-limits', '입력 제한'],
   ['sec-meta', 'Meta 연결'],
+  ['sec-google', 'Google Calendar 연결'],
 ] as const;
 
 export function SettingsPage({ now = new Date() }: { now?: Date }) {
@@ -117,6 +119,7 @@ export function SettingsPage({ now = new Date() }: { now?: Date }) {
         <AutoScheduleForm value={effectiveAutoSchedule(s)} onSave={act.saveAutoSchedule} />
         <LimitsForm stored={storedLimits(s)} onSave={act.saveLimits} />
         <MetaConnectionPanel now={now} />
+        <GoogleConnectionPanel />
       </SectionIndex>
     </div>
   );

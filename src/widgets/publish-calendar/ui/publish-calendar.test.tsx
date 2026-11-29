@@ -31,6 +31,30 @@ vi.mock('@/entities/event', async (orig) => ({
   ...(await orig<typeof import('@/entities/event')>()),
   subscribeEvents: vi.fn(),
 }));
+// 양식 자체는 `meeting-form.test.tsx`가 본다. 여기서는 받은 날짜와 `onCreated` 연결만 본다.
+const created = vi.hoisted(() => ({ calendar: null as unknown }));
+vi.mock('@/features/schedule-meeting', () => ({
+  MeetingForm: ({
+    defaultDate,
+    onCreated,
+  }: {
+    defaultDate?: string;
+    onCreated: (r: { id: string; calendar: unknown }) => void;
+  }) => (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        onCreated({ id: 'new1', calendar: created.calendar });
+      }}
+    >
+      <label>
+        날짜
+        <input readOnly value={defaultDate ?? ''} />
+      </label>
+      <button type="submit">회의 만들기</button>
+    </form>
+  ),
+}));
 
 import { calendarMonthAtom } from '../model/calendar-atoms';
 import { PublishCalendar } from './publish-calendar';
@@ -247,6 +271,9 @@ test('좁은 화면에서는 표 대신 일정이 있는 날만 날짜별 목록
     expect(within(agenda).getByText('12.10')).toBeInTheDocument();
     expect(within(agenda).getByRole('link', { name: '행사 DevFest' })).toBeInTheDocument();
     expect(within(agenda).getByRole('link', { name: /19:30 준비 회의/ })).toBeInTheDocument();
+    expect(
+      within(agenda).getByRole('button', { name: '12월 10일 회의 만들기' }),
+    ).toBeInTheDocument();
     cleanup();
     data.events = [];
     data.meetings = [];
@@ -256,4 +283,60 @@ test('좁은 화면에서는 표 대신 일정이 있는 날만 날짜별 목록
   } finally {
     window.matchMedia = original;
   }
+});
+
+test('달력 머리 「새 회의」는 날짜 없이 대화상자를 연다', async () => {
+  data.events = [];
+  data.posts = [];
+  const user = userEvent.setup();
+  setup();
+  await user.click(screen.getByRole('button', { name: '새 회의' }));
+  const dialog = screen.getByRole('dialog', { name: '새 회의' });
+  expect(within(dialog).getByLabelText('날짜')).toHaveValue('');
+});
+
+test('날짜 칸의 회의 만들기 버튼은 그 날짜로 대화상자를 열고, 만들면 닫히고 알림을 보인다', async () => {
+  data.events = [];
+  data.posts = [];
+  created.calendar = null;
+  const user = userEvent.setup();
+  setup();
+  // 스크린리더가 나중에 채워지는 알림을 읽도록 status 영역은 처음부터 있다.
+  expect(screen.getByRole('status')).toBeEmptyDOMElement();
+  const button = screen.getByRole('button', { name: '12월 3일 회의 만들기' });
+  // 보이는 글자(「회의 만들기」)가 이름 안에 그대로 있다(WCAG 2.5.3).
+  expect(button).toHaveTextContent(/^12월 3일 회의 만들기$/);
+  expect(button.closest('td')).toContainElement(screen.getByText('12.03'));
+  // 달 밖 칸(11월 30일)도 실제 날짜이므로 버튼이 있다.
+  expect(screen.getByRole('button', { name: '11월 30일 회의 만들기' })).toBeInTheDocument();
+  await user.click(button);
+  const dialog = screen.getByRole('dialog', { name: '새 회의' });
+  expect(within(dialog).getByLabelText('날짜')).toHaveValue('2026-12-03');
+  await user.click(within(dialog).getByRole('button', { name: '회의 만들기' }));
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  const notice = screen.getByRole('status');
+  expect(notice).toHaveTextContent('회의를 만들었습니다.');
+  expect(notice).not.toHaveTextContent('캘린더 초대');
+  expect(within(notice).getByRole('link', { name: '회의 열기' })).toHaveAttribute(
+    'href',
+    '/meetings/new1',
+  );
+  await user.click(within(notice).getByRole('button', { name: '닫기' }));
+  expect(screen.queryByText('회의를 만들었습니다.')).not.toBeInTheDocument();
+  expect(screen.getByRole('status')).toBeEmptyDOMElement();
+});
+
+test('초대를 보내지 못했으면 알림에 함께 적고, 다음 만들기를 열면 알림이 사라진다', async () => {
+  data.events = [];
+  data.posts = [];
+  created.calendar = { status: 'failed', reason: 'notConnected' };
+  const user = userEvent.setup();
+  setup();
+  await user.click(screen.getByRole('button', { name: '12월 3일 회의 만들기' }));
+  await user.click(screen.getByRole('button', { name: '회의 만들기' }));
+  expect(screen.getByRole('status')).toHaveTextContent(
+    '회의를 만들었습니다. 캘린더 초대는 보내지 못했습니다.',
+  );
+  await user.click(screen.getByRole('button', { name: '새 회의' }));
+  expect(screen.queryByText(/회의를 만들었습니다/)).not.toBeInTheDocument();
 });

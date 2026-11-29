@@ -7,7 +7,7 @@ import {
   ClaudeFormatError,
   ClaudeRefusalError,
 } from '@/shared/lib/claude/client.server';
-import { fakeFirestore } from './fake-firestore';
+import { fakeFirestore } from '@/shared/lib/firebase/fake-firestore.server';
 
 const gen = vi.hoisted(() => ({ generatePost: vi.fn() }));
 vi.mock('./pipeline.server', () => gen);

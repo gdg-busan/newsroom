@@ -1,6 +1,6 @@
 import { beforeEach, expect, test, vi } from 'vitest';
 import { makePost } from '@/entities/post';
-import { fakeFirestore } from '@/features/generate-post/api/fake-firestore';
+import { fakeFirestore } from '@/shared/lib/firebase/fake-firestore.server';
 
 const mocks = vi.hoisted(() => ({ verifyOperator: vi.fn(), fs: null as unknown, fetch: vi.fn() }));
 vi.mock('@/features/auth/api/verify-operator.server', () => {
