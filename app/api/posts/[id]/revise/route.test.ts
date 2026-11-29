@@ -115,6 +115,18 @@ test('행사 글은 지금 행사 정보로 재료와 검사 재료를 새로 �
   expect(post.checkContext.info).toEqual({ date: '2026-11-21' });
 });
 
+test('행사 글의 검사 재료를 새로 만들어도 만들 때 정한 이모지 한도는 그대로 둔다', async () => {
+  store().set('posts/p1', {
+    ...base,
+    checkContext: { info: {}, sources: [], material: '', maxEmoji: 1 },
+  });
+  const { post } = await (await call(ok)).json();
+  expect(post.checkContext.maxEmoji).toBe(1);
+  // 예전 글(한도 없음)은 기본값 3이다.
+  store().set('posts/p1', { ...base, checkContext: { info: {}, sources: [], material: '' } });
+  expect((await (await call(ok)).json()).post.checkContext.maxEmoji).toBe(3);
+});
+
 test('후기 글은 앨범 링크를 검사 재료의 허용 링크로 둔다', async () => {
   store().set('posts/p1', { ...base, stage: 'review' });
   store().set('events/e1', {

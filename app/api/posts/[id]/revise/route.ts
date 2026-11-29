@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { eventSchema } from '@/entities/event';
-import { revisionScopeSchema } from '@/entities/post';
+import { DEFAULT_MAX_EMOJI, revisionScopeSchema } from '@/entities/post';
 import { OperatorError, verifyOperator } from '@/features/auth/api/verify-operator.server';
 import { loadGenerationContext } from '@/features/generate-post/api/load-context.server';
 import { buildEventMaterial } from '@/features/generate-post/model/material';
@@ -50,7 +50,12 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     }
     const post = await loadPostForRevision(db, id, scope);
     // 행사 글은 지금 행사 정보로 재료를 새로 만들고, 소식 글은 만들 때 쓴 재료를 다시 쓴다.
-    let checkContext = post.checkContext ?? { info: {}, sources: post.sources, material: '' };
+    let checkContext = post.checkContext ?? {
+      info: {},
+      sources: post.sources,
+      material: '',
+      maxEmoji: DEFAULT_MAX_EMOJI,
+    };
     if (post.kind === 'event' && post.eventId && post.stage) {
       const eventSnap = await db.doc(`events/${post.eventId}`).get();
       if (!eventSnap.exists) return fail(404, '행사를 찾을 수 없습니다');
@@ -59,7 +64,14 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
         post.stage,
         post.countdownDay,
       );
-      checkContext = { info, sources: post.sources, material, allowedUrls };
+      // 이모지 한도는 만들 때 정한 값을 그대로 쓴다.
+      checkContext = {
+        info,
+        sources: post.sources,
+        material,
+        allowedUrls,
+        maxEmoji: checkContext.maxEmoji,
+      };
     }
     const { content, issues } = await revisePost(defaultClaudeCaller(), {
       post,

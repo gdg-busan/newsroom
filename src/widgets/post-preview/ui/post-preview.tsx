@@ -2,15 +2,10 @@
 
 import { useState } from 'react';
 import type { Post } from '@/entities/post';
+import { objectParticle } from '@/shared/lib/utils';
 import { Button, buttonVariants } from '@/shared/ui/button';
 
 type OnCopy = (text: string, what: string) => void;
-
-/** 받침이 있으면 「을」, 없으면 「를」. 한글이 아닌 글자로 끝나면 「를」로 둔다. */
-function objectParticle(word: string) {
-  const code = word.charCodeAt(word.length - 1) - 0xac00;
-  return code >= 0 && code <= 11171 && code % 28 !== 0 ? '을' : '를';
-}
 
 /** 복사하고 결과 문구를 돌려준다. 문구는 페이지에 하나 있는 `role="status"`에 그린다. */
 export function useCopyNotice() {

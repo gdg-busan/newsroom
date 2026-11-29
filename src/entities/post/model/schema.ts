@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { PUBLIC_FIELD_KEYS } from '@/entities/event/@x/post';
 import { channelPublishSchema } from '@/shared/lib/meta';
 import type { EventColor } from '@/shared/ui/event-color';
+import { DEFAULT_MAX_EMOJI } from './voice-checks';
 
 /** 행사 글 단계. 게시 순서대로 둔다. 카운트다운은 D-값마다 글이 하나씩이다. */
 export const EVENT_STAGES = [
@@ -265,6 +266,8 @@ export const postSchema = z.object({
       memo: z.string().optional(),
       /** 출처 말고 글에 써도 되는 링크(후기 앨범 링크). 예전 글에는 없다. */
       allowedUrls: z.array(z.string()).optional(),
+      /** 캡션 이모지 한도. 생성 때 인스타그램 문체 샘플로 정한다. 예전 글은 기본값 3으로 읽는다. */
+      maxEmoji: z.number().default(DEFAULT_MAX_EMOJI),
     })
     .nullable()
     .default(null),

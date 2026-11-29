@@ -1,5 +1,5 @@
 import { addDays, subDays } from 'date-fns';
-import { makePost, type Post, type PostContent } from '@/entities/post';
+import { captionMaxEmoji, makePost, type Post, type PostContent } from '@/entities/post';
 import type { StyleSample } from '@/entities/style-sample';
 import { canRun } from '@/shared/lib/claude';
 import type { ClaudeCaller } from '@/shared/lib/claude/client.server';
@@ -18,6 +18,7 @@ export type GenerateNewsInput = {
   instruction?: string;
   styleSamples: StyleSample[];
   bannedPhrases: string[];
+  maxEmoji?: number;
 };
 
 export type WeeklyNewsDeps = {
@@ -93,6 +94,7 @@ export async function runWeeklyNews(
 
   const sources = [picked.url];
   const material = materialOf(picked);
+  const maxEmoji = captionMaxEmoji(ctx.styleSamples);
   const { content, issues } = await deps.generatePost(deps.caller, {
     kind: 'news',
     stageOrTopic: picked.title,
@@ -103,6 +105,7 @@ export async function runWeeklyNews(
     instruction,
     styleSamples: ctx.styleSamples,
     bannedPhrases: ctx.bannedPhrases,
+    maxEmoji,
   });
   const { id: _id, ...post } = makePost({
     kind: 'news',
@@ -112,7 +115,7 @@ export async function runWeeklyNews(
     sources,
     content,
     issues,
-    checkContext: { info: {}, sources, material },
+    checkContext: { info: {}, sources, material, maxEmoji },
     scheduledAt: onDemand
       ? null
       : new Date(seoulDateTimeToIso(ymd(addDays(monday, 3)), '12:00')).toISOString(),

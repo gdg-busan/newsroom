@@ -328,3 +328,21 @@ test('재료에 적힌 링크는 근거가 아니고, 허용 링크(후기 앨�
   const allowed = { ...album, allowedUrls: ['https://photos.example.com/a'] };
   expect(runChecks(c, allowed).filter((i) => i.includes('링크'))).toEqual([]);
 });
+
+test('설정 금지 표현이 문체 패턴과 겹치면 문체 검사 문구로 한 번만 보인다', () => {
+  const c = sampleContent();
+  c.threads.text = '결론적으로 혁신적인 도구예요';
+  const ctx = { info: {}, sources: [], operatorMemo: '', material: '' };
+  expect(runChecks(c, { ...ctx, bannedPhrases: ['결론적으로', '혁신적인'] })).toEqual([
+    '금지 표현 「혁신적인」을 썼습니다',
+    '상투 표현 「결론적으로」를 썼습니다',
+  ]);
+});
+
+test('문체 검사의 이모지 한도는 없으면 3이다', () => {
+  const c = sampleContent();
+  c.instagram.caption = '모임 🎉🎉🎉🎉';
+  const ctx = { info: {}, sources: [], operatorMemo: '', material: '', bannedPhrases: [] };
+  expect(runChecks(c, ctx)).toEqual(['이모지가 4개입니다(3개까지)']);
+  expect(runChecks(c, { ...ctx, maxEmoji: 4 })).toEqual([]);
+});

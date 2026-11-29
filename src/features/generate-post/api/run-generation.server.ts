@@ -2,6 +2,7 @@ import type { Firestore } from 'firebase-admin/firestore';
 import sharp from 'sharp';
 import { eventSchema } from '@/entities/event';
 import {
+  captionMaxEmoji,
   isMemoKind,
   POST_KIND_LABELS,
   type Post,
@@ -192,6 +193,7 @@ export async function runGeneration(postId: string, { db, caller, runNews }: Dep
     if (isMemoKind(post.kind)) {
       const memo = post.memo ?? '';
       const { styleSamples, bannedPhrases } = await loadGenerationContext(db);
+      const maxEmoji = captionMaxEmoji(styleSamples);
       const { content, issues } = await generatePost(caller, {
         kind: post.kind,
         stageOrTopic: POST_KIND_LABELS[post.kind],
@@ -203,12 +205,13 @@ export async function runGeneration(postId: string, { db, caller, runNews }: Dep
         operatorMemo: post.operatorMemo,
         styleSamples,
         bannedPhrases,
+        maxEmoji,
       });
       await saveDraft({
         content,
         issues,
         usedFields: [],
-        checkContext: { info: {}, sources: [], material: memo, memo },
+        checkContext: { info: {}, sources: [], material: memo, memo, maxEmoji },
       });
       return;
     }
@@ -228,6 +231,7 @@ export async function runGeneration(postId: string, { db, caller, runNews }: Dep
       post.stage === 'review'
         ? await prepareReviewPhotos(db, postId, post.eventId)
         : { photos: undefined, unused: [] };
+    const maxEmoji = captionMaxEmoji(styleSamples);
     const { content, issues } = await generatePost(caller, {
       kind: 'event',
       stageOrTopic: stageLabel(post.stage, post.countdownDay),
@@ -239,13 +243,14 @@ export async function runGeneration(postId: string, { db, caller, runNews }: Dep
       styleSamples,
       bannedPhrases,
       allowedUrls,
+      maxEmoji,
       ...(photos && { photos }),
     });
     await saveDraft({
       content,
       issues,
       usedFields,
-      checkContext: { info, sources: post.sources, material, allowedUrls },
+      checkContext: { info, sources: post.sources, material, allowedUrls, maxEmoji },
     });
     await deleteUnusedPhotos(db, postId, unused, content);
   } catch (e) {

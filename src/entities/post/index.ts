@@ -6,5 +6,6 @@ export * from './model/recheck';
 export * from './model/schema';
 export * from './model/tabs';
 export * from './model/transition';
+export * from './model/voice-checks';
 export { PostKindTag } from './ui/post-kind-tag';
 export { PostStatusTag } from './ui/post-status-tag';
