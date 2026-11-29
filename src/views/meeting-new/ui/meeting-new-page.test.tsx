@@ -16,7 +16,7 @@ vi.mock('@/entities/event', async (orig) => ({
   ...(await orig<typeof import('@/entities/event')>()),
   subscribeEvents: vi.fn(),
 }));
-vi.mock('@/entities/meeting', () => ({ createMeeting: vi.fn() }));
+vi.mock('@/features/schedule-meeting', () => ({ createMeetingRequest: vi.fn() }));
 vi.mock('@/entities/settings', () => ({ getSettings: vi.fn() }));
 
 import { MeetingNewPage } from './meeting-new-page';

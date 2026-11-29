@@ -1,5 +1,5 @@
 /**
- * 테스트 전용 메모리 Firestore. 이 슬라이스가 쓰는 `doc`·`collection`·`runTransaction`만 흉내 낸다.
+ * 테스트 전용 메모리 Firestore. 서버 모듈 테스트가 쓰는 `doc`·`collection`·`runTransaction`만 흉내 낸다.
  * 트랜잭션은 하나씩 차례로 돌린다(실제 Firestore가 겹친 트랜잭션을 다시 돌려 얻는 결과와 같다).
  */
 export function fakeFirestore(initial: Record<string, Record<string, unknown>> = {}) {

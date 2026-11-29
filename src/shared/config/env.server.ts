@@ -37,6 +37,9 @@ export const firebaseServiceAccountJson = required('FIREBASE_SERVICE_ACCOUNT_JSO
 export const cardSigningSecret = required('CARD_SIGNING_SECRET');
 export const githubDispatchToken = required('GITHUB_DISPATCH_TOKEN');
 export const appBaseUrl = required('APP_BASE_URL');
+/** 없으면 `null`. 쓰는 쪽이 요청 주소 같은 다른 값으로 대신한다. */
+export const appBaseUrlOrNull = (): string | null =>
+  process.env.APP_BASE_URL ? appBaseUrl() : null;
 
 /**
  * GitHub API 주소. dispatch 토큰을 이 주소로 보내므로 평소에는 `https://api.github.com`으로 고정한다.

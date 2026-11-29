@@ -64,7 +64,7 @@ Task 1~20 검토와 배포에서 나온 규칙이다. 새 교훈은 「규칙 �
 ### 구조
 
 - 기능 슬라이스끼리 import하지 않는다. 엔티티 사이 참조는 FSD `@x` 공개 API(`entities/event/@x/post.ts`)를 쓰고, 기능끼리 필요한 동작은 콜백 prop이나 `deps` 주입으로 위 계층(위젯, 라우트, `scripts/`)에서 연결한다. 여러 기능이 쓰는 순수 로직은 엔티티로 내린다(Task 6·7·9·19).
-- 다른 슬라이스의 테스트가 가져다 쓰는 테스트 도우미도 공개 API 규칙을 받는다. 서버 전용이면 `*.server.ts`로 이름 짓는다(Task 17).
+- 다른 슬라이스의 테스트가 가져다 쓰는 테스트 도우미도 공개 API 규칙을 받는다. 서버 전용이면 `*.server.ts`로 이름 짓는다(Task 17). 두 기능 이상의 테스트가 쓰는 도우미는 `src/shared/lib`로 올린다(`fakeFirestore` → `@/shared/lib/firebase/fake-firestore.server`, Task 31).
 - 삭제 확인처럼 같은 상호작용이 세 곳 이상이면 `src/shared/ui`로 올려 모두 그것을 쓴다(`ConfirmAction`, Task 22).
 
 ### 데이터와 동시성

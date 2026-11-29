@@ -4,8 +4,9 @@ import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { type FormEvent, useState } from 'react';
 import { type Event, subscribeEvents } from '@/entities/event';
-import { createMeeting } from '@/entities/meeting';
+import { DEFAULT_DURATION } from '@/entities/meeting';
 import { getSettings } from '@/entities/settings';
+import { createMeetingRequest } from '@/features/schedule-meeting';
 import { seoulDateTimeToIso } from '@/shared/lib/date';
 import { useFirestoreQuery } from '@/shared/lib/query';
 import { Button } from '@/shared/ui/button';
@@ -27,11 +28,13 @@ export function MeetingNewPage({ eventId = '' }: { eventId?: string }) {
     const form = new FormData(e.currentTarget);
     const [date, time] = String(form.get('heldAt')).split('T');
     try {
-      const id = await createMeeting({
+      const { id } = await createMeetingRequest({
         eventId: String(form.get('eventId')) || null,
         title: String(form.get('title')).trim(),
         heldAt: seoulDateTimeToIso(date, time),
+        durationMinutes: DEFAULT_DURATION,
         attendees: form.getAll('attendees').map(String),
+        sendInvite: false,
       });
       router.push(`/meetings/${id}`);
     } catch {
