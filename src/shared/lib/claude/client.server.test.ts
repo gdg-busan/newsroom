@@ -351,14 +351,64 @@ describe('createClaudeCaller', () => {
       spy.mockRestore();
     });
 
-    test('기본 모델이 실패하거나 다른 오류면 다시 부르지 않는다', async () => {
+    test('운영진이 정한 기본 모델이 404이면 claude-opus-5-5로 한 번 다시 부르고 시도마다 기록한다', async () => {
+      const fake = fakeAnthropic(
+        {
+          stop_reason: 'pause_turn',
+          content: [text('검색 중')],
+          usage: { input_tokens: 1_000_000, output_tokens: 0 },
+        },
+        { ...ok, usage: { input_tokens: 1_000_000, output_tokens: 0 } },
+      );
+      fake.create.mockImplementationOnce(fake.create.getMockImplementation() as never);
+      fake.create.mockRejectedValueOnce(notFound());
+      const record = vi.fn();
+      const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+      const caller = createClaudeCaller({
+        anthropic: fake.client,
+        recordUsage: record,
+        getSpentAndCap: room,
+        getModelSettings: pick({}, 'claude-opus-4-6'),
+      });
+      await expect(caller.structured(opts)).resolves.toEqual({ a: 1 });
+      expect(fake.create.mock.calls.map(([r]) => r.model)).toEqual([
+        'claude-opus-4-6',
+        'claude-opus-4-6',
+        'claude-opus-5-5',
+      ]);
+      expect(spy).toHaveBeenCalledWith('Claude 모델 대체', {
+        kind: 'news',
+        model: 'claude-opus-4-6',
+        error: 'NotFoundError',
+      });
+      expect(record.mock.calls.map(([l]) => [l.model, l.costUsd])).toEqual([
+        ['claude-opus-4-6', 5],
+        ['claude-opus-5-5', 4],
+      ]);
+      spy.mockRestore();
+    });
+
+    test('기본 모델이 400이면 다시 부르지 않는다', async () => {
+      const fake = fakeAnthropic();
+      fake.create.mockRejectedValueOnce(badRequest());
+      const caller = createClaudeCaller({
+        anthropic: fake.client,
+        recordUsage: vi.fn(),
+        getSpentAndCap: room,
+        getModelSettings: pick({}, 'claude-opus-4-6'),
+      });
+      await expect(caller.structured(opts)).rejects.toBeInstanceOf(Anthropic.BadRequestError);
+      expect(fake.create).toHaveBeenCalledOnce();
+    });
+
+    test('claude-opus-5-5가 실패하거나 다른 오류면 다시 부르지 않는다', async () => {
       const a = fakeAnthropic();
       a.create.mockRejectedValueOnce(notFound());
       const onDefault = createClaudeCaller({
         anthropic: a.client,
         recordUsage: vi.fn(),
         getSpentAndCap: room,
-        getModelSettings: pick({}, 'claude-sonnet-5-5'),
+        getModelSettings: pick({}),
       });
       await expect(onDefault.structured(opts)).rejects.toBeInstanceOf(Anthropic.NotFoundError);
       expect(a.create).toHaveBeenCalledOnce();

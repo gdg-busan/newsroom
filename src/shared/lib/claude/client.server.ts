@@ -10,6 +10,7 @@ import {
   fallbackModelOf,
   modelFor,
 } from './model-choice';
+import { DEFAULT_MODEL } from './pricing';
 import { costUsd, type UsageKind, type UsageLog } from './usage';
 
 const FALLBACK_BETA = 'server-side-fallback-2026-07-01';
@@ -68,12 +69,18 @@ export function createClaudeCaller({
         return await run(model, opts);
       } catch (e) {
         // 고른 모델이 사라졌거나(404) 도구·인자를 지원하지 않으면(400) 기본 모델로 한 번 다시 부른다.
-        const retry =
-          model !== fallback &&
-          (e instanceof Anthropic.NotFoundError || e instanceof Anthropic.BadRequestError);
-        if (!retry) throw e;
-        console.error('Claude 모델 대체', { kind, model, error: e.name });
-        return run(fallback, opts);
+        // 운영진이 정한 기본 모델이 사라졌으면(404) `claude-opus-5-5`로 다시 부른다. 400은 기본 모델이면 그대로 던진다.
+        // 다시 부르기는 처음부터 다시 하므로, pause_turn으로 이미 청구된 턴(웹 검색 포함)이 한 번 더 청구된다.
+        const notFound = e instanceof Anthropic.NotFoundError;
+        const next =
+          model !== fallback && (notFound || e instanceof Anthropic.BadRequestError)
+            ? fallback
+            : notFound && model !== DEFAULT_MODEL
+              ? DEFAULT_MODEL
+              : null;
+        if (!next) throw e;
+        console.error('Claude 모델 대체', { kind, model, error: (e as Error).name });
+        return run(next, opts);
       }
     },
   };

@@ -8,7 +8,7 @@ export type UsageLog = {
   id: string;
   at: string;
   kind: UsageKind;
-  /** 그 기록의 턴을 실제로 처리한 모델. 예전 기록은 `claude-opus-5-5`로 읽는다. */
+  /** 그 시도에서 요청한 모델. 서버 측 fallback이 응답한 턴도 요청한 모델로 센다. 예전 기록은 `claude-opus-5-5`로 읽는다. */
   model: string;
   inputTokens: number;
   outputTokens: number;
