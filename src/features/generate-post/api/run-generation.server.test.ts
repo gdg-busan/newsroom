@@ -270,3 +270,44 @@ test('원본이 없는 고른 사진은 빼고 이 글에 쓴다고 적지 않�
   ).toEqual(['ph1']);
   expect(store.get('events/e1/photos/ph2')).toMatchObject({ usedByPostId: null });
 });
+
+test('다시 만들기가 실패하면 사진을 지우지 않는다', async () => {
+  gen.generatePost.mockClear();
+  gen.generatePost.mockRejectedValue(new ClaudeRefusalError('x'));
+  const { store, run } = await reviewSetup();
+  await run();
+  expect(store.get('posts/p1')).toMatchObject({ status: 'failed' });
+  for (const id of ['ph3', 'ph4']) {
+    expect(store.has(`events/e1/photos/${id}`)).toBe(true);
+    expect(store.has(`events/e1/photos/${id}/blob/full`)).toBe(true);
+  }
+});
+
+test('다시 만들면 되돌릴 이전 내용을 비워 지운 사진을 되살리지 않는다', async () => {
+  gen.generatePost.mockClear();
+  gen.generatePost.mockResolvedValue({ content: sampleContent(), issues: [] });
+  const { store, run } = await reviewSetup();
+  const old = sampleContent();
+  old.instagram.slides = [
+    ...old.instagram.slides,
+    { title: '', body: '', alt: '사진', photo: { eventId: 'e1', photoId: 'ph4' } },
+  ];
+  store.set('posts/p1', { ...store.get('posts/p1'), previousContent: old });
+  await run();
+  expect(store.has('events/e1/photos/ph4')).toBe(false);
+  expect(store.get('posts/p1')?.previousContent).toBeNull();
+});
+
+test('새 글이 쓰는 사진은 고른 상태가 아니어도 지우지 않는다', async () => {
+  gen.generatePost.mockClear();
+  const content = sampleContent();
+  content.instagram.slides = [
+    ...content.instagram.slides,
+    { title: '', body: '', alt: '사진', photo: { eventId: 'e1', photoId: 'ph4' } },
+  ];
+  gen.generatePost.mockResolvedValue({ content, issues: [] });
+  const { store, run } = await reviewSetup();
+  await run();
+  expect(store.has('events/e1/photos/ph4')).toBe(true);
+  expect(store.has('events/e1/photos/ph3')).toBe(false);
+});

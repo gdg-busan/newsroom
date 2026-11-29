@@ -24,7 +24,10 @@ vi.mock('@/features/edit-event', () => ({
 vi.mock('@/features/generate-post', () => ({ useRequestGeneration: () => ({}) }));
 vi.mock('@/features/link-ticketa', () => ({ TicketaPanel: () => null }));
 vi.mock('@/features/import-survey', () => ({ SurveyImport: () => null }));
-vi.mock('@/features/plan-event-posts', () => ({ ScheduleTable: () => null }));
+vi.mock('@/features/plan-event-posts', () => ({
+  ReviewPostAction: () => null,
+  ScheduleTable: () => null,
+}));
 vi.mock('@/features/upload-review-photos', () => ({ ReviewPhotoGrid: () => null }));
 
 import { EventDetail } from './event-detail';

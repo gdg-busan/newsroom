@@ -22,7 +22,6 @@ import {
   isStaleGeneration,
   type Post,
   PostStatusTag,
-  regenerateBlockedReason,
   stageLabel,
   subscribePosts,
 } from '@/entities/post';
@@ -46,6 +45,7 @@ import { StatusTag } from '@/shared/ui/status-tag';
 import { Textarea } from '@/shared/ui/textarea';
 import type { StatusTone } from '@/shared/ui/tokens';
 import { awaitingPhotos } from '../model/awaiting-photos';
+import { blockedReason } from '../model/blocked-reason';
 
 const STATE_TAGS: Record<Exclude<ScheduleState, 'exists'>, { label: string; tone: StatusTone }> = {
   planned: { label: '예정', tone: 'draft' },
@@ -61,14 +61,6 @@ export type CreateRequest = RowKey & {
   scheduledAt?: string;
   operatorMemo: string;
 };
-
-/** 다시 만들 수 없는 이유. 없으면 `null`. 서버(`markGenerating`)도 같은 조건으로 막는다. */
-function blockedReason(post: Post, now: number): string | null {
-  const reason = regenerateBlockedReason(post, now);
-  if (reason) return reason;
-  if (post.status === 'generating' && !isStaleGeneration(post, now)) return '글을 만드는 중입니다';
-  return null;
-}
 
 /**
  * 행사 상세의 「게시글」. 단계·D-값마다 한 줄이고 예정일·상태·켜기·만들기를 한곳에서 다룬다.
