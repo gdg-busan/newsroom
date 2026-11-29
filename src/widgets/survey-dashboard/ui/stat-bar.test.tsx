@@ -60,3 +60,16 @@ test('값이 다섯 개여도 막대 색이 모두 다르다', () => {
   const tones = [...container.querySelectorAll('span')].map((s) => s.className.split(' ')[0]);
   expect(new Set(tones).size).toBe(5);
 });
+
+test('다섯째 구간은 흰 칸처럼 비어 보이지 않게 잉크 왼쪽 선이 있다', () => {
+  const { container } = render(
+    <StatBarGraphic
+      stat={stat({
+        buckets: null,
+        distribution: ['1', '2', '3', '4', '5'].map((value) => ({ value, count: 1 })),
+      })}
+    />,
+  );
+  const fifth = container.querySelectorAll('span')[4];
+  expect(fifth).toHaveClass('border-l', 'border-l-ink');
+});

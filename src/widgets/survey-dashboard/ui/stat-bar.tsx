@@ -1,7 +1,13 @@
 import type { ColumnStat } from '@/entities/survey';
 
 // 값이 다섯 개까지 이웃한 막대의 색이 모두 다르다.
-const DISTRIBUTION_TONES = ['bg-ink', 'bg-muted', 'bg-border', 'bg-line', 'bg-sheet'];
+const DISTRIBUTION_TONES = [
+  'bg-ink',
+  'bg-muted',
+  'bg-border',
+  'bg-line',
+  'bg-sheet border-l border-l-ink',
+];
 
 export const percent = (rate: number | null) =>
   rate === null ? '—' : `${(rate * 100).toFixed(1)}%`;
