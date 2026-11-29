@@ -45,7 +45,9 @@ export function AlbumPicker({ eventId, hasAlbum, room, onImport, onImportingChan
   const helpId = useId();
   const [open, setOpen] = useState(false);
   const [notes, setNotes] = useState<string[]>([]);
-  const blocked = !hasAlbum || room <= 0;
+  // 가져오는 중에 대화상자를 닫아도 받기·저장은 이어진다. 끝날 때까지 다시 열어 두 번째 가져오기를 시작하지 못하게 막는다.
+  const [importing, setImporting] = useState(false);
+  const blocked = !hasAlbum || room <= 0 || importing;
 
   return (
     <>
@@ -80,9 +82,11 @@ export function AlbumPicker({ eventId, hasAlbum, room, onImport, onImportingChan
               onImport={onImport}
               onStart={() => {
                 setNotes([]);
+                setImporting(true);
                 onImportingChange(true);
               }}
               onDone={(n) => {
+                setImporting(false);
                 onImportingChange(false);
                 setNotes(n);
                 setOpen(false);

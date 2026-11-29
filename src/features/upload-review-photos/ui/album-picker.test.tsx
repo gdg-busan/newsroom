@@ -203,3 +203,24 @@ test('사진을 받지 못하면(404·502·연결 실패) 장수를 알리고, �
   await open(user);
   expect(screen.getByText('', { selector: 'p[role="status"].order-last' })).toBeEmptyDOMElement();
 });
+
+test('가져오는 중에 대화상자를 닫으면 끝날 때까지 다시 열 수 없다', async () => {
+  const user = userEvent.setup();
+  let release: (r: Response) => void = () => {};
+  fetchMock.mockResolvedValueOnce(list(1)).mockReturnValueOnce(new Promise((r) => (release = r)));
+  renderPicker();
+  await open(user);
+  await user.click(await screen.findByRole('button', { name: '사진 1' }));
+  await user.click(screen.getByRole('button', { name: '가져오기' }));
+  await user.click(screen.getByRole('button', { name: '취소' }));
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  const trigger = screen.getByRole('button', { name: '앨범에서 고르기' });
+  expect(trigger).toHaveAttribute('aria-disabled', 'true');
+  await user.click(trigger);
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+  release(jpeg());
+  await waitFor(() => expect(onImport).toHaveBeenCalledTimes(1));
+  await waitFor(() => expect(trigger).not.toHaveAttribute('aria-disabled'));
+  expect(fetchMock).toHaveBeenCalledTimes(2);
+});
