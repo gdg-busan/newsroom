@@ -105,6 +105,24 @@ test.describe('일반 데이터', () => {
   }
 });
 
+test('calendar-new-meeting', async ({ page }) => {
+  await page.goto('/calendar');
+  await page.getByRole('button', { name: '새 회의' }).click();
+  await expect(page.getByRole('dialog', { name: '새 회의' })).toBeVisible();
+  // 대화상자가 열리면 본문(`main`)이 가려지므로 `check` 대신 캡처와 axe만 본다.
+  for (const width of WIDTHS) {
+    await page.setViewportSize({ width, height: 900 });
+    await settle(page);
+    await page.screenshot({ path: `${SCREENS}/calendar-new-meeting-${width}.png` });
+    const { violations } = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+      .analyze();
+    expect
+      .soft(violations.map(({ id, nodes }) => ({ id, targets: nodes.map((n) => n.target) })))
+      .toEqual([]);
+  }
+});
+
 test.describe('빈 데이터', () => {
   // 빈 데이터를 만들었다가 되돌리므로 다시 시도하지 않는다. 실패로 작업자가 바뀌면 afterAll이 먼저 되돌리고 beforeAll이 다시 비운다.
   test.describe.configure({ retries: 0 });

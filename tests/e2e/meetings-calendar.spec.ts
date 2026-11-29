@@ -91,6 +91,36 @@ test('달력에 행사 띠와 회의가 보이고 범례 색이 같다', async (
   await expect(page).toHaveURL(new RegExp(`/events/${SEED.eventId}$`));
 });
 
+test('달력에서 날짜를 골라 바로 회의를 만들고, 만든 회의가 그 날짜에 보인다', async ({ page }) => {
+  await page.goto('/calendar');
+  // 보이는 달의 15일에 만든다. 다시 시도해도 겹치지 않게 제목에 시각을 붙인다.
+  const label = await page.getByText(/^\d{4}\.\d{2}$/).textContent();
+  const [year, month] = String(label).split('.').map(Number);
+  const date = `${year}-${String(month).padStart(2, '0')}-15`;
+  const title = `달력 회의 ${Date.now()}`;
+  await page.getByRole('button', { name: `${month}월 15일 회의 만들기` }).click();
+  const dialog = page.getByRole('dialog', { name: '새 회의' });
+  await expect(dialog.getByLabel('날짜')).toHaveValue(date);
+  await dialog.getByLabel('제목').fill(title);
+  await dialog.getByLabel('시각').fill('19:00');
+  // 에뮬레이터에는 Google 연결이 없어 초대 선택이 막혀 있다.
+  await expect(
+    dialog.getByRole('checkbox', { name: 'Google Calendar로 초대 보내기' }),
+  ).toBeDisabled();
+  await dialog.getByRole('button', { name: '회의 만들기' }).click();
+  await expect(dialog).toBeHidden();
+  const notice = page.getByRole('status').filter({ hasText: '회의를 만들었습니다.' });
+  await expect(notice).toBeVisible();
+  await expect(notice).not.toContainText('캘린더 초대');
+  const cell = page.getByRole('cell').filter({ has: page.locator(`time[datetime="${date}"]`) });
+  await expect(cell.getByRole('link', { name: new RegExp(`19:00 ${title}`) })).toBeVisible();
+  await expectNoViolations(page);
+  await notice.getByRole('link', { name: '회의 열기' }).click();
+  await expect(page).toHaveURL(/\/meetings\/[^/]+$/);
+  await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
+  await expect(page.getByRole('button', { name: '캘린더 초대 보내기' })).toBeVisible();
+});
+
 test('글 상세의 AI 패널 이름과 막힌 버튼 모양', async ({ page }) => {
   await page.goto(`/posts/${SEED.draftPostId}`);
   await expect(page.getByRole('heading', { level: 2, name: 'AI로 다시 쓰기' })).toBeVisible();
