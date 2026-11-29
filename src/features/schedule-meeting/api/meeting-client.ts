@@ -12,9 +12,9 @@ export type CreateMeetingInput = {
   sendInvite: boolean;
 };
 
-async function post<T>(url: string, body: unknown, fallback: string): Promise<T> {
+async function post<T>(url: string, body: unknown, fallback: string, method = 'POST'): Promise<T> {
   const res = await fetch(url, {
-    method: 'POST',
+    method,
     headers: {
       authorization: `Bearer ${await getIdTokenOrThrow()}`,
       'content-type': 'application/json',
@@ -41,4 +41,9 @@ export async function sendInviteRequest(id: string): Promise<MeetingCalendar> {
     '초대를 보내지 못했습니다',
   );
   return out.calendar;
+}
+
+/** 회의 삭제. Calendar 일정을 취소하지 못하면 서버의 이유 문구로 던진다. */
+export async function deleteMeetingRequest(id: string): Promise<void> {
+  await post(`/api/meetings/${id}`, undefined, '회의를 삭제하지 못했습니다', 'DELETE');
 }

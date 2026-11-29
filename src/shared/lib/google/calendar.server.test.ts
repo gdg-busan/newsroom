@@ -1,5 +1,10 @@
 import { expect, test } from 'vitest';
-import { buildCalendarEvent, calendarEventId, createMeetingEvent } from './calendar.server';
+import {
+  buildCalendarEvent,
+  calendarEventId,
+  cancelMeetingEvent,
+  createMeetingEvent,
+} from './calendar.server';
 import { fakeGoogleFetch } from './fake-google.server';
 import { GoogleApiError } from './oauth.server';
 
@@ -104,4 +109,35 @@ test('409 뒤 조회 실패와 그 밖의 오류는 GoogleApiError이고 토큰�
   await expect(createMeetingEvent(deps(f2), 'rt-fake', input)).rejects.toBeInstanceOf(
     GoogleApiError,
   );
+});
+
+const EVENT = `https://www.googleapis.com/calendar/v3/calendars/primary/events/${calendarEventId('m1')}`;
+const cancelWith = (status: number) =>
+  fakeGoogleFetch({
+    [TOKEN]: token,
+    [`DELETE ${EVENT}`]: () => new Response(null, { status }),
+  });
+
+test('cancelMeetingEvent는 sendUpdates=all로 일정을 지운다', async () => {
+  const fetch = cancelWith(204);
+  await expect(cancelMeetingEvent(deps(fetch), 'rt-fake', calendarEventId('m1'))).resolves.toBe(
+    undefined,
+  );
+  const call = fetch.calls.find((c) => c.method === 'DELETE');
+  expect(call?.query).toEqual({ sendUpdates: 'all' });
+  expect(call?.headers.authorization).toBe('Bearer at-fake');
+});
+
+test('cancelMeetingEvent는 이미 없는 일정(404·410)을 성공으로 본다', async () => {
+  for (const status of [404, 410]) {
+    await expect(
+      cancelMeetingEvent(deps(cancelWith(status)), 'rt-fake', calendarEventId('m1')),
+    ).resolves.toBe(undefined);
+  }
+});
+
+test('cancelMeetingEvent는 그 밖의 실패를 GoogleApiError로 던진다', async () => {
+  await expect(
+    cancelMeetingEvent(deps(cancelWith(500)), 'rt-fake', calendarEventId('m1')),
+  ).rejects.toBeInstanceOf(GoogleApiError);
 });

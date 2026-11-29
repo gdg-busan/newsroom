@@ -1,6 +1,7 @@
 export {
   type CreateMeetingInput,
   createMeetingRequest,
+  deleteMeetingRequest,
   sendInviteRequest,
 } from './api/meeting-client';
 export { InviteStatus } from './ui/invite-status';

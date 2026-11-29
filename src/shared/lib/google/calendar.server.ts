@@ -72,3 +72,17 @@ export async function createMeetingEvent(
   if (!existing.ok) throw new GoogleApiError(existing.status);
   return toResult(await existing.json());
 }
+
+/** 일정을 취소하고 참석자에게 취소 메일을 보낸다. 이미 없는 일정(404·410)은 성공으로 본다. */
+export async function cancelMeetingEvent(
+  deps: GoogleDeps,
+  refreshToken: string,
+  eventId: string,
+): Promise<void> {
+  const accessToken = await refreshAccessToken(deps, refreshToken);
+  const res = await deps.fetch(`${EVENTS_URL}/${encodeURIComponent(eventId)}?sendUpdates=all`, {
+    method: 'DELETE',
+    headers: { authorization: `Bearer ${accessToken}` },
+  });
+  if (!res.ok && res.status !== 404 && res.status !== 410) throw new GoogleApiError(res.status);
+}

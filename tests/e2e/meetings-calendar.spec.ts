@@ -135,3 +135,21 @@ test('글 상세의 AI 패널 이름과 막힌 버튼 모양', async ({ page }) 
     'rgb(216, 211, 200)',
   );
 });
+
+test('초대 없는 회의를 「회의 삭제」로 지우면 목록으로 가고 목록에서 사라진다', async ({
+  page,
+}) => {
+  const title = `지울 회의 ${Date.now()}`;
+  await page.goto('/meetings/new?date=2026-12-03');
+  await page.getByLabel('제목').fill(title);
+  await page.getByLabel('시각').fill('19:00');
+  await page.getByRole('button', { name: '회의 만들기' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
+  // 캘린더 일정이 없으므로 취소 메일 안내가 없다.
+  await expect(page.getByText('참석자에게 취소 메일이 갑니다.')).toHaveCount(0);
+  await page.getByRole('button', { name: '회의 삭제' }).click();
+  await page.getByRole('button', { name: '정말 삭제' }).click();
+  await expect(page).toHaveURL(/\/meetings$/);
+  await expect(page.getByRole('table', { name: '회의 목록' })).toBeVisible();
+  await expect(page.getByRole('link', { name: title })).toHaveCount(0);
+});
