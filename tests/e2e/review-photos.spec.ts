@@ -73,7 +73,7 @@ test('사진을 줄여 올리고 키보드로 고르고 순서를 바꾸며, 사
     'aria-pressed',
     'true',
   );
-  await page.getByRole('button', { name: '사진 3 앞으로' }).click();
+  await page.getByRole('button', { name: '앞으로 (사진 3)' }).click();
   await expect(page.getByRole('button', { name: '사진 3, 1번째로 고름' })).toBeVisible();
   await expect(page.getByRole('button', { name: '사진 2, 2번째로 고름' })).toBeVisible();
   await expect(page.getByText('고른 사진 2장 / 올린 사진 3장')).toBeVisible();

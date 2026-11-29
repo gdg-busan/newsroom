@@ -15,13 +15,28 @@ import {
  */
 export function revisionSchemaFor(current: PostContent): z.ZodType<PostContent> {
   if (!hasPhotoSlides(current)) return generatedContentSchema;
-  return postContentSchema.extend({
-    instagram: postContentSchema.shape.instagram.extend({
-      slides: z
-        .array(slideSchema.omit({ photo: true }).extend({ alt: z.string().min(1) }))
-        .length(current.instagram.slides.length),
-    }),
-  });
+  const photoAt = current.instagram.slides.map((s) => !!s.photo);
+  return postContentSchema
+    .extend({
+      instagram: postContentSchema.shape.instagram.extend({
+        slides: z
+          .array(slideSchema.omit({ photo: true }).extend({ alt: z.string().min(1) }))
+          .length(current.instagram.slides.length),
+      }),
+    })
+    .superRefine((c, ctx) => {
+      // 글자 카드 자리는 생성 스키마처럼 제목·본문이 있어야 한다. 사진 카드 자리만 비어도 된다.
+      c.instagram.slides.forEach((s, i) => {
+        if (photoAt[i]) return;
+        for (const key of ['title', 'body'] as const)
+          if (!s[key])
+            ctx.addIssue({
+              code: 'custom',
+              path: ['instagram', 'slides', i, key],
+              message: '글자 카드의 제목·본문은 비울 수 없습니다',
+            });
+      });
+    });
 }
 
 /** 사진 카드는 대체 텍스트만 고친다. 사진과 위치는 원래 글을 따른다. */

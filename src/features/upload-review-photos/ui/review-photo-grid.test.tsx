@@ -63,13 +63,13 @@ test('사진을 누르면 다음 번호로 고르고, 앞으로·뒤로로 순�
   renderGrid();
   await user.click(await screen.findByRole('button', { name: '사진 1' }));
   expect(updateSelection).toHaveBeenLastCalledWith('e1', [{ id: 'p0', selectedOrder: 3 }]);
-  await user.click(screen.getByRole('button', { name: '사진 3 앞으로' }));
+  await user.click(screen.getByRole('button', { name: '앞으로 (사진 3)' }));
   expect(updateSelection).toHaveBeenLastCalledWith('e1', [
     { id: 'p2', selectedOrder: 1 },
     { id: 'p4', selectedOrder: 2 },
   ]);
   // 저장 응답(구독)이 오기 전에도 바뀐 번호로 다음 동작을 계산한다.
-  await user.click(screen.getByRole('button', { name: '사진 5 뒤로' }));
+  await user.click(screen.getByRole('button', { name: '뒤로 (사진 5)' }));
   expect(updateSelection).toHaveBeenLastCalledWith('e1', [
     { id: 'p4', selectedOrder: 3 },
     { id: 'p0', selectedOrder: 2 },

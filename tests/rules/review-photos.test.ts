@@ -85,3 +85,13 @@ test('행사 문서와 다른 하위 문서는 그대로 쓴다', async () => {
   await assertSucceeds(setDoc(doc(db, 'events/e9'), { title: 't' }));
   await assertSucceeds(setDoc(doc(db, 'events/e9/private/ops'), { memo: 'm' }));
 });
+
+test('고를 때 올린 사람과 올린 시각은 바꾸지 못한다', async () => {
+  const db = operator();
+  await assertSucceeds(setDoc(doc(db, 'events/e1/photos/p6'), photo()));
+  await assertFails(updateDoc(doc(db, 'events/e1/photos/p6'), { uploadedBy: 'b@gdg.dev' }));
+  await assertFails(
+    updateDoc(doc(db, 'events/e1/photos/p6'), { uploadedAt: '2026-12-01T00:00:00.000Z' }),
+  );
+  await assertSucceeds(updateDoc(doc(db, 'events/e1/photos/p6'), { selectedOrder: 2 }));
+});

@@ -102,3 +102,13 @@ test('사진 글의 검증 스키마는 원래 장수를 받고 사진 카드의
   // 사진이 없는 글은 지금 생성 스키마를 그대로 쓴다.
   expect(revisionSchemaFor(sampleContent()).safeParse(ok).success).toBe(false);
 });
+
+test('사진 글의 검증 스키마도 글자 카드의 빈 제목·본문은 거부한다', () => {
+  const schema = revisionSchemaFor(samplePhotoContent());
+  const emptyText = revisedPhoto();
+  emptyText.instagram.slides[0].title = '';
+  expect(schema.safeParse(emptyText).success).toBe(false);
+  const emptyBody = revisedPhoto();
+  emptyBody.instagram.slides[3].body = '';
+  expect(schema.safeParse(emptyBody).success).toBe(false);
+});

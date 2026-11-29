@@ -48,7 +48,9 @@ service cloud.firestore {
       }
       allow create: if isOperator() && validPhoto()
         && request.resource.data.uploadedBy == request.auth.token.email;
-      allow update: if isOperator() && validPhoto();
+      allow update: if isOperator() && validPhoto()
+        && request.resource.data.uploadedBy == resource.data.uploadedBy
+        && request.resource.data.uploadedAt == resource.data.uploadedAt;
       allow delete: if isOperator();
 
       match /blob/{blobId} {

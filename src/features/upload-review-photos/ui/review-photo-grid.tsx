@@ -205,7 +205,7 @@ export function ReviewPhotoGrid({ eventId }: { eventId: string }) {
                         disabled={order === 1}
                         onClick={() => void save(moveSelection(latest(), p.id, -1))}
                       >
-                        <span className="sr-only">{name}</span> 앞으로
+                        앞으로 <span className="sr-only">({name})</span>
                       </Button>
                       <Button
                         type="button"
@@ -214,7 +214,7 @@ export function ReviewPhotoGrid({ eventId }: { eventId: string }) {
                         disabled={order === selectedCount}
                         onClick={() => void save(moveSelection(latest(), p.id, 1))}
                       >
-                        <span className="sr-only">{name}</span> 뒤로
+                        뒤로 <span className="sr-only">({name})</span>
                       </Button>
                     </div>
                   )}
