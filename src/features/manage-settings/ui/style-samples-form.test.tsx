@@ -62,3 +62,25 @@ test('샘플 길이 한도는 설정 값을 따른다', async () => {
   expect(onAdd).not.toHaveBeenCalled();
   expect(await screen.findByRole('alert')).toHaveTextContent('1000자까지');
 });
+
+test('목록은 두 줄까지 줄여 보이고 「전체 보기」로 펼치고 「접기」로 다시 줄인다', async () => {
+  const user = userEvent.setup();
+  const text = '첫 줄\n둘째 줄\n셋째 줄';
+  render(
+    <StyleSamplesForm
+      samples={[{ id: 's1', channel: 'instagram', text }]}
+      maxChars={4000}
+      onAdd={vi.fn()}
+      onDelete={vi.fn()}
+    />,
+  );
+  const body = screen.getByText(/첫 줄/);
+  expect(body).toHaveClass('line-clamp-2');
+  const more = screen.getByRole('button', { name: '전체 보기' });
+  expect(more).toHaveAttribute('aria-expanded', 'false');
+  expect(more).toHaveAttribute('aria-controls', body.id);
+  await user.click(more);
+  expect(body).not.toHaveClass('line-clamp-2');
+  await user.click(screen.getByRole('button', { name: '접기' }));
+  expect(body).toHaveClass('line-clamp-2');
+});
