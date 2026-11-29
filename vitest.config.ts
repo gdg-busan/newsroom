@@ -9,6 +9,7 @@ export default defineConfig({
     setupFiles: ['./vitest.setup.ts'],
     include: [
       'src/**/*.test.{ts,tsx}',
+      'functions/**/*.test.ts',
       'app/**/*.test.{ts,tsx}',
       'tests/rules/**/*.test.ts',
       'tests/e2e/**/*.test.ts',

@@ -13,3 +13,6 @@ firebase-debug.log
 .DS_Store
 .serena/
 firestore-debug.log
+functions/lib/
+functions/.env*
+functions/.secret.local
