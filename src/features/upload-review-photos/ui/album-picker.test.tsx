@@ -20,6 +20,7 @@ const jpeg = () =>
 
 const fetchMock = vi.fn<typeof fetch>();
 const onImport = vi.fn<(files: File[]) => Promise<void>>();
+const onImportingChange = vi.fn<(importing: boolean) => void>();
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -39,6 +40,7 @@ const renderPicker = (props: { hasAlbum?: boolean; room?: number } = {}) =>
         hasAlbum={props.hasAlbum ?? true}
         room={props.room ?? 30}
         onImport={onImport}
+        onImportingChange={onImportingChange}
       />
     </QueryClientProvider>,
   );
@@ -122,6 +124,14 @@ test('가져오기는 고른 id마다 사진을 받아 JPEG 파일로 넘기고,
     expect(f.type).toBe('image/jpeg');
   }
   expect(files.map((f) => f.name)).toEqual(['a1.jpg', 'a3.jpg']);
+  // 가져오기 전체(받기·저장) 동안 그리드에 알린다.
+  expect(onImportingChange.mock.calls).toEqual([[true], [false]]);
+  expect(onImportingChange.mock.invocationCallOrder[0]).toBeLessThan(
+    fetchMock.mock.invocationCallOrder[1],
+  );
+  expect(onImportingChange.mock.invocationCallOrder[1]).toBeGreaterThan(
+    onImport.mock.invocationCallOrder[0],
+  );
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   expect(screen.getByText('1장은 사진이 아니어서 건너뛰었습니다.')).toBeInTheDocument();
 });
@@ -168,4 +178,28 @@ test('앨범이 더 있으면 처음 몇 장만 보인다고 안내하고, 비�
   fetchMock.mockResolvedValueOnce(list(0));
   await open(user);
   expect(await screen.findByText('앨범에 사진이 없습니다.')).toBeInTheDocument();
+});
+
+test('사진을 받지 못하면(404·502·연결 실패) 장수를 알리고, 다시 열면 알림을 지운다', async () => {
+  const user = userEvent.setup();
+  fetchMock
+    .mockResolvedValueOnce(list(3))
+    .mockResolvedValueOnce(Response.json({ error: '앨범에 없는 사진입니다' }, { status: 404 }))
+    .mockResolvedValueOnce(Response.json({ error: '사진을 받지 못했습니다' }, { status: 502 }))
+    .mockRejectedValueOnce(new TypeError('Failed to fetch'));
+  renderPicker();
+  await open(user);
+  for (const name of ['사진 1', '사진 2', '사진 3'])
+    await user.click(await screen.findByRole('button', { name }));
+  await user.click(screen.getByRole('button', { name: '가져오기' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  expect(onImport).not.toHaveBeenCalled();
+  expect(screen.getByRole('status')).toHaveTextContent(
+    '3장은 받지 못했습니다. 다시 시도해 주세요.',
+  );
+  expect(onImportingChange.mock.calls).toEqual([[true], [false]]);
+
+  fetchMock.mockResolvedValueOnce(list(1));
+  await open(user);
+  expect(screen.getByText('', { selector: 'p[role="status"].order-last' })).toBeEmptyDOMElement();
 });

@@ -36,10 +36,12 @@ type Props = {
   hasAlbum: boolean;
   room: number;
   onImport: (files: File[]) => Promise<void>;
+  /** 받기부터 저장까지 가져오는 동안 `true`. 그동안 「사진 올리기」를 막아 두 입구가 남은 장수를 함께 넘지 않게 한다. */
+  onImportingChange: (importing: boolean) => void;
 };
 
 /** 행사 「구글 포토 앨범 링크」의 사진을 골라 「사진 올리기」와 같은 경로(`onImport`)로 넘긴다. */
-export function AlbumPicker({ eventId, hasAlbum, room, onImport }: Props) {
+export function AlbumPicker({ eventId, hasAlbum, room, onImport, onImportingChange }: Props) {
   const helpId = useId();
   const [open, setOpen] = useState(false);
   const [notes, setNotes] = useState<string[]>([]);
@@ -65,12 +67,10 @@ export function AlbumPicker({ eventId, hasAlbum, room, onImport }: Props) {
           「구글 포토 앨범 링크」를 저장하면 쓸 수 있습니다.
         </p>
       )}
-      {notes.length > 0 && (
-        // 그리드의 단추 줄(flex-wrap)에서 줄을 바꿔 맨 아래에 보인다.
-        <p role="status" className="order-last basis-full text-[13px] text-muted">
-          {notes.join(' ')}
-        </p>
-      )}
+      {/* 그리드의 단추 줄(flex-wrap)에서 줄을 바꿔 맨 아래에 보인다. 알림이 읽히도록 늘 두고 비면 숨긴다. */}
+      <p role="status" className="order-last basis-full text-[13px] text-muted empty:hidden">
+        {notes.join(' ')}
+      </p>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-2xl">
           {open && (
@@ -78,7 +78,12 @@ export function AlbumPicker({ eventId, hasAlbum, room, onImport }: Props) {
               eventId={eventId}
               room={room}
               onImport={onImport}
+              onStart={() => {
+                setNotes([]);
+                onImportingChange(true);
+              }}
               onDone={(n) => {
+                onImportingChange(false);
                 setNotes(n);
                 setOpen(false);
               }}
@@ -95,9 +100,14 @@ function AlbumBody({
   eventId,
   room,
   onImport,
+  onStart,
   onDone,
   onCancel,
-}: Omit<Props, 'hasAlbum'> & { onDone: (notes: string[]) => void; onCancel: () => void }) {
+}: Omit<Props, 'hasAlbum' | 'onImportingChange'> & {
+  onStart: () => void;
+  onDone: (notes: string[]) => void;
+  onCancel: () => void;
+}) {
   const album = useQuery({
     queryKey: ['events', eventId, 'album-photos'],
     queryFn: () => fetchAlbum(eventId),
@@ -116,6 +126,7 @@ function AlbumBody({
     const files: File[] = [];
     let skipped = 0;
     let failed = 0;
+    onStart();
     // 한 장씩 받는다. 라우트 응답 마감을 사진 한 장 단위로 나눈다(명세 §5.2).
     for (const [i, id] of ids.entries()) {
       setProgress(`${i + 1}/${ids.length}장 가져오는 중`);
@@ -128,11 +139,14 @@ function AlbumBody({
         failed++;
       }
     }
-    if (files.length) await onImport(files);
-    onDone([
-      ...(skipped ? [`${skipped}장은 사진이 아니어서 건너뛰었습니다.`] : []),
-      ...(failed ? [`${failed}장은 받지 못했습니다. 다시 시도해 주세요.`] : []),
-    ]);
+    try {
+      if (files.length) await onImport(files);
+    } finally {
+      onDone([
+        ...(skipped ? [`${skipped}장은 사진이 아니어서 건너뛰었습니다.`] : []),
+        ...(failed ? [`${failed}장은 받지 못했습니다. 다시 시도해 주세요.`] : []),
+      ]);
+    }
   }
 
   return (

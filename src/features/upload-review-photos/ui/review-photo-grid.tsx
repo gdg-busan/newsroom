@@ -47,6 +47,7 @@ export function ReviewPhotoGrid({ eventId, hasAlbum }: { eventId: string; hasAlb
   const client = useQueryClient();
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
+  const [importing, setImporting] = useState(false);
   const [errors, setErrors] = useState<string[]>([]);
   const [status, setStatus] = useState('');
 
@@ -127,7 +128,7 @@ export function ReviewPhotoGrid({ eventId, hasAlbum }: { eventId: string; hasAlb
           <Button
             type="button"
             variant="outline"
-            disabled={busy || full || !photos.data}
+            disabled={busy || importing || full || !photos.data}
             onClick={() => input.current?.click()}
           >
             {busy ? '올리는 중' : '사진 올리기'}
@@ -135,8 +136,10 @@ export function ReviewPhotoGrid({ eventId, hasAlbum }: { eventId: string; hasAlb
           <AlbumPicker
             eventId={eventId}
             hasAlbum={hasAlbum}
-            room={photos.data ? MAX_PHOTOS_PER_EVENT - list.length : 0}
+            // 「사진 올리기」로 올리는 중에는 막는다. 가져오기가 부른 `upload`의 `busy`는 열린 대화상자에 그대로 둔다.
+            room={photos.data && (importing || !busy) ? MAX_PHOTOS_PER_EVENT - list.length : 0}
             onImport={upload}
+            onImportingChange={setImporting}
           />
           <input
             ref={input}
