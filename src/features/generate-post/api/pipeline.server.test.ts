@@ -210,7 +210,7 @@ test('사진이 없으면 지금처럼 글자 카드 스키마로 부르고 이�
   expect(calls[0].schema.safeParse(sampleContent()).success).toBe(true);
 });
 
-test('글 종류·단계에 쓸 수 없는 카드 틀은 본문으로 바꾸고 검사 결과에 남긴다', async () => {
+test('글 종류·단계에 쓸 수 없는 카드 틀은 본문으로 바꾸고 검사 문제로 남기지 않는다', async () => {
   const final = withThreads('11월 21일 https://ticketa.co/e/abc에서 신청하세요');
   final.instagram.slides[1].layout = 'dday';
   const { caller, calls } = fakeCaller([sampleContent(), { problems: [] }, final]);
@@ -218,5 +218,6 @@ test('글 종류·단계에 쓸 수 없는 카드 틀은 본문으로 바꾸고 
   expect(calls).toHaveLength(3);
   expect(calls[0].system).toContain('cover, body, info, cta');
   expect(out.content.instagram.slides.map((s) => s.layout)).toEqual(['cover', 'body', 'cta']);
-  expect(out.issues).toEqual(['2번 카드 틀을 본문으로 바꿨습니다']);
+  expect(out.issues).toEqual([]);
+  expect(out.layoutFixes).toEqual([1]);
 });

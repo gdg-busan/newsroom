@@ -348,16 +348,13 @@ test('문체 검사의 이모지 한도는 없으면 3이다', () => {
   expect(runChecks(c, { ...ctx, maxEmoji: 4 })).toEqual([]);
 });
 
-test('쓸 수 없는 카드 틀은 본문으로 바꾸고 검사 결과에 남긴다', () => {
+test('쓸 수 없는 카드 틀은 본문으로 바꾸고 바꾼 카드 번호를 돌려준다', () => {
   const c = sampleContent();
   c.instagram.slides[0].layout = 'dday';
   c.instagram.slides[1].layout = 'info';
   const out = fixDisallowedLayouts(c, ['cover', 'body', 'cta']);
   expect(out.content.instagram.slides.map((s) => s.layout)).toEqual(['body', 'body', 'cta']);
-  expect(out.issues).toEqual([
-    '1번 카드 틀을 본문으로 바꿨습니다',
-    '2번 카드 틀을 본문으로 바꿨습니다',
-  ]);
+  expect(out.fixed).toEqual([0, 1]);
   expect(c.instagram.slides[0].layout).toBe('dday');
-  expect(fixDisallowedLayouts(sampleContent(), ['cover', 'body', 'cta']).issues).toEqual([]);
+  expect(fixDisallowedLayouts(sampleContent(), ['cover', 'body', 'cta']).fixed).toEqual([]);
 });

@@ -141,7 +141,7 @@ export function findUnbackedFirstPerson(text: string, operatorMemo: string): str
     : [];
 }
 
-/** 비어 있는 카드 제목·본문을 찾는다. 대체 텍스트는 `findMissingAlt`가 본다. 사진 카드는 글자가 없다. */
+/** 비어 있는 카드 제목·본문을 찾는다. 대체 텍스트는 `findMissingAlt`가 본다. 사진 카드는 제목이 없고 설명은 비어도 된다. */
 export function findEmptyFields(c: PostContent): string[] {
   return c.instagram.slides.flatMap((s, i) =>
     s.photo
@@ -190,18 +190,22 @@ const slideLengthIssues = (c: PostContent) =>
         ],
   );
 
-/** 쓸 수 없는 틀(`allowed` 밖)을 고른 글자 카드를 본문 틀로 바꾼다. 사진 카드는 코드가 틀을 정하므로 보지 않는다. */
+/**
+ * 쓸 수 없는 틀(`allowed` 밖)을 고른 글자 카드를 본문 틀로 바꾸고, 바꾼 카드 번호(0부터)를 돌려준다.
+ * 이미 고친 자동 수정이므로 검사 문제(issues)로 남기지 않는다. 남기면 승인이 막힌다(명세 §5.4).
+ * 사진 카드는 코드가 틀을 정하므로 보지 않는다.
+ */
 export function fixDisallowedLayouts(
   c: PostContent,
   allowed: readonly CardLayout[],
-): { content: PostContent; issues: string[] } {
-  const issues: string[] = [];
+): { content: PostContent; fixed: number[] } {
+  const fixed: number[] = [];
   const slides = c.instagram.slides.map((s, i) => {
     if (s.photo || !s.layout || allowed.includes(s.layout)) return s;
-    issues.push(`${i + 1}번 카드 틀을 본문으로 바꿨습니다`);
+    fixed.push(i);
     return { ...s, layout: 'body' as const };
   });
-  return { content: { ...c, instagram: { ...c.instagram, slides } }, issues };
+  return { content: { ...c, instagram: { ...c.instagram, slides } }, fixed };
 }
 
 export function runChecks(

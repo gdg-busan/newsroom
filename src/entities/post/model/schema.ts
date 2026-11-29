@@ -112,7 +112,7 @@ export const bodyParagraphCount = (body: string) => body.split(/\n\s*\n/).filter
 export const slidePhotoSchema = z.object({ eventId: z.string(), photoId: z.string() });
 export type SlidePhoto = z.infer<typeof slidePhotoSchema>;
 
-/** 사진 슬라이드(`photo` 있음)는 `title`·`body`가 비어 있고 `alt`만 쓴다. */
+/** 사진 슬라이드(`photo` 있음)는 `title`이 비어 있고, `body`는 사진 설명 한 줄(없으면 빈 칸)이다. */
 export const slideSchema = z.object({
   title: z.string(),
   body: z.string(),

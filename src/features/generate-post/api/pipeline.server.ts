@@ -32,7 +32,7 @@ const reviewSchema = z.object({
 export async function generatePost(
   caller: ClaudeCaller,
   input: GenerateInput,
-): Promise<{ content: PostContent; issues: string[] }> {
+): Promise<{ content: PostContent; issues: string[]; layoutFixes?: number[] }> {
   const system = systemPrompt(input);
   const kind = input.kind === 'news' ? 'news' : 'eventPost';
   const images = input.photos?.length
@@ -74,8 +74,11 @@ export async function generatePost(
   const photos = input.photos?.map((p) => p.ref) ?? [];
   if (photos.length)
     return write(generatedPhotoContentSchema, (d) => assemblePhotoContent(d, photos));
-  // 틀 문제는 다시 쓰지 않고 본문 틀로 바꿔 알린다. 틀은 글 상세에서 운영진이 고칠 수 있다.
+  // 쓸 수 없는 틀은 다시 쓰지 않고 본문 틀로 바꾼다. 승인을 막지 않도록 issues에는 넣지 않는다(명세 §5.4).
   const written = await write(generatedContentSchema, (d) => d);
-  const fixed = fixDisallowedLayouts(written.content, allowedLayouts(input.kind, input.stage));
-  return { content: fixed.content, issues: [...written.issues, ...fixed.issues] };
+  const { content, fixed } = fixDisallowedLayouts(
+    written.content,
+    allowedLayouts(input.kind, input.stage),
+  );
+  return { ...written, content, ...(fixed.length > 0 && { layoutFixes: fixed }) };
 }
