@@ -70,6 +70,7 @@ Task 1~20 검토와 배포에서 나온 규칙이다. 새 교훈은 「규칙 �
 ### 데이터와 동시성
 
 - 저장 데이터 스키마(zod)는 느슨하게 두고 길이·개수 제한은 입력 폼과 검사(`runChecks`)에 둔다. 저장 스키마에 제한을 걸면 예전 데이터 한 건이 전체 기능을 멈춘다(Task 7·12).
+- 저장 문서의 중첩 객체는 필드마다 기본값을 둔다. 서버 경로가 객체의 일부 필드만 써도 읽기가 실패하지 않아야 한다. 행사 `review`에 `sheetUrl`만 저장되자 행사 목록 구독이 모두 실패해 운영 화면이 멈췄다(2026-11-29 PR #11 배포 후 장애).
 - 글자 수·개수 한도는 `effectiveLimits(settings)`로만 읽는다(저장값이 범위 밖이면 항목별로 기본값). 폼과 서버 검증이 같은 값을 읽게 하고, 상수는 `DEFAULT_LIMITS` 안에만 둔다(Task 24).
 - 여러 문서를 읽는 작업은 `safeParse`로 깨진 문서 한 건만 건너뛰고 문서 id만 로그에 남긴다(Task 9·12·17).
 - 여러 사람이 고치는 문서는 `updatedAt` 비교 트랜잭션(`updatePostIfUnchanged`)이나 섹션 단위 병합 저장으로 덮어쓰기를 막는다. 배열은 `arrayUnion`·`arrayRemove`를 쓴다(Task 3·11·12).
@@ -95,6 +96,7 @@ Task 1~20 검토와 배포에서 나온 규칙이다. 새 교훈은 「규칙 �
 
 - pnpm으로 Firebase 함수를 배포할 때는 함수 패키지의 운영 의존성에 `@google-cloud/functions-framework`를 명시한다. SDK에서 함수를 읽을 수 있어도 Cloud Build는 이 선언이 없으면 실패한다(2026-11-29 Task 35 운영 배포).
 
+- `firestore.rules`·`firestore.indexes.json`을 바꾼 PR은 병합 뒤 `pnpm exec firebase deploy --only firestore:rules,firestore:indexes`로 운영에 올리고, 운영 규칙과 색인 목록을 다시 조회해 확인한다. 에뮬레이터는 복합 색인을 검사하지 않으므로, 새 복합 쿼리는 운영 데이터에 Admin SDK로 한 번 실행해 색인 오류가 없는지 본다(2026-11-29 PR #11 배포 뒤: 사진 규칙 미배포, 글 기간 쿼리의 `createdAt → scheduledAt` 색인 누락).
 - 예약 발행은 미래 일시를 포함해 운영 데이터의 대상 판정과 스케줄러의 실제 실행 기록을 따로 확인한다. 주기 설정만으로 게시 완료 시각을 보장하지 않는다(2026-11-29 Task 35).
 
 - 외부 API 응답 형식은 문서만 보고 정했으면 코드 주석에 「미확인」으로 적고, 실제 호출(구조만 출력)로 확인한 뒤 주석을 고친다(Task 16·17·20).
@@ -114,7 +116,7 @@ Task 1~20 검토와 배포에서 나온 규칙이다. 새 교훈은 「규칙 �
 - 화면을 바꾼 작업은 로딩·빈 상태·오류·권한 없음 상태까지 실제 브라우저로 열어 캡처하고 확인한다. 화면 틀 밖에 문구가 찍히거나 빈 페이지가 남으면 테스트가 통과해도 완료가 아니다(2026-11-28 사용자 지적: `/` 빈 화면, 왼쪽 위 「확인하는 중입니다」).
 - 지연 후에 나타나는 표시(스켈레톤 0.3초)는 CSS `animation`으로 만들지 않는다. 전역 `prefers-reduced-motion` 규칙이 `animation`을 끄므로 영영 숨은 채 남는다. 타이머로 그린다(Task 23).
 - jsdom 단위 테스트에서 Radix `Select`는 `scrollIntoView`·포인터 캡처를, `Checkbox`는 `ResizeObserver`를 스텁해야 한다(`meeting-form.test.tsx`, Task 32).
-- `useFirestoreQuery`의 구독 모의는 첫 응답을 비동기로 보낸다. 동기로 `onError`를 부르면 `queryFn`이 기다리기 전이라 오류가 버려진다(Task 23).
+- `useFirestoreQuery`는 첫 요청보다 먼저 온 구독 오류와 데이터 뒤에 온 오류도 오류 상태로 넘긴다. 예전에는 이 오류가 버려져 화면이 「불러오는 중」에 멈췄다(Task 23, 2026-11-29 장애에서 수정).
 - 알 수 없는 주소는 `app/(missing)/[...slug]/page.tsx`에서 `notFound()`를 불러 화면 틀 안의 404(상태 코드 404)로 그린다. 본문을 `AuthGate` 안에 두면 로그인 확인 중인 서버 렌더링이 본문을 그리지 않아 `notFound()`가 소비되지 않고 200이 나간다. 그래서 `(missing)`은 머리글만 `AuthGate fallback="header"`로 지키고 본문은 밖에 둔다(Task 23·28).
 - 서버가 외부 API를 부르는 흐름의 E2E는 앱 코드에 테스트 분기를 두지 않고, 기준 주소 환경 변수(`GITHUB_API_URL`)를 Playwright `webServer`로 띄운 가짜 서버로 돌린다. 비밀값을 함께 보내는 주소는 에뮬레이터 실행(`NEXT_PUBLIC_USE_EMULATORS=1`)에서만 바꿀 수 있게 한다. 에뮬레이터 데이터를 비우는 E2E는 `firebase-admin`으로 지운 문서를 `afterAll`에서 되돌린다. E2E는 전체 Chromium(`channel: 'chromium'`)으로 돈다. 기본 headless shell은 언어 설정을 무시해 날짜 입력칸을 미국식으로 그린다(Task 25).
 - 가로로 넘치는 표는 `overflow-x-auto` 영역에 `relative`를 함께 준다. 안의 `sr-only`(absolute)가 스크롤 영역 밖 기준으로 놓여 화면 전체를 넓힌다. 화면 캡처 E2E에서 `document.documentElement.scrollWidth`가 화면 폭 이하인지 확인한다(Task 26).

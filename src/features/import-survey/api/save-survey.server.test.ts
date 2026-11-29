@@ -49,6 +49,12 @@ test('저장 후 review.sheetUrl을 갱신하고 albumUrl은 남긴다', async (
   expect(s.store.get('events/e1')?.review).toEqual({ albumUrl: 'x', sheetUrl: SHEET_URL });
 });
 
+test('review가 없던 행사에 저장해도 albumUrl을 빈 값으로 함께 쓴다', async () => {
+  const s = setup({ docs: { 'events/e1': { title: 't' } }, answer: () => themes });
+  await saveSurvey(s.deps, 'e1', input());
+  expect(s.store.get('events/e1')?.review).toEqual({ albumUrl: '', sheetUrl: SHEET_URL });
+});
+
 test('Claude 요약이 실패해도 저장은 성공하고 themes는 null', async () => {
   const s = setup({
     docs: base,

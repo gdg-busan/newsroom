@@ -16,6 +16,8 @@ export function useFirestoreQuery<T>(key: QueryKey, subscribe: Subscribe<T>): Us
   const client = useQueryClient();
   const keyHash = JSON.stringify(key);
   const first = useRef<{ resolve: (v: T) => void; reject: (e: Error) => void } | null>(null);
+  // 첫 요청보다 먼저 오거나 데이터 뒤에 온 오류도 버리지 않는다. 버리면 화면이 「불러오는 중」에 멈춘다.
+  const failure = useRef<Error | null>(null);
   const subscribeRef = useRef(subscribe);
   subscribeRef.current = subscribe;
 
@@ -24,13 +26,20 @@ export function useFirestoreQuery<T>(key: QueryKey, subscribe: Subscribe<T>): Us
   useEffect(() => {
     const unsubscribe = subscribeRef.current(
       (data) => {
+        failure.current = null;
         client.setQueryData(key, data);
         first.current?.resolve(data);
         first.current = null;
       },
       (error) => {
-        first.current?.reject(error);
-        first.current = null;
+        failure.current = error;
+        if (first.current) {
+          first.current.reject(error);
+          first.current = null;
+        } else {
+          // 기다리는 요청이 없으면 다시 요청해 queryFn이 저장한 오류로 실패하게 한다.
+          void client.refetchQueries({ queryKey: key, exact: true });
+        }
       },
     );
     return unsubscribe;
@@ -39,9 +48,11 @@ export function useFirestoreQuery<T>(key: QueryKey, subscribe: Subscribe<T>): Us
   return useQuery<T>({
     queryKey: key,
     queryFn: () =>
-      new Promise<T>((resolve, reject) => {
-        first.current = { resolve, reject };
-      }),
+      failure.current
+        ? Promise.reject(failure.current)
+        : new Promise<T>((resolve, reject) => {
+            first.current = { resolve, reject };
+          }),
     staleTime: Number.POSITIVE_INFINITY,
   });
 }
