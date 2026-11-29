@@ -142,3 +142,15 @@ test('대체 텍스트가 모자라면 빈 칸으로 두고, 사진 글 모양�
   mixed.instagram.slides.splice(2, 0, { title: '끼운 글', body: '본문', alt: '카드' });
   expect(toPhotoDraft(mixed)).toBeNull();
 });
+
+test('layout·highlight가 없는 예전 카드도 읽는다', () => {
+  const c = sampleContent();
+  expect(postContentSchema.parse(c).instagram.slides[0].layout).toBeUndefined();
+  c.instagram.slides[0] = { ...c.instagram.slides[0], layout: 'info', highlight: '첫' };
+  expect(postContentSchema.parse(c).instagram.slides[0]).toMatchObject({
+    layout: 'info',
+    highlight: '첫',
+  });
+  c.instagram.slides[0] = { ...c.instagram.slides[0], layout: 'nope' as never };
+  expect(postContentSchema.safeParse(c).success).toBe(false);
+});

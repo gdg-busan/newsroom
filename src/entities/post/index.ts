@@ -1,4 +1,6 @@
 export * from './api/post-repo';
+export * from './model/card-layout';
+export * from './model/card-tokens';
 export * from './model/checks';
 export { makePost, sampleContent, samplePhotoContent } from './model/factories';
 export * from './model/post-url';

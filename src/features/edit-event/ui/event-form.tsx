@@ -6,6 +6,8 @@ import { type ReactNode, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import {
+  CARD_THEME_LABELS,
+  CARD_THEMES,
   type Event,
   type EventOps,
   PUBLIC_FIELD_KEYS,
@@ -42,6 +44,7 @@ const isMalformed = (key: PublicFieldKey, value: string) => {
 const formSchema = z.object({
   title: z.string().trim().min(1, '행사 제목을 입력해 주세요'),
   color: z.enum(EVENT_COLORS),
+  cardTheme: z.enum(CARD_THEMES),
   public: z
     .object(
       Object.fromEntries(PUBLIC_FIELD_KEYS.map((k) => [k, publicFieldSchema])) as Record<
@@ -71,12 +74,18 @@ type FormValues = z.infer<typeof formSchema>;
 /** 행사 상세의 저장 단위. 구역마다 자기 값만 검사하고 저장한다. */
 export type EventFormSection = 'overview' | 'ops' | 'retro';
 const SECTION_FIELDS = {
-  overview: ['title', 'color', 'public', 'purpose'],
+  overview: ['title', 'color', 'cardTheme', 'public', 'purpose'],
   ops: ['ops'],
   retro: ['retro', 'surveySummary', 'review'],
 } as const satisfies Record<EventFormSection, readonly (keyof FormValues)[]>;
 const SECTION_SCHEMAS = {
-  overview: formSchema.pick({ title: true, color: true, public: true, purpose: true }),
+  overview: formSchema.pick({
+    title: true,
+    color: true,
+    cardTheme: true,
+    public: true,
+    purpose: true,
+  }),
   ops: formSchema.pick({ ops: true }),
   retro: formSchema.pick({ retro: true, surveySummary: true, review: true }),
 };
@@ -125,6 +134,7 @@ export function EventForm({
     defaultValues: {
       title: event.title,
       color: event.color,
+      cardTheme: event.cardTheme,
       // 형식이 다른 날짜·시각은 입력이 그릴 수 없으므로 빈 값으로 두고, 건드리지 않으면 저장 때 되살린다.
       public: Object.fromEntries(
         PUBLIC_FIELD_KEYS.map((k) => {
@@ -250,6 +260,22 @@ export function EventForm({
                         }}
                       />
                       {EVENT_COLOR_LABELS[color]}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+              <fieldset className="grid content-start gap-2">
+                <legend className={`mb-2 ${labelClass}`}>카드 테마</legend>
+                <div className="flex flex-wrap gap-x-6 gap-y-2">
+                  {CARD_THEMES.map((theme) => (
+                    <label key={theme} className="flex cursor-pointer items-center gap-2 text-sm">
+                      <input
+                        type="radio"
+                        value={theme}
+                        className="size-[18px] accent-ink"
+                        {...register('cardTheme')}
+                      />
+                      {CARD_THEME_LABELS[theme]}
                     </label>
                   ))}
                 </div>

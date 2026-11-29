@@ -71,6 +71,7 @@ export async function createEvent(title: string, schedule: EventSchedule): Promi
     title,
     status: 'planning',
     color: 'blue',
+    cardTheme: 'buildWithAi',
     public: Object.fromEntries(
       PUBLIC_FIELD_KEYS.map((k) => [k, { value: '', confirmed: false }]),
     ) as Event['public'],

@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
-import { BODY_MAX_LINES, planBodyLayout } from './card-layout';
+import { BODY_MAX_LINES, planBodyLayout, slideLayout } from './card-layout';
+import { accentOf, BRAND_CYCLE, CARD_COLORS } from './card-tokens';
 
 test('짧은 문단은 그대로 둔다', () => {
   expect(planBodyLayout(['가나다', '라마바'])).toEqual([
@@ -23,4 +24,43 @@ test('줄 수 합계가 예산을 넘지 않는다', () => {
 
 test('빈 문단은 건너뛴다', () => {
   expect(planBodyLayout(['', '가'])).toHaveLength(1);
+});
+
+const s = (layout?: Parameters<typeof slideLayout>[0]['layout']) => ({
+  title: 't',
+  body: 'b',
+  alt: 'a',
+  layout,
+});
+
+test('일반 글은 위치로 표지·본문·마무리를 정한다', () => {
+  expect([0, 1, 2].map((i) => slideLayout(s(), i, 3, false))).toEqual(['cover', 'body', 'cta']);
+  expect([0, 1, 2, 3, 4].map((i) => slideLayout(s(), i, 5, false))).toEqual([
+    'cover',
+    'body',
+    'body',
+    'body',
+    'cta',
+  ]);
+});
+
+test('사진 글은 사진 표지·사진·사진 마무리로 정한다', () => {
+  expect([0, 1, 2, 3].map((i) => slideLayout(s(), i, 4, true))).toEqual([
+    'photoCover',
+    'photo',
+    'photo',
+    'photoClosing',
+  ]);
+});
+
+test('layout이 있으면 위치와 상관없이 그 값을 쓴다', () => {
+  expect(slideLayout(s('info'), 1, 3, false)).toBe('info');
+  expect(slideLayout(s('dday'), 0, 3, false)).toBe('dday');
+});
+
+test('4색은 파랑·빨강·노랑·초록 순서로 돌고 토큰 값이다', () => {
+  expect(BRAND_CYCLE).toEqual(['blue', 'red', 'yellow', 'green']);
+  expect([0, 1, 2, 3, 4].map(accentOf)).toEqual(['blue', 'red', 'yellow', 'green', 'blue']);
+  expect(CARD_COLORS.blue).toBe('#4285F4');
+  expect(CARD_COLORS.ink).toBe('#202124');
 });

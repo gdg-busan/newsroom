@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { PUBLIC_FIELD_KEYS } from '@/entities/event/@x/post';
 import { channelPublishSchema } from '@/shared/lib/meta';
 import type { EventColor } from '@/shared/ui/event-color';
+import { CARD_LAYOUTS } from './card-layout';
 import { DEFAULT_MAX_EMOJI } from './voice-checks';
 
 /** 행사 글 단계. 게시 순서대로 둔다. 카운트다운은 D-값마다 글이 하나씩이다. */
@@ -117,6 +118,10 @@ export const slideSchema = z.object({
   body: z.string(),
   alt: z.string(),
   photo: slidePhotoSchema.optional(),
+  /** 카드 틀. 예전 글에는 없고, 없으면 위치로 읽는다(`slideLayout`). */
+  layout: z.enum(CARD_LAYOUTS).optional(),
+  /** 제목에서 형광펜을 칠할 어절. 없으면 첫 어절. */
+  highlight: z.string().optional(),
 });
 export type Slide = z.infer<typeof slideSchema>;
 
