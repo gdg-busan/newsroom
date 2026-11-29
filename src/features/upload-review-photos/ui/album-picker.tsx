@@ -1,0 +1,212 @@
+'use client';
+
+import { useQuery } from '@tanstack/react-query';
+import { useId, useState } from 'react';
+import { getIdTokenOrThrow } from '@/shared/lib/id-token';
+import { Button } from '@/shared/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/shared/ui/dialog';
+import { ErrorText } from '@/shared/ui/error-text';
+import { Skeleton } from '@/shared/ui/skeleton';
+
+type AlbumList = { photos: { id: string; thumbUrl: string }[]; hasMore: boolean };
+
+const UNREADABLE =
+  '앨범을 읽지 못했습니다. 앨범이 링크 공유로 열려 있는지 확인하고, 안 되면 「사진 올리기」를 써 주세요.';
+
+const authorized = async () => ({
+  headers: { authorization: `Bearer ${await getIdTokenOrThrow()}` },
+});
+
+/** 앨범 목록. 열 때마다 새로 읽는다(명세 §4-4). 실패 이유는 모두 같은 안내로 보인다. */
+async function fetchAlbum(eventId: string): Promise<AlbumList> {
+  const res = await fetch(`/api/events/${eventId}/album-photos`, await authorized());
+  if (!res.ok) throw new Error(UNREADABLE);
+  return res.json();
+}
+
+type Props = {
+  eventId: string;
+  hasAlbum: boolean;
+  room: number;
+  onImport: (files: File[]) => Promise<void>;
+};
+
+/** 행사 「구글 포토 앨범 링크」의 사진을 골라 「사진 올리기」와 같은 경로(`onImport`)로 넘긴다. */
+export function AlbumPicker({ eventId, hasAlbum, room, onImport }: Props) {
+  const helpId = useId();
+  const [open, setOpen] = useState(false);
+  const [notes, setNotes] = useState<string[]>([]);
+  const blocked = !hasAlbum || room <= 0;
+
+  return (
+    <>
+      <Button
+        type="button"
+        variant="outline"
+        aria-disabled={blocked || undefined}
+        aria-describedby={hasAlbum ? undefined : helpId}
+        onClick={() => {
+          if (blocked) return;
+          setNotes([]);
+          setOpen(true);
+        }}
+      >
+        앨범에서 고르기
+      </Button>
+      {!hasAlbum && (
+        <p id={helpId} className="text-[13px] text-muted">
+          「구글 포토 앨범 링크」를 저장하면 쓸 수 있습니다.
+        </p>
+      )}
+      {notes.length > 0 && (
+        // 그리드의 단추 줄(flex-wrap)에서 줄을 바꿔 맨 아래에 보인다.
+        <p role="status" className="order-last basis-full text-[13px] text-muted">
+          {notes.join(' ')}
+        </p>
+      )}
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-2xl">
+          {open && (
+            <AlbumBody
+              eventId={eventId}
+              room={room}
+              onImport={onImport}
+              onDone={(n) => {
+                setNotes(n);
+                setOpen(false);
+              }}
+              onCancel={() => setOpen(false)}
+            />
+          )}
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
+
+function AlbumBody({
+  eventId,
+  room,
+  onImport,
+  onDone,
+  onCancel,
+}: Omit<Props, 'hasAlbum'> & { onDone: (notes: string[]) => void; onCancel: () => void }) {
+  const album = useQuery({
+    queryKey: ['events', eventId, 'album-photos'],
+    queryFn: () => fetchAlbum(eventId),
+    gcTime: 0,
+    retry: false,
+  });
+  const [picked, setPicked] = useState<string[]>([]);
+  const [progress, setProgress] = useState('');
+  const photos = album.data?.photos ?? [];
+  const busy = progress !== '';
+  const full = picked.length >= room;
+
+  async function importPicked() {
+    if (!picked.length || busy) return;
+    const ids = photos.map((p) => p.id).filter((id) => picked.includes(id));
+    const files: File[] = [];
+    let skipped = 0;
+    let failed = 0;
+    // 한 장씩 받는다. 라우트 응답 마감을 사진 한 장 단위로 나눈다(명세 §5.2).
+    for (const [i, id] of ids.entries()) {
+      setProgress(`${i + 1}/${ids.length}장 가져오는 중`);
+      try {
+        const res = await fetch(`/api/events/${eventId}/album-photos/${id}`, await authorized());
+        if (res.status === 415) skipped++;
+        else if (!res.ok) failed++;
+        else files.push(new File([await res.blob()], `${id}.jpg`, { type: 'image/jpeg' }));
+      } catch {
+        failed++;
+      }
+    }
+    if (files.length) await onImport(files);
+    onDone([
+      ...(skipped ? [`${skipped}장은 사진이 아니어서 건너뛰었습니다.`] : []),
+      ...(failed ? [`${failed}장은 받지 못했습니다. 다시 시도해 주세요.`] : []),
+    ]);
+  }
+
+  return (
+    <>
+      <DialogHeader>
+        <DialogTitle>앨범에서 고르기</DialogTitle>
+        <DialogDescription>
+          행사 앨범의 사진입니다. {room}장까지 고를 수 있습니다.
+        </DialogDescription>
+      </DialogHeader>
+
+      {album.isError ? (
+        <ErrorText>{UNREADABLE}</ErrorText>
+      ) : !album.data ? (
+        <div className="grid gap-2">
+          <p className="text-[13px] text-muted">앨범을 불러오는 중입니다</p>
+          <Skeleton className="h-40 w-full" />
+        </div>
+      ) : photos.length === 0 ? (
+        <p className="text-[13px] text-muted">앨범에 사진이 없습니다.</p>
+      ) : (
+        <div className="grid gap-3">
+          {album.data.hasMore && (
+            <p className="text-[13px] text-muted">
+              앨범의 처음 {photos.length}장만 보입니다. 나머지는 「사진 올리기」를 써 주세요.
+            </p>
+          )}
+          <ul aria-label="앨범 사진" className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+            {photos.map((p, i) => {
+              const on = picked.includes(p.id);
+              return (
+                <li key={p.id}>
+                  <button
+                    type="button"
+                    aria-pressed={on}
+                    disabled={busy || (!on && full)}
+                    onClick={() =>
+                      setPicked((s) => (on ? s.filter((x) => x !== p.id) : [...s, p.id]))
+                    }
+                    className={`block w-full cursor-pointer overflow-hidden rounded-[4px] border-2 p-0 disabled:cursor-not-allowed disabled:opacity-50 ${on ? 'border-ink' : 'border-line'}`}
+                  >
+                    {/* biome-ignore lint/performance/noImgElement: 구글 포토의 공개 미리보기 주소를 그대로 보여 준다 */}
+                    <img
+                      src={p.thumbUrl}
+                      alt=""
+                      width={300}
+                      height={375}
+                      loading="lazy"
+                      className="block h-auto w-full"
+                    />
+                    <span className="sr-only">사진 {i + 1}</span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
+
+      <DialogFooter className="items-center">
+        <p role="status" className="text-[13px] text-muted empty:hidden sm:mr-auto">
+          {progress}
+        </p>
+        <Button type="button" variant="outline" onClick={onCancel}>
+          취소
+        </Button>
+        <Button
+          type="button"
+          aria-disabled={!picked.length || busy || undefined}
+          onClick={() => void importPicked()}
+        >
+          가져오기
+        </Button>
+      </DialogFooter>
+    </>
+  );
+}

@@ -3,6 +3,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, test } from '@playwright/test';
 import { getApps, initializeApp } from 'firebase-admin/app';
 import { type DocumentData, getFirestore } from 'firebase-admin/firestore';
+import { GOOGLE_PHOTOS_STUB_PORT } from './env-keys';
 import { loginAs, SEED } from './fixtures';
 
 /** CI가 아티팩트로 올리는 전 화면 캡처 폴더. */
@@ -131,6 +132,38 @@ test('calendar-new-meeting', async ({ page }) => {
     expect
       .soft(violations.map(({ id, nodes }) => ({ id, targets: nodes.map((n) => n.target) })))
       .toEqual([]);
+  }
+});
+
+test('album-picker', async ({ page }) => {
+  // 앨범 링크가 가짜 구글 포토를 가리키는 전용 행사. 시드 행사의 캡처를 바꾸지 않는다.
+  const id = 'e2e-album-screens';
+  const seed = (await db().doc(`events/${SEED.eventId}`).get()).data();
+  await db()
+    .doc(`events/${id}`)
+    .set({
+      ...seed,
+      review: { albumUrl: `http://127.0.0.1:${GOOGLE_PHOTOS_STUB_PORT}/fake-album`, sheetUrl: '' },
+    });
+  try {
+    await page.goto(`/events/${id}?tab=review`);
+    await page.getByRole('button', { name: '앨범에서 고르기' }).click();
+    const dialog = page.getByRole('dialog', { name: '앨범에서 고르기' });
+    await expect(dialog.getByRole('button', { name: /^사진 \d$/ })).toHaveCount(3);
+    await dialog.getByRole('button', { name: '사진 1' }).click();
+    for (const width of WIDTHS) {
+      await page.setViewportSize({ width, height: 900 });
+      await settle(page);
+      await page.screenshot({ path: `${SCREENS}/album-picker-${width}.png` });
+      const { violations } = await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+        .analyze();
+      expect
+        .soft(violations.map(({ id, nodes }) => ({ id, targets: nodes.map((n) => n.target) })))
+        .toEqual([]);
+    }
+  } finally {
+    await db().doc(`events/${id}`).delete();
   }
 });
 

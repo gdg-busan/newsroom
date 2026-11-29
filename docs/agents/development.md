@@ -137,6 +137,7 @@ Task 1~20 검토와 배포에서 나온 규칙이다. 새 교훈은 「규칙 �
 - 화면 점검 E2E(`tests/e2e/screens.spec.ts`)는 화면을 고칠 때마다 다시 돌리고 `test-results/screens/*.png`를 직접 열어 본다. 전체 캡처 전에 「불러오는 중」 표시가 사라지고 이미지가 다 받아질 때까지 기다린다. 기다리지 않으면 카드 미리보기가 빈 칸으로 찍힌다(Task 28).
 - 보이는 글자와 다른 `aria-label`을 주지 않는다. axe `label-content-name-mismatch`(WCAG 2.5.3)가 실패한다. 이름에 더할 말(날짜 등)은 `sr-only`로 보이는 글자 앞에 붙인다(Task 33, 달력 「12월 3일 회의 만들기」).
 - 빈 `role="alert"` 영역을 `grid gap-*`의 칸으로 두면 빈 줄 간격이 생긴다. 제목과 같은 칸으로 묶는다(Task 28).
+- E2E 가짜 서버 포트를 새로 정할 때는 `lsof -ti tcp:<포트> -sTCP:LISTEN`으로 비어 있는지 먼저 본다. `reuseExistingServer: false`라 다른 프로그램(SSH 포트 포워딩 등)이 잡고 있으면 E2E 전체가 시작되지 않는다. 포트 상수는 `tests/e2e/env-keys.ts`에 둔다(2026-11-29 앨범 사진 Task 3: 3102가 SSH 터널에 잡혀 3104로 옮김).
 - 같은 저장소에서 다른 세션의 개발 서버(:8000)가 돌 수 있다. 끄거나 `.next`를 지우지 않는다. E2E는 `.next/e2e`에 빌드한다(Task 13).
 - 커밋은 경로를 지정해 만든다. `git commit -a`는 사용자 작업 파일(`.gitignore`·`mise.toml`)을 함께 넣는다(2026-11-29 C 설계 커밋에서 발생, 푸시 전 되돌림).
 - OAuth 앱은 「프로덕션」으로 둔다. 「테스트」 상태의 refresh token은 7일 뒤 만료된다(Google OAuth 문서, Task 29).

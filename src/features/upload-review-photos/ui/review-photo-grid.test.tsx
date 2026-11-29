@@ -37,10 +37,10 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-const renderGrid = () =>
+const renderGrid = (hasAlbum = true) =>
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <ReviewPhotoGrid eventId="e1" />
+      <ReviewPhotoGrid eventId="e1" hasAlbum={hasAlbum} />
     </QueryClientProvider>,
   );
 
@@ -141,4 +141,19 @@ test('남은 자리보다 많이 고르면 남은 만큼만 올린다', async ()
   expect(screen.getByRole('alert')).toHaveTextContent(
     '한 행사에 사진은 30장까지 올릴 수 있습니다.',
   );
+});
+
+test('「앨범에서 고르기」는 앨범 링크가 있고 사진 목록을 읽은 뒤에만 누를 수 있다', async () => {
+  renderGrid(false);
+  await screen.findByText('고른 사진 2장 / 올린 사진 5장');
+  expect(screen.getByRole('button', { name: '앨범에서 고르기' })).toHaveAttribute(
+    'aria-disabled',
+    'true',
+  );
+  cleanup();
+  renderGrid(true);
+  const album = screen.getByRole('button', { name: '앨범에서 고르기' });
+  expect(album).toHaveAttribute('aria-disabled', 'true');
+  await screen.findByText('고른 사진 2장 / 올린 사진 5장');
+  expect(album).not.toHaveAttribute('aria-disabled');
 });

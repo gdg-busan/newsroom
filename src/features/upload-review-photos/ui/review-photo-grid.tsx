@@ -20,6 +20,7 @@ import { ErrorState } from '@/shared/ui/error-state';
 import { ErrorText } from '@/shared/ui/error-text';
 import { Skeleton } from '@/shared/ui/skeleton';
 import { compressPhoto } from '../model/compress';
+import { AlbumPicker } from './album-picker';
 
 const LIMIT_MESSAGE = `한 행사에 사진은 ${MAX_PHOTOS_PER_EVENT}장까지 올릴 수 있습니다.`;
 
@@ -37,8 +38,8 @@ function Thumb({ bytes }: { bytes: Uint8Array }) {
   );
 }
 
-/** 후기 사진을 올리고, 누른 순서대로 캐러셀에 넣을 사진을 고른다. */
-export function ReviewPhotoGrid({ eventId }: { eventId: string }) {
+/** 후기 사진을 올리거나 행사 앨범에서 가져오고, 누른 순서대로 캐러셀에 넣을 사진을 고른다. */
+export function ReviewPhotoGrid({ eventId, hasAlbum }: { eventId: string; hasAlbum: boolean }) {
   const key = ['events', eventId, 'photos'];
   const photos = useFirestoreQuery<ReviewPhoto[]>(key, (onData, onError) =>
     subscribePhotos(eventId, onData, onError),
@@ -131,6 +132,12 @@ export function ReviewPhotoGrid({ eventId }: { eventId: string }) {
           >
             {busy ? '올리는 중' : '사진 올리기'}
           </Button>
+          <AlbumPicker
+            eventId={eventId}
+            hasAlbum={hasAlbum}
+            room={photos.data ? MAX_PHOTOS_PER_EVENT - list.length : 0}
+            onImport={upload}
+          />
           <input
             ref={input}
             type="file"

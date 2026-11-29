@@ -9,6 +9,9 @@ import {
   fetchAlbumPhoto,
 } from '@/features/upload-review-photos/api/shared-album.server';
 
+// 앨범 읽기(리다이렉트 포함)와 사진 받기가 외부 요청마다 10초 제한이라 기본 마감보다 길게 둔다.
+export const maxDuration = 60;
+
 /**
  * 고른 사진 한 장의 1080×1350 JPEG. 화면이 보낸 주소가 아니라 앨범을 다시 읽어 찾은 주소로만 받는다(SSRF 방지).
  * 저장은 화면이 기존 `compressPhoto`·`uploadPhoto`로 한다(명세 §5.1).
