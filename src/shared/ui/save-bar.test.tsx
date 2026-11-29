@@ -13,19 +13,23 @@ function Member({
   isDirty,
   submit = async () => true,
   reset = () => {},
+  validate,
+  focusInvalid,
 }: {
   id: string;
   isDirty: boolean;
   submit?: () => Promise<boolean>;
   reset?: () => void;
+  validate?: () => Promise<boolean>;
+  focusInvalid?: () => void;
 }) {
-  useSaveMember({ id, isDirty, submit, reset });
+  useSaveMember({ id, isDirty, submit, reset, validate, focusInvalid });
   return null;
 }
 
-function setup(members: React.ReactNode) {
+function setup(members: React.ReactNode, onInvalid?: (id: string) => void) {
   return render(
-    <SaveGroup>
+    <SaveGroup onInvalid={onInvalid}>
       {members}
       <a href="/other">다른 화면</a>
       <SaveBar />
@@ -69,6 +73,35 @@ test('stops at first failed submit', async () => {
   await userEvent.click(screen.getByRole('button', { name: '저장' }));
   expect(c).not.toHaveBeenCalled();
   expect(screen.queryByText('저장했습니다')).not.toBeInTheDocument();
+});
+
+test('validates every dirty member first and saves none when one fails', async () => {
+  const order: string[] = [];
+  const a = vi.fn(async () => true);
+  const c = vi.fn(async () => true);
+  const onInvalid = vi.fn((id: string) => order.push(`tab:${id}`));
+  const focus = vi.fn(() => order.push('focus:c'));
+  setup(
+    <>
+      <Member id="a" isDirty submit={a} validate={async () => true} />
+      <Member id="c" isDirty submit={c} validate={async () => false} focusInvalid={focus} />
+    </>,
+    onInvalid,
+  );
+  await userEvent.click(screen.getByRole('button', { name: '저장' }));
+  expect(a).not.toHaveBeenCalled();
+  expect(c).not.toHaveBeenCalled();
+  expect(await screen.findByRole('alert')).toHaveTextContent('입력한 값을 확인해 주세요.');
+  expect(order).toEqual(['tab:c', 'focus:c']);
+});
+
+test('keeps one status region mounted so the saved message is announced', async () => {
+  setup(<Member id="a" isDirty />);
+  const status = screen.getByRole('status');
+  expect(status).toHaveTextContent('');
+  await userEvent.click(screen.getByRole('button', { name: '저장' }));
+  expect(status).toHaveTextContent('저장했습니다');
+  expect(screen.getByRole('status')).toBe(status);
 });
 
 test('shows alert when submit throws', async () => {

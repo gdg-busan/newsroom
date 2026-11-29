@@ -117,6 +117,8 @@ export function EventForm({
     handleSubmit,
     getValues,
     reset,
+    trigger,
+    setFocus,
     formState: { errors, isDirty, dirtyFields },
   } = useForm<FormValues>({
     // 다른 구역의 값(예: 비어 있는 제목)이 이 구역의 저장을 막지 않게 자기 필드만 검사한다.
@@ -172,7 +174,18 @@ export function EventForm({
     })();
     return ok;
   };
-  useSaveMember({ id: section, isDirty, submit, reset: () => reset() });
+  useSaveMember({
+    id: section,
+    isDirty,
+    submit,
+    reset: () => reset(),
+    validate: () => trigger(),
+    // 렌더 전이라 오류 상태 대신 같은 검사기로 첫 오류 필드를 다시 찾는다.
+    focusInvalid: () => {
+      const issue = SECTION_SCHEMAS[section].safeParse(getValues()).error?.issues[0];
+      if (issue) setFocus(issue.path.join('.') as Parameters<typeof setFocus>[0]);
+    },
+  });
 
   const urlError = errors.public?.signupUrl?.value?.message ?? errors.public?.root?.message;
   const pub = watch('public');

@@ -58,7 +58,11 @@ test('힌트를 보이고, 1000 초과는 거부하며, 이번 달 사용액보�
   expect(await alertText()).toContain('1000');
   await user.clear(input);
   await user.type(input, '20');
-  expect(screen.getByRole('status')).toHaveTextContent('이번 달 사용 금액($30.00)보다 낮습니다');
+  // 저장 바도 상태 영역을 늘 두므로 글자로 찾는다.
+  expect(screen.getByText(/이번 달 사용 금액\(\$30\.00\)보다 낮습니다/)).toHaveAttribute(
+    'role',
+    'status',
+  );
 });
 
 test('저장 후 다시 고치면 「저장했습니다」가 사라진다', async () => {

@@ -69,6 +69,8 @@ export function ListForm({ id, title, label, hint, values, onSave, ...limits }: 
     register,
     handleSubmit,
     reset,
+    trigger,
+    setFocus,
     formState: { errors, isDirty },
   } = useForm<FormValues>({
     resolver: zodResolver(schema),
@@ -89,7 +91,14 @@ export function ListForm({ id, title, label, hint, values, onSave, ...limits }: 
     })();
     return ok;
   };
-  useSaveMember({ id, isDirty, submit, reset: () => reset() });
+  useSaveMember({
+    id,
+    isDirty,
+    submit,
+    reset: () => reset(),
+    validate: () => trigger(),
+    focusInvalid: () => setFocus('text'),
+  });
 
   const inputId = `${uid}-text`;
   const errorId = `${uid}-error`;

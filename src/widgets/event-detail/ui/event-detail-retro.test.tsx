@@ -93,3 +93,32 @@ test('여러 구역을 한 번에 저장하면 뒤 구역은 앞 구역을 저�
   expect(next.public.venue.value).toBe('예시홀');
   expect(next.retro).toBe('좋았다');
 });
+
+test('숨은 탭의 구역이 검사에 실패하면 아무 구역도 저장하지 않고 그 탭의 첫 오류 필드로 간다', async () => {
+  saveEvent.mockResolvedValue({ recheckCount: 0 });
+  const user = userEvent.setup();
+  render(<EventDetail id="e1" />);
+  await user.type(screen.getByLabelText('장소'), '예시홀');
+  await user.type(screen.getByLabelText('구글 포토 앨범 링크'), 'http://album');
+  expect(screen.getByRole('tab', { name: '개요' })).toHaveAttribute('aria-selected', 'true');
+  await user.click(screen.getByRole('button', { name: '저장' }));
+  expect(await screen.findByText('입력한 값을 확인해 주세요.')).toHaveAttribute('role', 'alert');
+  expect(screen.queryByText('저장하지 못했습니다. 다시 시도해 주세요.')).not.toBeInTheDocument();
+  expect(saveEvent).not.toHaveBeenCalled();
+  expect(screen.getByRole('tab', { name: '후기' })).toHaveAttribute('aria-selected', 'true');
+  expect(screen.getByLabelText('구글 포토 앨범 링크')).toHaveFocus();
+});
+
+test('개요의 제목을 비우고 후기 탭에서 저장하면 개요로 옮겨 제목에 포커스한다', async () => {
+  saveEvent.mockResolvedValue({ recheckCount: 0 });
+  const user = userEvent.setup();
+  render(<EventDetail id="e1" />);
+  await user.clear(screen.getByLabelText('행사 제목'));
+  await user.click(screen.getByRole('tab', { name: '후기' }));
+  await user.type(screen.getByLabelText('회고'), '좋았다');
+  await user.click(screen.getByRole('button', { name: '저장' }));
+  expect(await screen.findByText('입력한 값을 확인해 주세요.')).toBeInTheDocument();
+  expect(saveEvent).not.toHaveBeenCalled();
+  expect(screen.getByRole('tab', { name: '개요' })).toHaveAttribute('aria-selected', 'true');
+  expect(screen.getByLabelText('행사 제목')).toHaveFocus();
+});

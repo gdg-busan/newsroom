@@ -5,6 +5,7 @@ import { CircleDashed } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import {
   computeSchedule,
   type Event,
@@ -47,6 +48,12 @@ import { nextPost } from '../model/next-post';
 const TABS = ['overview', 'posts', 'meetings', 'ops', 'review'] as const;
 type TabValue = (typeof TABS)[number];
 const isTab = (v: string | null): v is TabValue => TABS.includes(v as TabValue);
+/** 저장 바 구성원(폼 구역)이 놓인 탭. */
+const SECTION_TAB: Record<EventFormSection, TabValue> = {
+  overview: 'overview',
+  ops: 'ops',
+  retro: 'review',
+};
 
 const stamp = (iso: string) => `${seoulDate(iso).slice(5).replace('-', '.')} ${seoulTime(iso)}`;
 
@@ -169,7 +176,10 @@ export function EventDetail({ id, surveyDashboard }: { id: string; surveyDashboa
   const panel = 'grid min-w-0 gap-6 data-[state=inactive]:hidden';
 
   return (
-    <SaveGroup>
+    <SaveGroup
+      // 검사에 실패한 구역의 탭을 먼저 그려야 그 안의 필드로 포커스할 수 있다.
+      onInvalid={(section) => flushSync(() => changeTab(SECTION_TAB[section as EventFormSection]))}
+    >
       <div className="grid gap-6">
         <div className="grid gap-2.5 border-t-4 pt-4" style={{ borderTopColor: tone.core }}>
           <div className="flex flex-wrap items-center gap-2">

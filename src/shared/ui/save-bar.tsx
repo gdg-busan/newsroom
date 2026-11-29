@@ -18,9 +18,13 @@ export type SaveMember = {
   /** 검사나 저장에 실패하면 `false`. */
   submit: () => Promise<boolean>;
   reset: () => void;
+  /** 저장 전에 검사만 한다. 바뀐 구성원이 모두 통과해야 아무 구성원이든 저장한다. */
+  validate?: () => Promise<boolean>;
+  /** 검사에 실패한 첫 필드로 포커스한다. 그룹의 `onInvalid`(예: 탭 전환) 다음에 부른다. */
+  focusInvalid?: () => void;
 };
 
-type Result = 'idle' | 'saved' | 'error';
+type Result = 'idle' | 'saved' | 'invalid' | 'error';
 
 type Ctx = {
   register: (member: SaveMember) => void;
@@ -46,7 +50,14 @@ function useCtx(): Ctx {
 }
 
 /** 한 화면의 여러 폼을 묶어 하나의 저장 바로 저장·되돌린다. */
-export function SaveGroup({ children }: { children: ReactNode }) {
+export function SaveGroup({
+  children,
+  onInvalid,
+}: {
+  children: ReactNode;
+  /** 검사에 실패한 첫 구성원의 `id`. 숨은 구역을 보이게 할 때 쓴다(포커스 전에 동기로 그려야 한다). */
+  onInvalid?: (id: string) => void;
+}) {
   const members = useRef(new Map<string, SaveMember>());
   const [anyDirty, setAnyDirty] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -71,22 +82,37 @@ export function SaveGroup({ children }: { children: ReactNode }) {
     [sync],
   );
 
+  const onInvalidRef = useRef(onInvalid);
+  useEffect(() => {
+    onInvalidRef.current = onInvalid;
+  });
+
   const save = useCallback(async () => {
     setSaving(true);
     setNotice('');
-    let ok = true;
+    let next: Result = 'saved';
     try {
-      for (const m of [...members.current.values()].filter((x) => x.isDirty)) {
-        if (!(await m.submit())) {
-          ok = false;
-          break;
+      const dirty = [...members.current.values()].filter((x) => x.isDirty);
+      // 모두 먼저 검사한다. 하나라도 실패하면 아무것도 저장하지 않는다.
+      const valid = await Promise.all(dirty.map((m) => (m.validate ? m.validate() : true)));
+      const invalid = dirty.find((_, i) => !valid[i]);
+      if (invalid) {
+        next = 'invalid';
+        onInvalidRef.current?.(invalid.id);
+        invalid.focusInvalid?.();
+      } else {
+        for (const m of dirty) {
+          if (!(await m.submit())) {
+            next = 'error';
+            break;
+          }
         }
       }
     } catch {
-      ok = false;
+      next = 'error';
     }
     setSaving(false);
-    setResult(ok ? 'saved' : 'error');
+    setResult(next);
   }, []);
 
   const revert = useCallback(() => {
@@ -177,9 +203,13 @@ export function SaveBar() {
     <div className="sticky bottom-0 z-40 flex min-h-16 flex-wrap items-center gap-x-4 gap-y-2 border-t border-line bg-sheet px-4 py-2 shadow-[0_-4px_12px_rgba(24,24,27,0.06)] sm:px-10">
       <div className="min-w-0 flex-1 text-[15px] leading-6 text-ink">
         {anyDirty && <p>저장하지 않은 변경이 있습니다</p>}
-        {result === 'saved' && (
-          <p role="status" className="text-muted">
-            {notice || '저장했습니다'}
+        {/* 상태 영역은 미리 있어야 바뀐 글자를 화면 낭독기가 읽는다. */}
+        <p role="status" className="text-muted empty:hidden">
+          {result === 'saved' ? notice || '저장했습니다' : ''}
+        </p>
+        {result === 'invalid' && (
+          <p role="alert" className="text-error">
+            입력한 값을 확인해 주세요.
           </p>
         )}
         {result === 'error' && (

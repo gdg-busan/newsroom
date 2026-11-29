@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import {
   type AutoSchedule,
   COUNTDOWN_MAX_ITEMS,
@@ -97,6 +97,7 @@ export function AutoScheduleForm({
   const [draft, setDraft] = useState(() => toDraft(value));
   const [dirty, setDirty] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const form = useRef<HTMLFormElement>(null);
   useEffect(() => {
     if (!dirty) setDraft(toDraft(value));
   }, [value, dirty]);
@@ -106,7 +107,8 @@ export function AutoScheduleForm({
     setDraft(next);
   };
 
-  const submit = async () => {
+  /** 칸별 오류(화면 순서)와 저장할 값. */
+  const collect = () => {
     const err: Record<string, string> = {};
     const next = { ...DEFAULT_AUTO_SCHEDULE } as AutoSchedule;
     for (const { key } of ITEMS) {
@@ -124,8 +126,16 @@ export function AutoScheduleForm({
     if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(draft.publishTime))
       err.publishTime = '시각을 09:30처럼 넣어 주세요';
     else next.publishTime = draft.publishTime;
+    return { err, next };
+  };
+  const validate = async () => {
+    const { err } = collect();
     setErrors(err);
-    if (Object.keys(err).length > 0) return false;
+    return Object.keys(err).length === 0;
+  };
+  const submit = async () => {
+    if (!(await validate())) return false;
+    const { next } = collect();
     // 기본값과 같은 항목은 저장하지 않는다. 나중에 기본값이 바뀌면 그대로 따라간다.
     const changed: Partial<AutoSchedule> = {};
     for (const k of Object.keys(next) as (keyof AutoSchedule)[]) {
@@ -140,6 +150,11 @@ export function AutoScheduleForm({
     id: 'auto-schedule',
     isDirty: dirty,
     submit,
+    validate,
+    focusInvalid: () => {
+      const key = Object.keys(collect().err)[0];
+      if (key) form.current?.querySelector<HTMLElement>(`[data-field="${key}"]`)?.focus();
+    },
     reset: () => {
       setDraft(toDraft(value));
       setErrors({});
@@ -148,6 +163,7 @@ export function AutoScheduleForm({
   });
 
   const field = (k: string) => ({
+    'data-field': k,
     'aria-invalid': errors[k] ? (true as const) : undefined,
     'aria-describedby': errors[k] ? `${uid}-${k}-error` : undefined,
   });
@@ -178,7 +194,7 @@ export function AutoScheduleForm({
       description="새 행사를 만들 때 단계별 예정일을 계산하는 기준입니다. 이미 만든 행사의 일정은 바뀌지 않습니다. 글은 승인 없이 게시되지 않습니다."
     >
       {/* 저장은 저장 바가 한다. */}
-      <form onSubmit={(e) => e.preventDefault()} noValidate>
+      <form ref={form} onSubmit={(e) => e.preventDefault()} noValidate>
         {ITEMS.map(({ key, label, anchor, note: text }) => (
           <fieldset key={key} className={`${ROW} min-w-0`}>
             <legend className="sr-only">{label}</legend>

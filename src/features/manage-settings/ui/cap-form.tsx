@@ -46,6 +46,8 @@ export function CapForm({ capUsd, spentUsd, byKind, onSave }: Props) {
     register,
     handleSubmit,
     reset,
+    trigger,
+    setFocus,
     watch,
     formState: { errors, isDirty },
   } = useForm<FormValues, unknown, z.output<typeof formSchema>>({
@@ -65,7 +67,14 @@ export function CapForm({ capUsd, spentUsd, byKind, onSave }: Props) {
     })();
     return ok;
   };
-  useSaveMember({ id: 'monthly-cap', isDirty, submit, reset: () => reset() });
+  useSaveMember({
+    id: 'monthly-cap',
+    isDirty,
+    submit,
+    reset: () => reset(),
+    validate: () => trigger(),
+    focusInvalid: () => setFocus('cap'),
+  });
 
   const draft = Number(watch('cap'));
   const belowSpent = Number.isFinite(draft) && draft > 0 && draft < spentUsd;

@@ -32,6 +32,15 @@ function check(key: LimitKey, text: string): string | undefined {
     : `${min} 이상 ${max} 이하의 정수를 넣어 주세요`;
 }
 
+const errorsOf = (draft: Draft) => {
+  const next: Partial<Record<LimitKey, string>> = {};
+  for (const { key } of FIELDS) {
+    const msg = check(key, draft[key]);
+    if (msg) next[key] = msg;
+  }
+  return next;
+};
+
 /** 설정의 「입력 제한」. 비운 항목은 기본값을 쓴다. `stored`는 저장된 값 중 올바른 것만이다. */
 export function LimitsForm({
   stored,
@@ -50,14 +59,13 @@ export function LimitsForm({
     if (!dirty) setDraft(toDraft(stored));
   }, [stored, dirty]);
 
-  const submit = async () => {
-    const next: typeof errors = {};
-    for (const { key } of FIELDS) {
-      const msg = check(key, draft[key]);
-      if (msg) next[key] = msg;
-    }
+  const validate = async () => {
+    const next = errorsOf(draft);
     setErrors(next);
-    if (Object.keys(next).length > 0) return false;
+    return Object.keys(next).length === 0;
+  };
+  const submit = async () => {
+    if (!(await validate())) return false;
     const values: Partial<Limits> = {};
     for (const { key } of FIELDS) if (draft[key].trim() !== '') values[key] = Number(draft[key]);
     await onSave(values);
@@ -68,6 +76,11 @@ export function LimitsForm({
     id: 'limits',
     isDirty: dirty,
     submit,
+    validate,
+    focusInvalid: () => {
+      const key = Object.keys(errorsOf(draft))[0];
+      if (key) document.getElementById(`${uid}-${key}`)?.focus();
+    },
     reset: () => {
       setDraft(toDraft(stored));
       setErrors({});

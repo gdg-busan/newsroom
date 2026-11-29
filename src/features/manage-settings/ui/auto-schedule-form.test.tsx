@@ -88,3 +88,15 @@ test('기본값으로 되돌린 항목은 저장하지 않는다', async () => {
   await user.click(screen.getByRole('button', { name: '저장' }));
   expect(onSave).toHaveBeenCalledWith({});
 });
+
+test('틀린 칸이 있으면 저장하지 않고 첫 틀린 칸으로 포커스한다', async () => {
+  const user = userEvent.setup();
+  const onSave = vi.fn();
+  render(<AutoScheduleForm value={DEFAULT_AUTO_SCHEDULE} onSave={onSave} />);
+  await user.clear(screen.getByLabelText('카운트다운 D-값'));
+  await user.clear(screen.getByLabelText('회고 일수'));
+  await user.click(screen.getByRole('button', { name: '저장' }));
+  expect(await screen.findByText('입력한 값을 확인해 주세요.')).toBeInTheDocument();
+  expect(onSave).not.toHaveBeenCalled();
+  expect(screen.getByLabelText('회고 일수')).toHaveFocus();
+});
