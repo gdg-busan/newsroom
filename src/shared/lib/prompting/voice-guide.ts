@@ -23,8 +23,7 @@ export const VOICE_SECTIONS = {
   '채널 형식': `- 인스타그램은 카드 3~5장과 캡션입니다. 카드 제목은 40자 이하, 본문은 180자 이하로 두 문단(빈 줄로 구분)까지 씁니다. 제한을 넘으면 카드에 글이 다 들어가지 않습니다.
 - 해시태그는 캡션 끝에 3개까지 씁니다. 이모지는 문체 샘플보다 많이 쓰지 않고, 샘플이 없으면 3개까지 씁니다.
 - 스레드는 인스타 글보다 짧은 본문 하나입니다.`,
-  '참고 출처': `- 카카오엔터프라이즈 「개발자를 위한 테크니컬 라이팅 10계명」
-- 국립국어원 한국어 어문 규범, 외래어 표기법
+  '참고 출처': `- 국립국어원 한국어 어문 규범, 외래어 표기법
 - epoko77-ai/im-not-ai의 AI 티 분류: 번역투, 구조적 AI 패턴, AI 특유 관용구, 리듬 균일성, 수식·중복, 접속사 남발`,
 } as const;
 
@@ -34,6 +33,7 @@ export const VOICE_GUIDE = Object.entries(VOICE_SECTIONS)
 
 export type VoiceCategory = 'translationese' | 'cliche';
 
+// 거짓 경고를 줄이려 번역투 틀만 찾는다: 장소의 「에 있어서」, 실제 소유의 「를 가지고 있다」, 「아이를 통해」, 「중요한 것은 아니다」는 넘긴다.
 /** 검사가 찾는 확정 패턴. `label`은 검사 문구에 그대로 들어간다. `re`는 `g` 없이 둔다. */
 export const VOICE_PATTERNS: readonly {
   id: string;
@@ -41,21 +41,31 @@ export const VOICE_PATTERNS: readonly {
   re: RegExp;
   category: VoiceCategory;
 }[] = [
-  { id: 'e-isseoseo', label: '~에 있어서', re: /에\s?있어서/, category: 'translationese' },
+  {
+    id: 'e-isseoseo',
+    label: '~에 있어서',
+    re: /에\s?있어서(?:는|도|의)|데\s?있어서/,
+    category: 'translationese',
+  },
   {
     id: 'gajigo-itda',
     label: '~를 가지고 있다',
-    re: /[을를]\s?가지고\s?있/,
+    re: /(?:경험|기능|특징|장점|단점|의미|역할|가치|능력|강점)[을를]\s?가지고\s?있/,
     category: 'translationese',
   },
-  { id: 'doeeojinda', label: '~되어진다', re: /되어[지진졌집]/, category: 'translationese' },
+  { id: 'doeeojinda', label: '~되어진다', re: /되어[지진졌집져]/, category: 'translationese' },
   { id: 'e-uihae', label: '~에 의해', re: /에\s?의[해한]/, category: 'translationese' },
   { id: 'eseoui', label: '~에서의', re: /에서의/, category: 'translationese' },
   // 「앞으로의」는 굳은 말이라 넘긴다.
   { id: 'euroui', label: '~으로의', re: /(?<!앞)으로의/, category: 'translationese' },
   { id: 'gyeollonjeogeuro', label: '결론적으로', re: /결론적으로/, category: 'cliche' },
-  { id: 'ireul-tonghae', label: '이를 통해', re: /이를\s?통해/, category: 'cliche' },
+  { id: 'ireul-tonghae', label: '이를 통해', re: /(?<![가-힣])이를\s?통해/, category: 'cliche' },
   { id: 'jeongrihajamyeon', label: '정리하자면', re: /정리하자면/, category: 'cliche' },
-  { id: 'jungyohan-geoseun', label: '중요한 것은', re: /중요한\s?(?:것|점)은/, category: 'cliche' },
+  {
+    id: 'jungyohan-geoseun',
+    label: '중요한 것은',
+    re: /중요한\s?(?:것|점)은(?!\s*아니)/,
+    category: 'cliche',
+  },
   { id: 'haeksimeun', label: '핵심은', re: /핵심은/, category: 'cliche' },
 ];
