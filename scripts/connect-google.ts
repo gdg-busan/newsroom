@@ -11,6 +11,7 @@ import { firebaseServiceAccountJson, googleOAuthClient } from '@/shared/config/e
 import { adminDb } from '@/shared/lib/firebase/admin.server';
 import {
   assertGoogleTarget,
+  authCodeFromCallback,
   ConnectGoogleError,
   connectGoogle,
 } from '@/shared/lib/google/connect.server';
@@ -51,10 +52,11 @@ try {
       if (!q.has('state')) return void res.writeHead(404).end();
       res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8' });
       res.end('터미널로 돌아가 결과를 확인하세요. 이 창은 닫아도 됩니다.');
-      if (q.get('state') !== state) reject(new ConnectGoogleError('state가 맞지 않아 중단합니다'));
-      else if (q.get('error'))
-        reject(new ConnectGoogleError(`승인되지 않았습니다: ${q.get('error')}`));
-      else resolve(q.get('code') ?? '');
+      try {
+        resolve(authCodeFromCallback(q, state));
+      } catch (e) {
+        reject(e);
+      }
     });
   });
 
@@ -77,7 +79,7 @@ try {
   const db = adminDb();
   const lines = await connectGoogle(
     { fetch, ...client, now: new Date(), save: (c) => writeGoogleConnection(db, c) },
-    { code: await code, redirectUri, codeVerifier, projectId, expectEmail, ...target },
+    { code: await code, redirectUri, codeVerifier, expectEmail, ...target },
   );
   for (const line of lines) console.log(line);
 } catch (e) {

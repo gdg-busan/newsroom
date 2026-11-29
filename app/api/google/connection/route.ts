@@ -1,4 +1,5 @@
 import { OperatorError, verifyOperator } from '@/features/auth/api/verify-operator.server';
+import { googleOAuthClient } from '@/shared/config/env.server';
 import { adminDb } from '@/shared/lib/firebase/admin.server';
 import { readGoogleConnection, toGoogleStatus } from '@/shared/lib/google/tokens.server';
 
@@ -11,7 +12,9 @@ export async function GET(req: Request) {
       e instanceof OperatorError ? [e.status, e.message] : [401, '로그인이 필요합니다'];
     return Response.json({ error }, { status });
   }
-  return Response.json(toGoogleStatus(await readGoogleConnection(adminDb())), {
+  // 환경 변수가 없으면(미리보기 등) 초대를 보낼 수 없으니 연결 안 됨으로 보인다.
+  const conn = googleOAuthClient() ? await readGoogleConnection(adminDb()) : null;
+  return Response.json(toGoogleStatus(conn), {
     headers: { 'Cache-Control': 'no-store' },
   });
 }

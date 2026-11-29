@@ -1,7 +1,11 @@
 import { beforeEach, expect, test, vi } from 'vitest';
 import { fakeFirestore } from '@/shared/lib/firebase/fake-firestore.server';
 
-const mocks = vi.hoisted(() => ({ verifyOperator: vi.fn(), fs: null as unknown }));
+const mocks = vi.hoisted(() => ({
+  verifyOperator: vi.fn(),
+  fs: null as unknown,
+  client: { clientId: 'cid-fake', clientSecret: 'cs-fake' } as null | Record<string, string>,
+}));
 vi.mock('@/features/auth/api/verify-operator.server', () => {
   class OperatorError extends Error {
     constructor(
@@ -17,6 +21,8 @@ vi.mock('@/shared/lib/firebase/admin.server', () => ({
   adminDb: () => (mocks.fs as { db: unknown }).db,
 }));
 
+vi.mock('@/shared/config/env.server', () => ({ googleOAuthClient: () => mocks.client }));
+
 import { OperatorError } from '@/features/auth/api/verify-operator.server';
 import { GET } from './route';
 
@@ -25,6 +31,7 @@ const get = () => GET(new Request('http://x.test/api/google/connection'));
 beforeEach(() => {
   vi.resetAllMocks();
   mocks.verifyOperator.mockResolvedValue({ email: 'a@gdg.dev' });
+  mocks.client = { clientId: 'cid-fake', clientSecret: 'cs-fake' };
   mocks.fs = fakeFirestore({
     'system/google': {
       refreshToken: 'rt-fake',
@@ -54,6 +61,15 @@ test('연결 상태만 돌려주고 토큰은 담지 않는다', async () => {
 
 test('연결이 없으면 connected false', async () => {
   mocks.fs = fakeFirestore({});
+  expect(await (await get()).json()).toEqual({
+    connected: false,
+    accountEmail: null,
+    needsReauth: false,
+  });
+});
+
+test('OAuth 클라이언트 환경 변수가 없으면 연결 문서가 있어도 connected false', async () => {
+  mocks.client = null;
   expect(await (await get()).json()).toEqual({
     connected: false,
     accountEmail: null,

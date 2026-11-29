@@ -14,6 +14,16 @@ export function assertGoogleTarget({ emulatorHost, allowEmulator }: Target): voi
     );
 }
 
+/** 승인 결과로 돌아온 주소의 쿼리에서 승인 코드를 꺼낸다. 교환 전에 state·오류·빈 코드를 막는다. */
+export function authCodeFromCallback(q: URLSearchParams, state: string): string {
+  if (q.get('state') !== state) throw new ConnectGoogleError('state가 맞지 않아 중단합니다');
+  const error = q.get('error');
+  if (error) throw new ConnectGoogleError(`승인되지 않았습니다: ${error}`);
+  const code = q.get('code');
+  if (!code) throw new ConnectGoogleError('승인 코드를 받지 못했습니다');
+  return code;
+}
+
 /**
  * 개발 담당이 한 번 연결할 때 쓴다(`scripts/connect-google.ts`). 승인 코드를 토큰으로 바꾸고 계정이
  * `expectEmail`인지 확인한 뒤 저장한다. 돌려주는 줄에는 토큰을 담지 않는다.
@@ -24,13 +34,17 @@ export async function connectGoogle(
     code: string;
     redirectUri: string;
     codeVerifier: string;
-    projectId: string;
     expectEmail: string;
   },
 ): Promise<string[]> {
   assertGoogleTarget(opts);
   const { refreshToken, idToken } = await exchangeCode(deps, opts);
-  const email = emailFromIdToken(idToken);
+  let email: string;
+  try {
+    email = emailFromIdToken(idToken);
+  } catch {
+    throw new ConnectGoogleError('id token에서 계정 이메일을 읽지 못했습니다');
+  }
   if (email.toLowerCase() !== opts.expectEmail.toLowerCase())
     throw new ConnectGoogleError(`${opts.expectEmail} 계정이 아닙니다: ${email}`);
   if (!refreshToken)
@@ -47,5 +61,6 @@ export async function connectGoogle(
   } catch {
     throw new ConnectGoogleError('연결을 저장하지 못했습니다. 다시 실행해 주세요');
   }
-  return [`대상 Firebase 프로젝트: ${opts.projectId}`, `Google Calendar 연결됨: ${email}`];
+  // 대상 프로젝트는 스크립트가 승인 전에 보인다.
+  return [`Google Calendar 연결됨: ${email}`];
 }

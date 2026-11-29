@@ -46,8 +46,13 @@ export function buildCalendarEvent(input: MeetingEventInput) {
 
 type CalendarEvent = { id?: string; htmlLink?: string; hangoutLink?: string };
 
-function toResult(e: CalendarEvent) {
-  return { eventId: e.id ?? '', htmlLink: e.htmlLink ?? '', meetUrl: e.hangoutLink ?? '' };
+function toResult(e: CalendarEvent, meetingId: string) {
+  // id가 빠져도 회의로 정한 일정 id를 남겨 회의 삭제 때 취소할 수 있게 한다.
+  return {
+    eventId: e.id ?? calendarEventId(meetingId),
+    htmlLink: e.htmlLink ?? '',
+    meetUrl: e.hangoutLink ?? '',
+  };
 }
 
 /** 일정을 만든다. 같은 회의로 다시 부르면(409) 이미 있는 일정을 읽어 돌려준다. */
@@ -63,14 +68,14 @@ export async function createMeetingEvent(
     headers: { ...headers, 'content-type': 'application/json' },
     body: JSON.stringify(buildCalendarEvent(input)),
   });
-  if (res.ok) return toResult(await res.json());
+  if (res.ok) return toResult(await res.json(), input.meetingId);
   if (res.status !== 409) throw new GoogleApiError(res.status);
 
   const existing = await deps.fetch(`${EVENTS_URL}/${calendarEventId(input.meetingId)}`, {
     headers,
   });
   if (!existing.ok) throw new GoogleApiError(existing.status);
-  return toResult(await existing.json());
+  return toResult(await existing.json(), input.meetingId);
 }
 
 /** 일정을 취소하고 참석자에게 취소 메일을 보낸다. 이미 없는 일정(404·410)은 성공으로 본다. */

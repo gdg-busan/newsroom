@@ -77,6 +77,16 @@ test('hangoutLink가 없으면 meetUrl은 빈 문자열', async () => {
   expect((await createMeetingEvent(deps(fetch), 'rt-fake', input)).meetUrl).toBe('');
 });
 
+test('응답에 id가 없으면 회의로 정한 일정 id를 쓴다(삭제 때 취소할 수 있게)', async () => {
+  const fetch = fakeGoogleFetch({
+    [TOKEN]: token,
+    [INSERT]: () => Response.json({ htmlLink: 'https://cal/e1' }),
+  });
+  expect((await createMeetingEvent(deps(fetch), 'rt-fake', input)).eventId).toBe(
+    calendarEventId('m1'),
+  );
+});
+
 test('409면 기존 일정을 읽어 돌려준다', async () => {
   const get = `GET https://www.googleapis.com/calendar/v3/calendars/primary/events/${calendarEventId('m1')}`;
   const fetch = fakeGoogleFetch({
