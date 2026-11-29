@@ -77,9 +77,10 @@ export function TicketaPanel({ event, onApplyProposals, onLink }: Props) {
 
   return (
     <section aria-labelledby="sec-ticketa" className="grid gap-4">
-      <h3 id="sec-ticketa" className="text-base">
+      {/* 행사 상세 「일정·글」 탭에서 h1 다음 단계다. 글자 크기는 그대로 둔다. */}
+      <h2 id="sec-ticketa" className="text-base">
         티켓타코
-      </h3>
+      </h2>
 
       <div className="grid gap-2">
         <Label htmlFor="ticketa-url">티켓타코 행사 링크</Label>
