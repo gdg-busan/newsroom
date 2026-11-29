@@ -2,7 +2,7 @@ import type { CardTheme } from '@/entities/event/@x/post';
 import type { CardFacts } from '../../model/card-facts';
 import { accentOf, CARD_COLORS } from '../../model/card-tokens';
 import type { Slide } from '../../model/schema';
-import { CardLogo } from '../card-logo';
+import { CardLogo, type CardLogoSrc } from '../card-logo';
 
 export const CARD_SIZE = { width: 1080, height: 1350 } as const;
 
@@ -16,6 +16,7 @@ export type CardProps = {
   facts: CardFacts;
   /** 사진 틀의 사진(data URL). */
   photoSrc?: string;
+  logo: CardLogoSrc;
 };
 
 /** 테마의 바탕·글자색. I/O Extended만 어두운 바탕이다(명세 §5.2). */
@@ -123,12 +124,20 @@ export function MarkedTitle({
 }
 
 /** 패널 위쪽: 왼쪽 로고 락업, 가운데 3줄 타이틀(연도 / 행사명 / GDG Busan). */
-export function PanelHeader({ facts, tone }: { facts: CardFacts; tone: Tone }) {
+export function PanelHeader({
+  facts,
+  tone,
+  logo,
+}: {
+  facts: CardFacts;
+  tone: Tone;
+  logo: CardLogoSrc;
+}) {
   const lines = [facts.year, facts.eventName, 'GDG Busan'].filter(Boolean) as string[];
   return (
     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
       <div style={{ display: 'flex', width: 300 }}>
-        <CardLogo color={tone.fg} />
+        <CardLogo src={logo} onInk={tone.onInk} />
       </div>
       <div
         style={{

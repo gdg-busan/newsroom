@@ -60,12 +60,12 @@ function FactRow({ label, value }: { label: string; value?: string }) {
 }
 
 /** 가운데 카드: 형광펜 제목과 본문(견본: 공통 프레임). */
-export function BodyCard({ slide, index, total, theme, facts }: CardProps) {
+export function BodyCard({ slide, index, total, theme, facts, logo }: CardProps) {
   const tone = toneOf(theme);
   const title = oneLine(slide.title);
   return (
     <PanelFrame tone={tone}>
-      <PanelHeader facts={facts} tone={tone} />
+      <PanelHeader facts={facts} tone={tone} logo={logo} />
       <div style={{ ...middle, gap: 40, marginTop: 40 }}>
         <MarkedTitle
           title={title}
@@ -93,13 +93,13 @@ export function BodyCard({ slide, index, total, theme, facts }: CardProps) {
 }
 
 /** 행사 소개: 훅 상자와 확정된 사실 줄(견본: INTRO). */
-export function InfoCard({ slide, index, total, theme, facts }: CardProps) {
+export function InfoCard({ slide, index, total, theme, facts, logo }: CardProps) {
   const tone = toneOf(theme);
   const title = oneLine(slide.title);
   const when = [facts.dateLine, facts.timeLine].filter(Boolean).join(' ');
   return (
     <PanelFrame tone={tone}>
-      <PanelHeader facts={facts} tone={tone} />
+      <PanelHeader facts={facts} tone={tone} logo={logo} />
       <div style={{ ...middle, gap: 32 }}>
         <div
           style={{
@@ -140,13 +140,13 @@ export function InfoCard({ slide, index, total, theme, facts }: CardProps) {
 }
 
 /** 마지막 카드: 제목과 신청 방법·마감·정원(견본: CTA). */
-export function CtaCard({ slide, index, total, theme, facts }: CardProps) {
+export function CtaCard({ slide, index, total, theme, facts, logo }: CardProps) {
   const tone = toneOf(theme);
   const title = oneLine(slide.title);
   const body = paragraphs(slide.body).join(' ');
   return (
     <PanelFrame tone={tone} gap={48}>
-      <PanelHeader facts={facts} tone={tone} />
+      <PanelHeader facts={facts} tone={tone} logo={logo} />
       <div style={{ ...middle, justifyContent: 'center', gap: 36 }}>
         <MarkedTitle
           title={title}

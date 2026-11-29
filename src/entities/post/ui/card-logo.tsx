@@ -1,12 +1,29 @@
+/** 로고 파일(data URL). 렌더러가 `public/brand/`에서 읽어 넘긴다. */
+export type CardLogoSrc = { lockup: string; lockupRatio: number; mark: string };
+
 /**
- * 패널 왼쪽 위 GDG 로고 락업. 키트 파일이 저장소에 없어 글자로 그린다(명세 §7-1).
- * 키트 파일이 들어오면 이 컴포넌트만 이미지로 바꾼다.
+ * 패널 왼쪽 위 GDG Busan 로고(2026-11-29 사용자 제공, `public/brand/`).
+ * 어두운 바탕에서는 락업의 회색 글자가 잘 보이지 않아 표시(mark)와 흰 글자로 그린다.
  */
-export function CardLogo({ color }: { color: string }) {
+export function CardLogo({ src, onInk }: { src: CardLogoSrc; onInk: boolean }) {
+  if (!onInk)
+    return (
+      // biome-ignore lint/performance/noImgElement: Satori 이미지다
+      <img
+        src={src.lockup}
+        width={220}
+        height={Math.round(220 * src.lockupRatio)}
+        alt="Google Developer Groups Busan"
+      />
+    );
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', fontSize: 22, lineHeight: 1.3, color }}>
-      <span style={{ fontWeight: 700 }}>Google Developer Groups</span>
-      <span style={{ opacity: 0.6 }}>Busan</span>
+    <div style={{ display: 'flex', alignItems: 'center', gap: 14, color: '#FFFFFF' }}>
+      {/* biome-ignore lint/performance/noImgElement: Satori 이미지다 */}
+      <img src={src.mark} width={72} height={35} alt="" />
+      <div style={{ display: 'flex', flexDirection: 'column', fontSize: 20, lineHeight: 1.3 }}>
+        <span style={{ fontWeight: 700 }}>Google Developer Groups</span>
+        <span style={{ opacity: 0.7 }}>Busan</span>
+      </div>
     </div>
   );
 }

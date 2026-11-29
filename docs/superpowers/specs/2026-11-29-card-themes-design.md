@@ -91,7 +91,7 @@
 
 - 지금처럼 `next/og` `ImageResponse`(Satori)로 1080×1350 JPEG를 만든다. flex만 쓰고 겹치는 도형은 absolute로 둔다.
 - 글꼴은 Pretendard 하나다. `public/fonts/Pretendard-Bold.otf`를 더한다(OFL). 세리프와 Google Sans Code는 카드에서 뺀다.
-- 로고 락업은 GDG Community Kit 파일을 그대로 넣는다(명세 §11.2의 기존 원칙).
+- 로고 락업은 사용자가 제공한 GDG Busan 로고 파일(`public/brand/`)을 그대로 넣는다(§7-1).
 
 ## 6. 제약
 
@@ -101,5 +101,5 @@
 
 ## 7. 미결 사항
 
-1. GDG 로고 락업 파일이 저장소에 없으면 개발 담당이 키트에서 받아 넣는다. 받기 전에는 글자 락업으로 그린다(설계자 판단).
+1. ~~GDG 로고 락업 파일이 저장소에 없으면 개발 담당이 키트에서 받아 넣는다. 받기 전에는 글자 락업으로 그린다(설계자 판단).~~ 해결(2026-11-29 사용자 제공 로고): `public/brand/gdg-busan-lockup.png`(락업), `public/brand/gdg-busan-mark.png`(표시). 밝은 테마는 락업을, I/O Extended는 회색 글자가 잘 보이지 않아 표시와 흰 글자를 그린다.
 2. 사진 마무리 카드의 숫자는 설문 응답이 있을 때만 그린다. 신청 인원은 티켓타코 연결이 있을 때만 그린다.

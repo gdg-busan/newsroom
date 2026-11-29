@@ -8,19 +8,32 @@ import type { CardLayout } from '../model/card-layout';
 import type { Slide } from '../model/schema';
 import { CARD_SIZE, CardTemplate } from '../ui/card-template';
 
-const font = (file: string) => readFile(join(process.cwd(), 'public/fonts', file));
+const read = (path: string) => readFile(join(process.cwd(), 'public', path));
+const dataUrl = (buf: Buffer) => `data:image/png;base64,${buf.toString('base64')}`;
 
-// 서버 인스턴스마다 한 번만 읽는다. 실패하면 다음 요청에서 다시 읽는다.
-let fonts: ReturnType<typeof loadFonts> | undefined;
-async function loadFonts() {
-  const [regular, bold] = await Promise.all([
-    font('Pretendard-Regular.otf'),
-    font('Pretendard-Bold.otf'),
+// 글꼴과 로고는 서버 인스턴스마다 한 번만 읽는다. 실패하면 다음 요청에서 다시 읽는다.
+let assets: ReturnType<typeof loadAssets> | undefined;
+async function loadAssets() {
+  const [regular, bold, lockup, mark] = await Promise.all([
+    read('fonts/Pretendard-Regular.otf'),
+    read('fonts/Pretendard-Bold.otf'),
+    // 락업 파일은 둘레 여백이 넓어 투명한 가장자리를 잘라 글자를 키운다.
+    read('brand/gdg-busan-lockup.png').then((b) =>
+      sharp(b).trim().png().toBuffer({ resolveWithObject: true }),
+    ),
+    read('brand/gdg-busan-mark.png'),
   ]);
-  return [
-    { name: 'Pretendard', data: regular, weight: 400 as const },
-    { name: 'Pretendard', data: bold, weight: 700 as const },
-  ];
+  return {
+    fonts: [
+      { name: 'Pretendard', data: regular, weight: 400 as const },
+      { name: 'Pretendard', data: bold, weight: 700 as const },
+    ],
+    logo: {
+      lockup: dataUrl(lockup.data),
+      lockupRatio: lockup.info.height / lockup.info.width,
+      mark: dataUrl(mark),
+    },
+  };
 }
 
 /**
@@ -36,16 +49,16 @@ export async function renderCardJpeg(props: {
   facts: CardFacts;
   photoJpeg?: Buffer;
 }): Promise<Buffer> {
-  fonts ??= loadFonts();
-  const loaded = await fonts.catch((e) => {
-    fonts = undefined;
+  assets ??= loadAssets();
+  const { fonts, logo } = await assets.catch((e) => {
+    assets = undefined;
     throw e;
   });
   const { photoJpeg, ...rest } = props;
   const photoSrc = photoJpeg && `data:image/jpeg;base64,${photoJpeg.toString('base64')}`;
-  const png = await new ImageResponse(<CardTemplate {...rest} photoSrc={photoSrc} />, {
-    ...CARD_SIZE,
-    fonts: loaded,
-  }).arrayBuffer();
-  return sharp(Buffer.from(png)).jpeg({ quality: 90 }).toBuffer();
+  const image = await new ImageResponse(
+    <CardTemplate {...rest} photoSrc={photoSrc} logo={logo} />,
+    { ...CARD_SIZE, fonts },
+  ).arrayBuffer();
+  return sharp(Buffer.from(image)).jpeg({ quality: 90 }).toBuffer();
 }
