@@ -9,8 +9,10 @@ export const metadata: Metadata = { title: 'GDG 부산 편집실' };
 export default function OperatorLayout({ children }: { children: ReactNode }) {
   return (
     <AuthGate>
-      <AppHeader />
-      <main className="min-h-screen bg-paper px-4 py-8 sm:px-10">{children}</main>
+      <div className="flex min-h-screen flex-col bg-paper">
+        <AppHeader />
+        <main className="flex-1 px-4 py-8 sm:px-10">{children}</main>
+      </div>
     </AuthGate>
   );
 }
