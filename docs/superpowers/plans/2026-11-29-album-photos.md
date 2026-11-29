@@ -93,6 +93,22 @@
 - [ ] **Step 4:** `pnpm test`·typecheck·lint, 바뀐 E2E·`screens.spec.ts`·`a11y.spec.ts` PASS.
 - [ ] **Step 5:** `git commit -m "feat(photos): 행사 앨범에서 후기 사진 고르기"`
 
+### Task 4: 고른 사진 표시와 크게 보기(명세 §9)
+
+**Files:**
+- Create: `src/features/upload-review-photos/ui/photo-viewer.tsx`(+`photo-viewer.test.tsx`)
+- Modify: `app/api/events/[id]/album-photos/route.ts`(+테스트, `viewUrl`), `src/entities/review-photo/api/photo-repo.ts`(`readPhotoFull`), `album-picker.tsx`·`review-photo-grid.tsx`(+테스트)
+
+**Interfaces:**
+- Produces: `PickedMark({ order }: { order: number })`, `pickedTileClass(on: boolean): string`, `PhotoViewer({ open, onOpenChange, index, total, name, picked, canPick, onToggle, onMove, children })`, `readPhotoFull(ref: SlidePhoto): Promise<Uint8Array | null>`. 목록 응답 사진은 `{ id, thumbUrl, viewUrl }`이다.
+
+문구(그대로 쓴다): 단추 「크게 보기」(sr-only로 「사진 {i} 크게 보기」), 큰 보기의 「이전」·「다음」·「고르기」/「고르기 풀기」, 위치 「{i} / {n}」, 원본을 읽는 동안 미리보기를 보인다.
+
+- [ ] **Step 1: 실패 테스트** — 고른 칸에 배지 번호; 「크게 보기」로 큰 보기 열림; 「다음」·→ 키로 넘김; 큰 보기의 「고르기」가 칸 선택과 같게 바뀜; 더 고를 수 없으면 「고르기」 막힘; 목록 응답의 `viewUrl`.
+- [ ] **Step 2:** FAIL 확인 → 구현 → PASS.
+- [ ] **Step 3:** `pnpm test`·typecheck·lint, `screens.spec.ts`(album-picker, 큰 보기 캡처)·`a11y.spec.ts` PASS, 캡처를 직접 열어 본다.
+- [ ] **Step 4:** `git commit -m "feat(photos): 고른 사진 표시를 키우고 크게 보기 추가"`
+
 ## Spec 대응표
 
 | 명세 | Task |
@@ -107,3 +123,4 @@
 | §5.3 깨졌을 때 | 1, 2, 3 |
 | §8-1 100장 초과 | 1(`hasMore`), 3 |
 | §8-2 동영상 | 2(415), 3 |
+| §9 고른 사진 표시·크게 보기 | 4 |

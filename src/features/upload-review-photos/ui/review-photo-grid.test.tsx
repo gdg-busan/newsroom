@@ -8,6 +8,7 @@ let photos: ReviewPhoto[] = [];
 const uploadPhoto = vi.fn();
 const updateSelection = vi.fn();
 const compressPhoto = vi.fn();
+const readPhotoFull = vi.fn();
 
 vi.mock('@/entities/review-photo', async (orig) => ({
   ...(await orig<typeof import('@/entities/review-photo')>()),
@@ -17,6 +18,7 @@ vi.mock('@/entities/review-photo', async (orig) => ({
   },
   uploadPhoto: (...a: unknown[]) => uploadPhoto(...a),
   updateSelection: (...a: unknown[]) => updateSelection(...a),
+  readPhotoFull: (...a: unknown[]) => readPhotoFull(...a),
 }));
 vi.mock('@/shared/lib/id-token', () => ({ getIdTokenOrThrow: async () => 'token' }));
 vi.mock('../model/compress', () => ({ compressPhoto: (f: File) => compressPhoto(f) }));
@@ -208,4 +210,19 @@ test('앨범에서 가져오는 동안에는 「사진 올리기」를 막는다
   } finally {
     vi.unstubAllGlobals();
   }
+});
+
+test('크게 보기는 원본을 읽어 보이고, 넘기며 고르거나 풀면 칸과 같게 저장한다', async () => {
+  const user = userEvent.setup();
+  readPhotoFull.mockResolvedValue(new Uint8Array([0xff, 0xd8]));
+  renderGrid();
+  await user.click(await screen.findByRole('button', { name: '사진 3 크게 보기' }));
+  const viewer = await screen.findByRole('dialog', { name: '사진 3' });
+  await waitFor(() => expect(readPhotoFull).toHaveBeenCalledWith({ eventId: 'e1', photoId: 'p2' }));
+  await user.click(within(viewer).getByRole('button', { name: '고르기 풀기' }));
+  expect(updateSelection).toHaveBeenLastCalledWith('e1', [{ id: 'p2', selectedOrder: null }]);
+  await user.keyboard('{ArrowRight}');
+  const next = await screen.findByRole('dialog', { name: '사진 4' });
+  await user.click(within(next).getByRole('button', { name: '고르기' }));
+  expect(updateSelection).toHaveBeenLastCalledWith('e1', [{ id: 'p3', selectedOrder: 2 }]);
 });

@@ -1,4 +1,12 @@
-import { Bytes, collection, doc, type Firestore, onSnapshot, writeBatch } from 'firebase/firestore';
+import {
+  Bytes,
+  collection,
+  doc,
+  type Firestore,
+  getDoc,
+  onSnapshot,
+  writeBatch,
+} from 'firebase/firestore';
 import type { SlidePhoto } from '@/entities/post/@x/review-photo';
 import { getDb } from '@/shared/lib/firebase';
 import {
@@ -36,6 +44,12 @@ export function subscribePhotos(
       ),
     onError,
   );
+}
+
+/** 원본 JPEG(1080×1350). 크게 보기에만 쓴다. 원본 문서가 없으면 `null`. */
+export async function readPhotoFull(ref: SlidePhoto): Promise<Uint8Array | null> {
+  const data = (await getDoc(blobOf(getDb(), ref))).data()?.data;
+  return data instanceof Bytes ? data.toUint8Array() : null;
 }
 
 /** 미리보기·원본 두 문서를 한 batch로 쓴다. */

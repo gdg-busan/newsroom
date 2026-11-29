@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
@@ -12,6 +12,7 @@ const list = (n: number, hasMore = false) =>
     photos: Array.from({ length: n }, (_, i) => ({
       id: `a${i + 1}`,
       thumbUrl: `https://example.test/t${i + 1}`,
+      viewUrl: `https://example.test/v${i + 1}`,
     })),
     hasMore,
   });
@@ -223,4 +224,33 @@ test('가져오는 중에 대화상자를 닫으면 끝날 때까지 다시 열 
   await waitFor(() => expect(onImport).toHaveBeenCalledTimes(1));
   await waitFor(() => expect(trigger).not.toHaveAttribute('aria-disabled'));
   expect(fetchMock).toHaveBeenCalledTimes(2);
+});
+
+test('크게 보기에서 앨범의 큰 사진을 보고 넘기며 고르면 칸과 배지 번호에 반영된다', async () => {
+  const user = userEvent.setup();
+  fetchMock.mockResolvedValueOnce(list(3));
+  renderPicker({ room: 2 });
+  await open(user);
+  await user.click(await screen.findByRole('button', { name: '사진 3' }));
+  await user.click(screen.getByRole('button', { name: '사진 2 크게 보기' }));
+  const viewer = await screen.findByRole('dialog', { name: '사진 2' });
+  expect(viewer.querySelector('img')).toHaveAttribute('src', 'https://example.test/v2');
+  await user.click(within(viewer).getByRole('button', { name: '고르기' }));
+  expect(within(viewer).getByRole('button', { name: '고르기 풀기' })).toBeInTheDocument();
+  await user.click(within(viewer).getByRole('button', { name: '이전' }));
+  // 두 장을 다 골라 첫 사진은 더 고를 수 없다.
+  expect(await screen.findByRole('dialog', { name: '사진 1' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: '고르기' })).toBeDisabled();
+  await user.keyboard('{Escape}');
+  const picker = await screen.findByRole('dialog', { name: '앨범에서 고르기' });
+  expect(within(picker).getByRole('button', { name: '사진 2' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  // 배지 번호는 누른 순서다.
+  const badge = (n: string) =>
+    within(picker)
+      .getByRole('button', { name: `사진 ${n}` })
+      .parentElement?.querySelector('span[aria-hidden="true"]')?.textContent;
+  expect([badge('1'), badge('2'), badge('3')]).toEqual([undefined, '2', '1']);
 });
