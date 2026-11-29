@@ -92,6 +92,7 @@ Task 1~20 검토와 배포에서 나온 규칙이다. 새 교훈은 「규칙 �
 - 외부에서 오는 요청은 본문을 믿지 않는다. 웹훅은 비밀 경로로 받고, 본문에서는 식별자만 읽어 API로 다시 조회한다(Task 19).
 - 로그에는 id·결과·오류 이름만 남긴다. 본문, 이름, 연락처, 토큰, 비밀 경로는 남기지 않는다(Task 5·19).
 - 비밀값은 파일이나 표준 입력으로 옮기고 화면·로그·대화에 출력하지 않는다. 테스트는 `.env*`의 값을 쓰지 않는다(Task 13).
+- 운영 스크립트에서 `.env`를 셸 `source`/`set -a`로 읽지 않는다. JSON 값(`FIREBASE_SERVICE_ACCOUNT_JSON`)의 따옴표가 벗겨져 파싱이 실패하고, 오류 메시지가 값 전체를 출력한다. `node --env-file=.env`(또는 tsx의 같은 옵션)로 읽는다(2026-11-29 기존 글 조회 중 서비스 계정 키 출력, 키 폐기·재발급).
 - 클라이언트에서 `Authorization`을 보내는 훅은 `getIdTokenOrThrow()`(`@/shared/lib/id-token`)로 토큰을 받는다. `currentUser?.getIdToken()`을 그대로 쓰면 로그인이 풀렸을 때 `Bearer undefined`가 나간다(최종 검토).
 - 서버만 쓰는 컬렉션(`usageLogs`, `webhookDeliveries`)은 보안 규칙에서 클라이언트 쓰기를 막고, `config`는 `settings` 문서만 쓰게 한다(최종 검토).
 
