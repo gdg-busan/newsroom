@@ -161,3 +161,40 @@ test('서버 오류면 다시 시도하라고 알리고 onCreated를 부르지 �
   expect(onCreated).not.toHaveBeenCalled();
   expect(screen.getByRole('button', { name: '회의 만들기' })).toBeEnabled();
 });
+
+test('참석자 위에 「전체 선택」이 있고 처음에는 아무도 고르지 않았다', () => {
+  setup();
+  const all = screen.getByRole('checkbox', { name: '전체 선택' }) as HTMLInputElement;
+  expect(all).not.toBeChecked();
+  expect(all.indeterminate).toBe(false);
+  expect(screen.getByRole('checkbox', { name: 'a@gdg.dev' })).not.toBeChecked();
+  expect(screen.getByRole('checkbox', { name: 'b@gdg.dev' })).not.toBeChecked();
+});
+
+test('「전체 선택」을 누르면 모든 참석자를 보내고, 다시 누르면 모두 푼다', async () => {
+  const { user } = setup();
+  const all = screen.getByRole('checkbox', { name: '전체 선택' });
+  await user.click(all);
+  expect(all).toBeChecked();
+  expect(screen.getByRole('checkbox', { name: 'a@gdg.dev' })).toBeChecked();
+  expect(screen.getByRole('checkbox', { name: 'b@gdg.dev' })).toBeChecked();
+  await fillAndSubmit(user);
+  expect(createMeetingRequest).toHaveBeenCalledWith(
+    expect.objectContaining({ attendees: ['a@gdg.dev', 'b@gdg.dev'] }),
+  );
+  await user.click(all);
+  expect(all).not.toBeChecked();
+  expect(screen.getByRole('checkbox', { name: 'a@gdg.dev' })).not.toBeChecked();
+  expect(screen.getByRole('checkbox', { name: 'b@gdg.dev' })).not.toBeChecked();
+});
+
+test('한 명만 고르면 「전체 선택」이 중간 상태이고, 마저 고르면 선택 상태가 된다', async () => {
+  const { user } = setup();
+  const all = screen.getByRole('checkbox', { name: '전체 선택' }) as HTMLInputElement;
+  await user.click(screen.getByRole('checkbox', { name: 'a@gdg.dev' }));
+  expect(all.indeterminate).toBe(true);
+  expect(all).not.toBeChecked();
+  await user.click(screen.getByRole('checkbox', { name: 'b@gdg.dev' }));
+  expect(all.indeterminate).toBe(false);
+  expect(all).toBeChecked();
+});

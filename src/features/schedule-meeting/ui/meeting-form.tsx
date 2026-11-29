@@ -1,7 +1,7 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { type Event, subscribeEvents } from '@/entities/event';
 import { DEFAULT_DURATION, MEETING_DURATIONS, type MeetingCalendar } from '@/entities/meeting';
 import { getSettings } from '@/entities/settings';
@@ -42,6 +42,8 @@ export function MeetingForm({ defaultEventId = '', defaultDate, onCreated }: Mee
   const connection = useGoogleConnection();
   const [duration, setDuration] = useState<Duration>(DEFAULT_DURATION);
   const [invite, setInvite] = useState(true);
+  const [attendees, setAttendees] = useState<string[]>([]);
+  const allRef = useRef<HTMLInputElement>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
 
@@ -53,6 +55,14 @@ export function MeetingForm({ defaultEventId = '', defaultDate, onCreated }: Mee
       : connection.data.needsReauth
         ? 'Google Calendar 연결이 끊겨 초대를 보낼 수 없습니다. 개발 담당에게 다시 연결을 요청해 주세요.'
         : '';
+  const allowlist = settings.data?.allowlist ?? [];
+  const picked = allowlist.filter((email) => attendees.includes(email));
+  const allPicked = allowlist.length > 0 && picked.length === allowlist.length;
+  const somePicked = picked.length > 0 && !allPicked;
+  // `indeterminate`는 속성이 아니라 DOM 프로퍼티라 직접 맞춘다.
+  useEffect(() => {
+    if (allRef.current) allRef.current.indeterminate = somePicked;
+  }, [somePicked]);
   const date = defaultDate && /^\d{4}-\d{2}-\d{2}$/.test(defaultDate) ? defaultDate : '';
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
@@ -66,7 +76,7 @@ export function MeetingForm({ defaultEventId = '', defaultDate, onCreated }: Mee
         title: String(form.get('title')).trim(),
         heldAt: seoulDateTimeToIso(String(form.get('date')), String(form.get('time'))),
         durationMinutes: duration,
-        attendees: form.getAll('attendees').map(String),
+        attendees: picked,
         sendInvite: invite && !blocked,
       });
       onCreated(out);
@@ -78,7 +88,7 @@ export function MeetingForm({ defaultEventId = '', defaultDate, onCreated }: Mee
   }
 
   return (
-    <form onSubmit={onSubmit} className="grid gap-6">
+    <form onSubmit={onSubmit} className="grid grid-cols-1 gap-6">
       {error && <ErrorText role="alert">{error}</ErrorText>}
       <div className="grid gap-2">
         <label htmlFor="meeting-event" className={LABEL}>
@@ -90,7 +100,7 @@ export function MeetingForm({ defaultEventId = '', defaultDate, onCreated }: Mee
           // 행사 목록이 늦게 오므로 도착하면 다시 그려 미리 고른 행사를 적용한다.
           key={events.data ? 'loaded' : 'loading'}
           defaultValue={defaultEventId}
-          className="h-9 rounded-[4px] border border-border bg-sheet px-3 text-[15px]"
+          className="h-9 w-full min-w-0 rounded-[4px] border border-border bg-sheet px-3 text-[15px]"
         >
           <option value="">일반 회의</option>
           {events.data?.map((ev) => (
@@ -152,12 +162,30 @@ export function MeetingForm({ defaultEventId = '', defaultDate, onCreated }: Mee
       <fieldset className="grid gap-2 border-t border-line pt-6">
         <legend className={`${LABEL} float-left mb-2 w-full`}>참석자</legend>
         {settings.isError && <ErrorText role="alert">참석자 목록을 불러오지 못했습니다.</ErrorText>}
-        {settings.data?.allowlist.map((email) => (
+        {allowlist.length > 0 && (
+          <label className="flex cursor-pointer items-center gap-2 text-sm font-semibold">
+            <input
+              ref={allRef}
+              type="checkbox"
+              checked={allPicked}
+              onChange={(e) => setAttendees(e.target.checked ? allowlist : [])}
+              className="size-[18px] accent-ink"
+            />
+            전체 선택
+          </label>
+        )}
+        {allowlist.map((email) => (
           <label key={email} className="flex cursor-pointer items-center gap-2 text-sm">
             <input
               type="checkbox"
               name="attendees"
               value={email}
+              checked={attendees.includes(email)}
+              onChange={(e) =>
+                setAttendees((prev) =>
+                  e.target.checked ? [...prev, email] : prev.filter((x) => x !== email),
+                )
+              }
               className="size-[18px] accent-ink"
             />
             {email}
