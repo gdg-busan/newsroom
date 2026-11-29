@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { type Event, getEventOps, type PublicFieldKey, subscribeEvent } from '@/entities/event';
 import { type Meeting, subscribeMeetings } from '@/entities/meeting';
+import { type Survey, subscribeSurvey } from '@/entities/survey';
 import {
   deleteEvent,
   EventForm,
@@ -14,6 +15,7 @@ import {
   saveEvent,
 } from '@/features/edit-event';
 import { useRequestGeneration } from '@/features/generate-post';
+import { SurveyImport } from '@/features/import-survey';
 import { TicketaPanel } from '@/features/link-ticketa';
 import { ScheduleTable } from '@/features/plan-event-posts';
 import { seoulDate, seoulTime } from '@/shared/lib/date';
@@ -32,7 +34,7 @@ const SECTIONS = [
   ['sec-posts', '일정·글'],
   ['sec-meetings', '회의'],
   ['sec-ops', '운영'],
-  ['sec-retro', '회고·만족도'],
+  ['sec-retro', '후기 재료'],
 ] as const;
 
 const stamp = (iso: string) => `${seoulDate(iso).slice(5).replace('-', '.')} ${seoulTime(iso)}`;
@@ -44,6 +46,9 @@ export function EventDetail({ id }: { id: string }) {
   const ops = useQuery({ queryKey: ['events', id, 'ops'], queryFn: () => getEventOps(id) });
   const meetings = useFirestoreQuery<Meeting[]>(['meetings', { eventId: id }], (onData, onError) =>
     subscribeMeetings({ eventId: id }, onData, onError),
+  );
+  const survey = useFirestoreQuery<Survey | null>(['surveys', id], (onData, onError) =>
+    subscribeSurvey(id, onData, onError),
   );
   const router = useRouter();
   const request = useRequestGeneration();
@@ -274,10 +279,20 @@ export function EventDetail({ id }: { id: string }) {
 
         <section aria-labelledby="sec-retro" className="grid gap-4 border-t border-line pt-8">
           <div>
-            <h2 id="sec-retro">회고·만족도</h2>
+            <h2 id="sec-retro">후기 재료</h2>
             {errorFor('retro')}
           </div>
-          <EventForm {...formProps('retro')} />
+          <EventForm
+            {...formProps('retro')}
+            extra={({ sheetUrl, applySummary }) => (
+              <SurveyImport
+                eventId={current.id}
+                sheetUrl={sheetUrl}
+                survey={survey.data ?? null}
+                onApplySummary={applySummary}
+              />
+            )}
+          />
         </section>
       </SectionIndex>
     </div>

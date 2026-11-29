@@ -9,7 +9,7 @@ vi.mock('@/shared/lib/query', () => ({
   useFirestoreQuery: (key: unknown[]) => ({
     isPending: false,
     isError: false,
-    data: key[0] === 'meetings' ? data.meetings : makeEvent(),
+    data: key[0] === 'meetings' ? data.meetings : key[0] === 'surveys' ? null : makeEvent(),
   }),
 }));
 vi.mock('@tanstack/react-query', () => ({
@@ -23,6 +23,7 @@ vi.mock('@/features/edit-event', () => ({
 }));
 vi.mock('@/features/generate-post', () => ({ useRequestGeneration: () => ({}) }));
 vi.mock('@/features/link-ticketa', () => ({ TicketaPanel: () => null }));
+vi.mock('@/features/import-survey', () => ({ SurveyImport: () => null }));
 vi.mock('@/features/plan-event-posts', () => ({ ScheduleTable: () => null }));
 
 import { EventDetail } from './event-detail';
@@ -53,4 +54,11 @@ test('초대가 created이고 meetUrl이 있는 회의에만 Meet 링크를 새 
   expect(links[0]).toHaveAttribute('href', 'https://meet/x');
   expect(links[0]).toHaveAttribute('target', '_blank');
   expect(links[0]).toHaveAttribute('rel', 'noreferrer');
+});
+
+test('후기 재료 구역은 「후기 재료」 제목이고 목차 id는 sec-retro 그대로다', () => {
+  data.meetings = [];
+  render(<EventDetail id="e1" />);
+  expect(screen.getByRole('heading', { name: '후기 재료' })).toHaveAttribute('id', 'sec-retro');
+  expect(screen.queryByText('회고·만족도')).toBeNull();
 });
