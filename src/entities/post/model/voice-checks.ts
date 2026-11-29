@@ -32,7 +32,8 @@ export const captionMaxEmoji = (samples: { channel: string; text: string }[]) =>
   maxEmojiFromSamples(samples.filter((s) => s.channel === 'instagram'));
 
 const FORMAL_END = /(?:니다|니까|십시오)$/;
-const POLITE_END = /요$/;
+// 해요체 어미 앞 글자로 좁힌다. 「필요」「개요」「주요」처럼 명사로 끝나는 안내 줄은 세지 않는다.
+const POLITE_END = /(?:[아어여애에워와봐줘돼해세예래네데게가내까서져쳐켜려둬셔]|군|걸)요$|죠$/;
 
 /** 문장 끝(`[.!?…]` 또는 줄 끝)의 종결어미만 보고 합니다체·해요체가 각각 2문장 이상이면 섞였다고 본다. */
 function mixesEndings(text: string): boolean {
@@ -71,11 +72,14 @@ export function findVoiceIssues(
   if (mixesEndings(caption)) issues.push('캡션에 합니다체와 해요체가 섞였습니다');
   if (mixesEndings(threads)) issues.push('스레드 본문에 합니다체와 해요체가 섞였습니다');
 
-  const hashtags = caption.match(/(?<!\S)#[^\s#]+/g)?.length ?? 0;
+  // 개수는 원문으로 센다. 인용 지우기는 표현·종결어미 검사용이다.
+  // 숫자만 있는 회차 표기(`#2`)와 키캡 이모지(`#️⃣`)는 해시태그가 아니다.
+  const hashtags =
+    c.instagram.caption.match(/(?<!\S)#(?![\uFE0F\u20E3])(?!\d+(?![^\s#]))[^\s#]+/g)?.length ?? 0;
   if (hashtags > MAX_HASHTAGS) issues.push(`해시태그가 ${hashtags}개입니다(${MAX_HASHTAGS}개까지)`);
 
   // ponytail: 캡션만 센다. 스레드도 세려면 채널별 한도를 `checkContext`에 따로 둔다.
-  const emoji = countEmoji(caption);
+  const emoji = countEmoji(c.instagram.caption);
   if (emoji > maxEmoji) {
     // 샘플 최대가 기본값과 같은 3이면 구분하지 않고 기본 문구로 보인다.
     const limit =

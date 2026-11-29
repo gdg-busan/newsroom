@@ -33,7 +33,7 @@ export const VOICE_GUIDE = Object.entries(VOICE_SECTIONS)
 
 export type VoiceCategory = 'translationese' | 'cliche';
 
-// 거짓 경고를 줄이려 번역투 틀만 찾는다: 장소의 「에 있어서」, 실제 소유의 「를 가지고 있다」, 「아이를 통해」, 「중요한 것은 아니다」는 넘긴다.
+// 거짓 경고를 줄이려 번역투 틀만 찾는다: 장소의 「에 있어서」·「먼 데 있어서」, 실제 소유의 「를 가지고 있다」, 「아이를 통해」, 「중요한 것은 아니다·아닙니다」는 넘긴다.
 /** 검사가 찾는 확정 패턴. `label`은 검사 문구에 그대로 들어간다. `re`는 `g` 없이 둔다. */
 export const VOICE_PATTERNS: readonly {
   id: string;
@@ -44,7 +44,8 @@ export const VOICE_PATTERNS: readonly {
   {
     id: 'e-isseoseo',
     label: '~에 있어서',
-    re: /에\s?있어서(?:는|도|의)|데\s?있어서/,
+    // 맨 「에 있어서」는 뒤에 평가하는 말이 올 때만 번역투로 본다(「2층에 있어서 찾기 쉬워요」는 넘긴다).
+    re: /에\s?있어서(?:는|도|의|\s?(?:중요|필요|가장|핵심|어려))|는\s?데\s?있어서/,
     category: 'translationese',
   },
   {
@@ -64,7 +65,7 @@ export const VOICE_PATTERNS: readonly {
   {
     id: 'jungyohan-geoseun',
     label: '중요한 것은',
-    re: /중요한\s?(?:것|점)은(?!\s*아니)/,
+    re: /중요한\s?(?:것|점)은(?!\s*아[니닙닌])/,
     category: 'cliche',
   },
   { id: 'haeksimeun', label: '핵심은', re: /핵심은/, category: 'cliche' },
