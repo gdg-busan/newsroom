@@ -1,11 +1,14 @@
 import { expect, test } from 'vitest';
 import {
   generatedContentSchema,
+  hasPhotoSlides,
   isStaleGeneration,
   makePost,
+  photoRefsOf,
   postContentSchema,
   postSchema,
   sampleContent,
+  samplePhotoContent,
 } from '..';
 
 const withSlides = (n: number) => {
@@ -18,11 +21,25 @@ const withSlides = (n: number) => {
   return c;
 };
 
-test('슬라이드는 3~5장만 허용한다', () => {
+test('저장된 글은 3~10장(사진 글은 표지·사진 8장·마무리), 생성 결과는 3~5장만 허용한다', () => {
   expect(postContentSchema.safeParse(withSlides(2)).success).toBe(false);
   expect(postContentSchema.safeParse(withSlides(3)).success).toBe(true);
-  expect(postContentSchema.safeParse(withSlides(5)).success).toBe(true);
-  expect(postContentSchema.safeParse(withSlides(6)).success).toBe(false);
+  expect(postContentSchema.safeParse(withSlides(7)).success).toBe(true);
+  expect(postContentSchema.safeParse(withSlides(10)).success).toBe(true);
+  expect(postContentSchema.safeParse(withSlides(11)).success).toBe(false);
+  expect(generatedContentSchema.safeParse(withSlides(6)).success).toBe(false);
+});
+
+test('사진 슬라이드의 사진 참조를 순서대로 모은다', () => {
+  const c = samplePhotoContent();
+  expect(postContentSchema.parse(c)).toEqual(c);
+  expect(photoRefsOf(c)).toEqual([
+    { eventId: 'e1', photoId: 'ph1' },
+    { eventId: 'e1', photoId: 'ph2' },
+  ]);
+  expect(hasPhotoSlides(c)).toBe(true);
+  expect(hasPhotoSlides(sampleContent())).toBe(false);
+  expect(photoRefsOf(null)).toEqual([]);
 });
 
 test('저장된 글은 빈 문자열도 읽고, 생성 결과는 거부한다', () => {

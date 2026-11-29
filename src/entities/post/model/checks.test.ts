@@ -3,12 +3,14 @@ import {
   allText,
   DEFAULT_BANNED_PHRASES,
   findBannedPhrases,
+  findEmptyFields,
   findFactMismatches,
   findLengthIssues,
   findMissingAlt,
   findUnbackedFirstPerson,
   runChecks,
   sampleContent,
+  samplePhotoContent,
 } from '..';
 
 test('확정 날짜와 다른 날짜를 찾는다', () => {
@@ -294,4 +296,17 @@ test('메모 글은 확정 날짜가 없어도 메모에 없는 날짜를 찾는
   expect(runChecks(withText('12월 3일에 모집합니다'), memoCtx('모집 마감 12월 5일'))).toEqual([
     '날짜 「12월 3일」가 메모에 없습니다',
   ]);
+});
+
+test('사진 슬라이드는 제목·본문이 비어도 빈 칸·길이 문제가 없다', () => {
+  const c = samplePhotoContent();
+  expect(findEmptyFields(c)).toEqual([]);
+  expect(findLengthIssues(c)).toEqual([]);
+  expect(findMissingAlt(c)).toEqual([]);
+});
+
+test('사진 슬라이드의 대체 텍스트가 비면 잡는다', () => {
+  const c = samplePhotoContent();
+  c.instagram.slides[1].alt = '';
+  expect(findMissingAlt(c)).toEqual(['카드 2의 대체 텍스트가 10자보다 짧습니다']);
 });

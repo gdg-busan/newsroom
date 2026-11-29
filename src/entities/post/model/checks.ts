@@ -144,18 +144,23 @@ export function findUnbackedFirstPerson(text: string, operatorMemo: string): str
     : [];
 }
 
-/** 비어 있는 카드 제목·본문을 찾는다. 대체 텍스트는 `findMissingAlt`가 본다. */
+/** 비어 있는 카드 제목·본문을 찾는다. 대체 텍스트는 `findMissingAlt`가 본다. 사진 카드는 글자가 없다. */
 export function findEmptyFields(c: PostContent): string[] {
-  return c.instagram.slides.flatMap((s, i) => [
-    ...(s.title.trim() ? [] : [`카드 ${i + 1}의 제목이 비어 있습니다`]),
-    ...(s.body.trim() ? [] : [`카드 ${i + 1}의 본문이 비어 있습니다`]),
-  ]);
+  return c.instagram.slides.flatMap((s, i) =>
+    s.photo
+      ? []
+      : [
+          ...(s.title.trim() ? [] : [`카드 ${i + 1}의 제목이 비어 있습니다`]),
+          ...(s.body.trim() ? [] : [`카드 ${i + 1}의 본문이 비어 있습니다`]),
+        ],
+  );
 }
 
 export function findMissingAlt(c: PostContent): string[] {
   return c.instagram.slides.flatMap((s, i) => {
     const alt = s.alt.trim();
-    if (alt === s.title.trim()) return [`카드 ${i + 1}의 대체 텍스트가 제목과 같습니다`];
+    if (!s.photo && alt === s.title.trim())
+      return [`카드 ${i + 1}의 대체 텍스트가 제목과 같습니다`];
     if (alt.length < MIN_ALT_LENGTH)
       return [`카드 ${i + 1}의 대체 텍스트가 ${MIN_ALT_LENGTH}자보다 짧습니다`];
     return [];
@@ -172,17 +177,21 @@ export function findLengthIssues(c: PostContent): string[] {
 }
 
 const slideLengthIssues = (c: PostContent) =>
-  c.instagram.slides.flatMap((s, i) => [
-    ...(s.title.length > SLIDE_TITLE_MAX
-      ? [`카드 ${i + 1}의 제목이 ${SLIDE_TITLE_MAX}자를 넘습니다`]
-      : []),
-    ...(s.body.length > SLIDE_BODY_MAX
-      ? [`카드 ${i + 1}의 본문이 ${SLIDE_BODY_MAX}자를 넘습니다`]
-      : []),
-    ...(bodyParagraphCount(s.body) > SLIDE_BODY_MAX_PARAGRAPHS
-      ? [`카드 ${i + 1}의 본문이 ${SLIDE_BODY_MAX_PARAGRAPHS}문단을 넘습니다`]
-      : []),
-  ]);
+  c.instagram.slides.flatMap((s, i) =>
+    s.photo
+      ? []
+      : [
+          ...(s.title.length > SLIDE_TITLE_MAX
+            ? [`카드 ${i + 1}의 제목이 ${SLIDE_TITLE_MAX}자를 넘습니다`]
+            : []),
+          ...(s.body.length > SLIDE_BODY_MAX
+            ? [`카드 ${i + 1}의 본문이 ${SLIDE_BODY_MAX}자를 넘습니다`]
+            : []),
+          ...(bodyParagraphCount(s.body) > SLIDE_BODY_MAX_PARAGRAPHS
+            ? [`카드 ${i + 1}의 본문이 ${SLIDE_BODY_MAX_PARAGRAPHS}문단을 넘습니다`]
+            : []),
+        ],
+  );
 
 export function runChecks(
   c: PostContent,

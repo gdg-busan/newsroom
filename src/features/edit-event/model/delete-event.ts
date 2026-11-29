@@ -14,17 +14,19 @@ import { getDb } from '@/shared/lib/firebase';
  * 행사를 지운다. 게시 잠금이 걸린 글이 있으면 아무것도 지우지 않고 `'locked'`를 돌려준다.
  * - 게시되지 않은 글: 삭제. 게시한 글: 남기고 `eventTitle`만 기록(화면에서 「삭제된 행사」로 보인다).
  * - 회의·그 회의의 할 일: 지우지 않고 `eventId`를 `null`로 바꿔 일반 회의로 돌린다.
- * - `events/{id}/private/ops`, `surveys/{id}`: 행사와 함께 삭제.
- * 한 트랜잭션이라 쓰기 500건 제한이 있다. 행사 하나의 글·회의·할 일은 그보다 훨씬 적다.
+ * - `events/{id}/private/ops`, `surveys/{id}`, 후기 사진(미리보기·원본 문서): 행사와 함께 삭제.
+ * 한 트랜잭션이라 쓰기 500건 제한이 있다. 행사 하나의 글·회의·할 일은 그보다 훨씬 적고,
+ * 사진은 30장(문서 60건)까지다.
  */
 export async function deleteEvent(eventId: string): Promise<'deleted' | 'locked'> {
   const db = getDb();
   const byEvent = (name: string) =>
     getDocs(query(collection(db, name), where('eventId', '==', eventId)));
-  const [postsSnap, meetingsSnap, tasksSnap] = await Promise.all([
+  const [postsSnap, meetingsSnap, tasksSnap, photosSnap] = await Promise.all([
     byEvent('posts'),
     byEvent('meetings'),
     byEvent('tasks'),
+    getDocs(collection(db, 'events', eventId, 'photos')),
   ]);
 
   return runTransaction(db, async (tx: Transaction) => {
@@ -50,6 +52,10 @@ export async function deleteEvent(eventId: string): Promise<'deleted' | 'locked'
     for (const d of [...meetingsSnap.docs, ...tasksSnap.docs]) tx.update(d.ref, { eventId: null });
     tx.delete(doc(db, 'events', eventId, 'private', 'ops'));
     tx.delete(doc(db, 'surveys', eventId));
+    for (const d of photosSnap.docs) {
+      tx.delete(doc(db, 'events', eventId, 'photos', d.id));
+      tx.delete(doc(db, 'events', eventId, 'photos', d.id, 'blob', 'full'));
+    }
     tx.delete(eventRef);
     return 'deleted' as const;
   });

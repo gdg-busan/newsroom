@@ -1,6 +1,7 @@
 import { type Event, eventSchema } from '@/entities/event';
 import { postColor, postSchema, standaloneLabel } from '@/entities/post';
 import { renderCardJpeg } from '@/entities/post/api/render-card.server';
+import { readPhotoJpeg } from '@/entities/review-photo/api/photo-repo.server';
 import { cardSigningSecret } from '@/shared/config/env.server';
 import { verifyCard } from '@/shared/lib/cards/sign.server';
 import { adminDb } from '@/shared/lib/firebase/admin.server';
@@ -34,6 +35,24 @@ export async function GET(
   const slide = slides?.[slideIndex];
   if (!post?.success || !slides || !slide) return notFound();
 
+  const jpegResponse = (jpeg: Buffer) =>
+    new Response(new Uint8Array(jpeg), {
+      headers: {
+        'Content-Type': 'image/jpeg',
+        // 게시 전에는 글이 바뀔 수 있다.
+        'Cache-Control':
+          post.data.status === 'posted'
+            ? 'public, max-age=31536000, immutable'
+            : 'private, max-age=0, no-store',
+      },
+    });
+
+  // 사진 카드는 올린 원본 JPEG(1080×1350)를 그대로 내보낸다. 사진을 지웠으면 404다.
+  if (slide.photo) {
+    const photo = await readPhotoJpeg(db, slide.photo);
+    return photo ? jpegResponse(photo) : notFound();
+  }
+
   let event: Event | null = null;
   if (post.data.kind === 'event' && post.data.eventId) {
     const eventSnap = await db.doc(`events/${post.data.eventId}`).get();
@@ -53,14 +72,5 @@ export async function GET(
         ? eventSlug(event)
         : `GDG Busan · ${standaloneLabel(post.data.kind)}`,
   });
-  return new Response(new Uint8Array(jpeg), {
-    headers: {
-      'Content-Type': 'image/jpeg',
-      // 게시 전에는 글이 바뀔 수 있다.
-      'Cache-Control':
-        post.data.status === 'posted'
-          ? 'public, max-age=31536000, immutable'
-          : 'private, max-age=0, no-store',
-    },
-  });
+  return jpegResponse(jpeg);
 }

@@ -1,5 +1,5 @@
-import { beforeEach, expect, test, vi } from 'vitest';
-import { makePost } from '@/entities/post';
+import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { makePost, samplePhotoContent } from '@/entities/post';
 import { fakeFirestore } from '@/shared/lib/firebase/fake-firestore.server';
 
 const mocks = vi.hoisted(() => ({ fs: null as unknown }));
@@ -60,4 +60,34 @@ test('게시 전에는 캐시하지 않고 게시 뒤에는 오래 캐시한다'
   expect((await call('0')).headers.get('cache-control')).toBe(
     'public, max-age=31536000, immutable',
   );
+});
+
+describe('사진 슬라이드', () => {
+  const photoDoc = { ...doc, content: samplePhotoContent() };
+  const jpeg = Buffer.from([0xff, 0xd8, 0x01, 0x02, 0xff, 0xd9]);
+
+  test('사진 원본 JPEG를 그대로 돌려준다', async () => {
+    mocks.fs = fakeFirestore({
+      'posts/p1': photoDoc,
+      'events/e1/photos/ph1/blob/full': { data: jpeg },
+    });
+    const res = await call('1');
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-type')).toBe('image/jpeg');
+    expect(Buffer.from(await res.arrayBuffer())).toEqual(jpeg);
+    expect(res.headers.get('cache-control')).toBe('private, max-age=0, no-store');
+  });
+
+  test('사진 문서가 없으면 404이다', async () => {
+    mocks.fs = fakeFirestore({ 'posts/p1': photoDoc });
+    expect((await call('2')).status).toBe(404);
+  });
+
+  test('서명이 틀리면 사진도 403이다', async () => {
+    mocks.fs = fakeFirestore({
+      'posts/p1': photoDoc,
+      'events/e1/photos/ph1/blob/full': { data: jpeg },
+    });
+    expect((await call('1', 'bad')).status).toBe(403);
+  });
 });

@@ -106,11 +106,27 @@ export const bodyParagraphCount = (body: string) => body.split(/\n\s*\n/).filter
 
 // 저장된 글은 구조만 본다. 운영진이 고친 글이 읽히지 않으면 안 되므로 빈 값·긴 값도 읽고,
 // 내용 규칙은 `runChecks`가 문제로 알린다.
-export const slideSchema = z.object({ title: z.string(), body: z.string(), alt: z.string() });
+/** 후기 사진 참조. 사진은 `events/{eventId}/photos/{photoId}`에 있다. */
+export const slidePhotoSchema = z.object({ eventId: z.string(), photoId: z.string() });
+export type SlidePhoto = z.infer<typeof slidePhotoSchema>;
+
+/** 사진 슬라이드(`photo` 있음)는 `title`·`body`가 비어 있고 `alt`만 쓴다. */
+export const slideSchema = z.object({
+  title: z.string(),
+  body: z.string(),
+  alt: z.string(),
+  photo: slidePhotoSchema.optional(),
+});
 export type Slide = z.infer<typeof slideSchema>;
 
+/** 저장된 글의 슬라이드 수 상한. 사진 글은 표지 + 사진 8장 + 마무리로 10장이다. */
+export const SLIDES_MAX = 10;
+
 export const postContentSchema = z.object({
-  instagram: z.object({ slides: z.array(slideSchema).min(3).max(5), caption: z.string() }),
+  instagram: z.object({
+    slides: z.array(slideSchema).min(3).max(SLIDES_MAX),
+    caption: z.string(),
+  }),
   threads: z.object({ text: z.string() }),
 });
 
@@ -123,7 +139,7 @@ export const generatedContentSchema = postContentSchema.extend({
   instagram: postContentSchema.shape.instagram.extend({
     slides: z
       .array(
-        slideSchema.extend({
+        slideSchema.omit({ photo: true }).extend({
           alt: z.string().min(1),
           title: z.string().min(1),
           body: z.string().min(1),
@@ -134,6 +150,12 @@ export const generatedContentSchema = postContentSchema.extend({
   }),
 });
 export type PostContent = z.infer<typeof postContentSchema>;
+
+/** 슬라이드 순서대로의 사진 참조. */
+export const photoRefsOf = (content: PostContent | null): SlidePhoto[] =>
+  content?.instagram.slides.flatMap((s) => (s.photo ? [s.photo] : [])) ?? [];
+
+export const hasPhotoSlides = (content: PostContent | null) => photoRefsOf(content).length > 0;
 
 /** AI 수정 요청이 고치는 범위. `slide.index`는 0부터다. */
 export const revisionScopeSchema = z.discriminatedUnion('kind', [

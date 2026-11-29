@@ -18,6 +18,7 @@ import { useRequestGeneration } from '@/features/generate-post';
 import { SurveyImport } from '@/features/import-survey';
 import { TicketaPanel } from '@/features/link-ticketa';
 import { ScheduleTable } from '@/features/plan-event-posts';
+import { ReviewPhotoGrid } from '@/features/upload-review-photos';
 import { seoulDate, seoulTime } from '@/shared/lib/date';
 import { useFirestoreQuery } from '@/shared/lib/query';
 import { buttonVariants } from '@/shared/ui/button';
@@ -295,6 +296,7 @@ export function EventDetail({ id, surveyDashboard }: { id: string; surveyDashboa
               />
             )}
           />
+          <ReviewPhotoGrid eventId={current.id} />
         </section>
 
         <section aria-labelledby="sec-survey" className="grid gap-4 border-t border-line pt-8">

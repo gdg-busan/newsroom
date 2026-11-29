@@ -1,5 +1,11 @@
 import { expect, test } from 'vitest';
-import { DEFAULT_BANNED_PHRASES, makePost, type PostContent, sampleContent } from '@/entities/post';
+import {
+  DEFAULT_BANNED_PHRASES,
+  makePost,
+  type PostContent,
+  sampleContent,
+  samplePhotoContent,
+} from '@/entities/post';
 import type { ClaudeCaller } from '@/shared/lib/claude/client.server';
 import { type ReviseInput, revisePost } from './revise-post.server';
 
@@ -69,4 +75,23 @@ test('카드 범위는 1부터 센 번호로 알린다', async () => {
   const { caller, calls } = fakeCaller([sampleContent()]);
   await revisePost(caller, reviseInput({ scope: { kind: 'slide', index: 1 } }));
   expect(calls[0].prompt).toContain('카드 2');
+});
+
+test('사진 글은 원래 장수로 검증하고 사진 카드는 대체 텍스트만 바꾼다', async () => {
+  const current = samplePhotoContent();
+  const revised = samplePhotoContent();
+  revised.instagram.slides = revised.instagram.slides.map(({ photo: _p, ...s }) => ({
+    ...s,
+    alt: `${s.alt} 고침`,
+  }));
+  const { caller } = fakeCaller([revised]);
+  const r = await revisePost(
+    caller,
+    reviseInput({ post: makePost({ content: current }), scope: { kind: 'all' } }),
+  );
+  expect(r.content.instagram.slides).toHaveLength(4);
+  expect(r.content.instagram.slides[2]).toEqual({
+    ...current.instagram.slides[2],
+    alt: `${current.instagram.slides[2].alt} 고침`,
+  });
 });

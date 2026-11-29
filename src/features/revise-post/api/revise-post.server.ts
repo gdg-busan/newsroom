@@ -1,14 +1,8 @@
 import type { PublicFieldKey } from '@/entities/event';
-import {
-  generatedContentSchema,
-  type Post,
-  type PostContent,
-  type RevisionScope,
-  runChecks,
-} from '@/entities/post';
+import { type Post, type PostContent, type RevisionScope, runChecks } from '@/entities/post';
 import type { StyleSample } from '@/entities/style-sample';
 import type { ClaudeCaller } from '@/shared/lib/claude/client.server';
-import { mergeRevision } from '../model/merge-revision';
+import { mergeRevision, revisionSchemaFor } from '../model/merge-revision';
 import { fixPrompt, revisePrompt, systemPrompt } from '../model/prompts';
 
 export type ReviseInput = {
@@ -55,7 +49,7 @@ export async function revisePost(
         kind: 'revise',
         system,
         prompt,
-        schema: generatedContentSchema,
+        schema: revisionSchemaFor(current),
         effort: 'high',
       }),
       scope,

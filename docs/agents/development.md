@@ -74,6 +74,8 @@ Task 1~20 검토와 배포에서 나온 규칙이다. 새 교훈은 「규칙 �
 - 여러 문서를 읽는 작업은 `safeParse`로 깨진 문서 한 건만 건너뛰고 문서 id만 로그에 남긴다(Task 9·12·17).
 - 여러 사람이 고치는 문서는 `updatedAt` 비교 트랜잭션(`updatePostIfUnchanged`)이나 섹션 단위 병합 저장으로 덮어쓰기를 막는다. 배열은 `arrayUnion`·`arrayRemove`를 쓴다(Task 3·11·12).
 - 외부에 부작용을 남기는 작업(게시)은 실행 id를 가진 잠금을 잡고, 쓰기 직전마다 잠금 소유와 대상 상태를 다시 확인한다. 외부에 닿았을 수 있는 상태(컨테이너 id, 미디어 id)는 지우지 않고 표시만 바꾼다(Task 17).
+- 앞의 값에서 다음 값을 계산하는 클릭(고른 순서 번호)은 구독 응답을 기다리지 말고 바뀐 값을 Query 캐시에 바로 넣고, 처리기에서는 렌더 때 값이 아니라 캐시의 최신 값을 읽는다. 빠르게 두 번 누르면 둘 다 예전 값으로 계산해 번호가 겹친다(Task 43 E2E에서 발생, `review-photo-grid.tsx`).
+- Firestore 바이트 필드는 `instanceof Uint8Array`로 검사하지 않고 `ArrayBuffer.isView`로 본다. jsdom 테스트와 Admin SDK(`Buffer`)의 실행 환경이 달라 `instanceof`가 틀린다(Task 43).
 - 행사를 지울 때 게시했거나 외부에 닿았을 수 있는 글(`posted`, `publish.instagram|threads` 있음)은 지우지 않고 `eventTitle`만 남긴다. 삭제는 한 트랜잭션(쓰기 500건 제한, 행사 하나의 글·회의·할 일은 그보다 적다)이고 읽은 글을 트랜잭션 안에서 다시 읽어 잠금(`lockedUntil`)을 확인한다(Task 22).
 
 ### 보안과 경계
