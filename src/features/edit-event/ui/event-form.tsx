@@ -117,7 +117,6 @@ export function EventForm({
     handleSubmit,
     getValues,
     reset,
-    trigger,
     setFocus,
     formState: { errors, isDirty, dirtyFields },
   } = useForm<FormValues>({
@@ -179,7 +178,14 @@ export function EventForm({
     isDirty,
     submit,
     reset: () => reset(),
-    validate: () => trigger(),
+    // `trigger()`는 제출로 치지 않아 고친 값을 다시 검사하지 않는다. 제출 경로로 검사해 onChange 재검사를 켠다.
+    validate: async () => {
+      let ok = false;
+      await handleSubmit(() => {
+        ok = true;
+      })();
+      return ok;
+    },
     // 렌더 전이라 오류 상태 대신 같은 검사기로 첫 오류 필드를 다시 찾는다.
     focusInvalid: () => {
       const issue = SECTION_SCHEMAS[section].safeParse(getValues()).error?.issues[0];

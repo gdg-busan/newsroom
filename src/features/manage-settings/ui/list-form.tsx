@@ -69,7 +69,6 @@ export function ListForm({ id, title, label, hint, values, onSave, ...limits }: 
     register,
     handleSubmit,
     reset,
-    trigger,
     setFocus,
     formState: { errors, isDirty },
   } = useForm<FormValues>({
@@ -96,7 +95,14 @@ export function ListForm({ id, title, label, hint, values, onSave, ...limits }: 
     isDirty,
     submit,
     reset: () => reset(),
-    validate: () => trigger(),
+    // `trigger()`는 제출로 치지 않아 고친 값을 다시 검사하지 않는다. 제출 경로로 검사해 onChange 재검사를 켠다.
+    validate: async () => {
+      let ok = false;
+      await handleSubmit(() => {
+        ok = true;
+      })();
+      return ok;
+    },
     focusInvalid: () => setFocus('text'),
   });
 

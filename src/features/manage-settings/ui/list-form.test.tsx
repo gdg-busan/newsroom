@@ -66,3 +66,14 @@ test('비워 두면 기본 목록을 쓴다고 안내한다', () => {
   render(<DomainsForm maxItems={100} values={[]} onSave={vi.fn()} />);
   expect(screen.getByText(/비워 두면 기본 도메인을 씁니다/)).toBeInTheDocument();
 });
+
+test('저장에 실패한 뒤 값을 고치면 「저장」을 다시 누르지 않아도 오류 표시가 사라진다', async () => {
+  const user = userEvent.setup();
+  render(<PhrasesForm maxItems={200} values={[]} onSave={vi.fn()} />);
+  await typeAndSave('금지 표현 목록', '가'.repeat(101));
+  const box = screen.getByLabelText('금지 표현 목록');
+  expect(await screen.findByText(/100자까지/)).toBeInTheDocument();
+  await user.type(box, '{Backspace}');
+  expect(screen.queryByText(/100자까지/)).not.toBeInTheDocument();
+  expect(box).not.toHaveAttribute('aria-invalid');
+});

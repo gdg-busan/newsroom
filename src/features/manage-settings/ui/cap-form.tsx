@@ -46,7 +46,6 @@ export function CapForm({ capUsd, spentUsd, byKind, onSave }: Props) {
     register,
     handleSubmit,
     reset,
-    trigger,
     setFocus,
     watch,
     formState: { errors, isDirty },
@@ -72,7 +71,14 @@ export function CapForm({ capUsd, spentUsd, byKind, onSave }: Props) {
     isDirty,
     submit,
     reset: () => reset(),
-    validate: () => trigger(),
+    // `trigger()`는 제출로 치지 않아 고친 값을 다시 검사하지 않는다. 제출 경로로 검사해 onChange 재검사를 켠다.
+    validate: async () => {
+      let ok = false;
+      await handleSubmit(() => {
+        ok = true;
+      })();
+      return ok;
+    },
     focusInvalid: () => setFocus('cap'),
   });
 

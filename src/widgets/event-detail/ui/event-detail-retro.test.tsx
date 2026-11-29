@@ -122,3 +122,16 @@ test('개요의 제목을 비우고 후기 탭에서 저장하면 개요로 옮�
   expect(screen.getByRole('tab', { name: '개요' })).toHaveAttribute('aria-selected', 'true');
   expect(screen.getByLabelText('행사 제목')).toHaveFocus();
 });
+
+test('저장 전 검사에 실패한 뒤 값을 고치면 「저장」을 다시 누르지 않아도 오류 표시가 사라진다', async () => {
+  const user = userEvent.setup();
+  render(<EventDetail id="e1" />);
+  const title = screen.getByLabelText('행사 제목');
+  await user.clear(title);
+  await user.click(screen.getByRole('button', { name: '저장' }));
+  expect(await screen.findByText('행사 제목을 입력해 주세요')).toBeInTheDocument();
+  await user.type(title, '고친 제목');
+  expect(screen.queryByText('행사 제목을 입력해 주세요')).not.toBeInTheDocument();
+  expect(title).toHaveAttribute('aria-invalid', 'false');
+  expect(saveEvent).not.toHaveBeenCalled();
+});
