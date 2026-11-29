@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  type ColumnStat,
   eventDashboard,
   type Survey,
   type SurveyCategory,
@@ -25,17 +26,11 @@ function Tile({ label, value }: { label: string; value: string }) {
   );
 }
 
-function BarGroup({
-  title,
-  stats,
-}: {
-  title: string;
-  stats: Parameters<typeof StatBar>[0]['stat'][];
-}) {
+function BarGroup({ title, stats }: { title: string; stats: ColumnStat[] }) {
   if (!stats.length) return null;
   return (
     <div className="grid gap-1">
-      <h4 className="text-base">{title}</h4>
+      <h3 className="text-base">{title}</h3>
       <ul className="border-b border-line">
         {stats.map((s, i) => (
           // 같은 제목의 열이 여럿일 수 있어 순번을 함께 쓴다.
@@ -77,8 +72,9 @@ function Themes({ survey }: { survey: Survey }) {
             <h4 className="text-base">{title}</h4>
             {themes[key].length ? (
               <ul className="grid gap-2">
-                {themes[key].map((t) => (
-                  <li key={t.keyword} className="grid gap-0.5">
+                {themes[key].map((t, i) => (
+                  // biome-ignore lint/suspicious/noArrayIndexKey: 같은 핵심어가 겹칠 수 있고 순서가 바뀌지 않는다.
+                  <li key={`${t.keyword}-${i}`} className="grid gap-0.5">
                     <p>
                       <span className="font-semibold">{t.keyword}</span>
                       <span className="ml-2 text-[13px] text-muted">응답 {t.count}건</span>
@@ -111,8 +107,9 @@ function Themes({ survey }: { survey: Survey }) {
         <h4 className="text-base">운영 시사점</h4>
         {themes.insights.length ? (
           <ul className="grid list-disc gap-1 pl-5 text-sm">
-            {themes.insights.map((s) => (
-              <li key={s}>{s}</li>
+            {themes.insights.map((s, i) => (
+              // biome-ignore lint/suspicious/noArrayIndexKey: 같은 문장이 겹칠 수 있고 순서가 바뀌지 않는다.
+              <li key={`${i}-${s}`}>{s}</li>
             ))}
           </ul>
         ) : (

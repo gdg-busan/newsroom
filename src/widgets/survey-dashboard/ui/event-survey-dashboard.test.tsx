@@ -79,7 +79,7 @@ test('이해도는 값별 분포 막대만 있고 긍정률은 「—」이다',
   data.survey = full();
   render(<EventSurveyDashboard eventId="e1" />);
   const row = screen.getByText('이해도', { selector: 'span' }).closest('li') as HTMLElement;
-  expect(within(row).getByRole('img', { name: '2 1명, 3 2명, 4 1명' })).toBeInTheDocument();
+  expect(within(row).getByRole('img', { name: '2점 1명, 3점 2명, 4점 1명' })).toBeInTheDocument();
   expect(within(row).getByText('—')).toBeInTheDocument();
 });
 
@@ -106,4 +106,13 @@ test('잘린 답이 있으면 안내한다', () => {
   data.survey = { ...full(), truncated: true };
   render(<EventSurveyDashboard eventId="e1" />);
   expect(screen.getByText('일부 주관식 답은 길어서 잘라 저장했습니다.')).toBeInTheDocument();
+});
+
+test('제목 단계가 건너뛰지 않는다(h3 아래 h4)', () => {
+  data.survey = full();
+  render(<EventSurveyDashboard eventId="e1" />);
+  for (const h of ['세션 항목', '운영 세부', '이해도 분포', '주관식 요약'])
+    expect(screen.getByRole('heading', { name: h, level: 3 })).toBeInTheDocument();
+  for (const h of ['우수 평가', '운영 시사점'])
+    expect(screen.getByRole('heading', { name: h, level: 4 })).toBeInTheDocument();
 });
