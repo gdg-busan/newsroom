@@ -11,6 +11,23 @@ export const SECTION_LABELS: Record<SectionKey, string> = {
   todo: 'TODO',
 };
 
+export const MEETING_DURATIONS = [30, 60, 90, 120] as const;
+export const DEFAULT_DURATION = 60;
+
+export const meetingCalendarSchema = z.discriminatedUnion('status', [
+  z.object({
+    status: z.literal('created'),
+    eventId: z.string(),
+    htmlLink: z.string(),
+    meetUrl: z.string(),
+  }),
+  z.object({
+    status: z.literal('failed'),
+    reason: z.enum(['notConnected', 'reauth', 'error']),
+  }),
+]);
+export type MeetingCalendar = z.infer<typeof meetingCalendarSchema>;
+
 export const meetingSchema = z.object({
   id: z.string(),
   eventId: z.string().nullable(),
@@ -18,6 +35,8 @@ export const meetingSchema = z.object({
   heldAt: z.string(),
   attendees: z.array(z.string()),
   status: z.enum(['open', 'closed']),
+  durationMinutes: z.number().int().optional(),
+  calendar: meetingCalendarSchema.optional(),
 });
 export type Meeting = z.infer<typeof meetingSchema>;
 
