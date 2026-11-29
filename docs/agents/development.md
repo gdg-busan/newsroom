@@ -96,6 +96,7 @@ Task 1~20 검토와 배포에서 나온 규칙이다. 새 교훈은 「규칙 �
 
 - pnpm으로 Firebase 함수를 배포할 때는 함수 패키지의 운영 의존성에 `@google-cloud/functions-framework`를 명시한다. SDK에서 함수를 읽을 수 있어도 Cloud Build는 이 선언이 없으면 실패한다(2026-11-29 Task 35 운영 배포).
 
+- `firestore.rules`·`firestore.indexes.json`을 바꾼 PR은 병합 뒤 `pnpm exec firebase deploy --only firestore:rules,firestore:indexes`로 운영에 올리고, 운영 규칙과 색인 목록을 다시 조회해 확인한다. 에뮬레이터는 복합 색인을 검사하지 않으므로, 새 복합 쿼리는 운영 데이터에 Admin SDK로 한 번 실행해 색인 오류가 없는지 본다(2026-11-29 PR #11 배포 뒤: 사진 규칙 미배포, 글 기간 쿼리의 `createdAt → scheduledAt` 색인 누락).
 - 예약 발행은 미래 일시를 포함해 운영 데이터의 대상 판정과 스케줄러의 실제 실행 기록을 따로 확인한다. 주기 설정만으로 게시 완료 시각을 보장하지 않는다(2026-11-29 Task 35).
 
 - 외부 API 응답 형식은 문서만 보고 정했으면 코드 주석에 「미확인」으로 적고, 실제 호출(구조만 출력)로 확인한 뒤 주석을 고친다(Task 16·17·20).
