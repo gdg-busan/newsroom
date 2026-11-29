@@ -273,5 +273,39 @@ batch.set(db.doc('styleSamples/s1'), {
   text: '예시 문체 샘플입니다. 짧고 친근하게 씁니다.',
   createdAt: now,
 });
+// 설정 「Claude 모델」의 저장 목록(가상 모델). 방금 받은 것으로 두어 E2E가 Models API를 부르지 않는다.
+const allKinds = { extract: true, eventPost: true, news: true, revise: true, survey: true };
+batch.set(db.doc('system/claudeModels'), {
+  fetchedAt: new Date().toISOString(),
+  models: [
+    {
+      id: 'claude-opus-5-5',
+      displayName: 'Claude Opus 5.5',
+      createdAt: '2026-10-01T00:00:00Z',
+      maxInputTokens: 200000,
+      maxTokens: 64000,
+      eligible: allKinds,
+      efforts: ['low', 'medium', 'high', 'max'],
+    },
+    {
+      id: 'claude-sonnet-5-5',
+      displayName: 'Claude Sonnet 5.5',
+      createdAt: '2026-10-01T00:00:00Z',
+      maxInputTokens: 200000,
+      maxTokens: 64000,
+      eligible: allKinds,
+      efforts: ['low', 'medium', 'high'],
+    },
+    {
+      id: 'claude-example-9',
+      displayName: 'Claude Example 9',
+      createdAt: '2026-11-01T00:00:00Z',
+      maxInputTokens: 200000,
+      maxTokens: 64000,
+      eligible: { ...allKinds, eventPost: false },
+      efforts: ['high'],
+    },
+  ],
+});
 await batch.commit();
 console.log('에뮬레이터에 E2E 시드를 넣었습니다');

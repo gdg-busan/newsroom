@@ -85,8 +85,8 @@ export function useClaudeModels(enabled = true) {
       if (!res.ok) throw new Error(body.error ?? '모델 목록을 불러오지 못했습니다');
       return body;
     },
-    // 실패하면 저장 목록 안내를 오래 기다리지 않고 보인다.
-    retry: 1,
+    // 서버가 이미 제한 시간 안에 저장 목록으로 대체한다. 다시 부르면 기다림만 늘어난다.
+    retry: false,
     staleTime: 60_000,
   });
 }

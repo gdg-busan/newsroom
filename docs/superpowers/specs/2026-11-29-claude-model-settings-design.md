@@ -63,3 +63,4 @@ Claude 모델이 `src/shared/lib/claude/client.server.ts`에 `claude-opus-5-5`�
 
 1. 모델별 응답 품질 차이(특히 Haiku로 글 쓰기)는 확인하지 않았다. 바꾼 뒤 글 품질은 운영진이 검사 결과와 미리보기로 판단한다.
 2. 모델이 지원 종료(retire)되면 목록에서 사라지고 3-6의 다시 부르기가 동작한다. 설정 화면에 「선택한 모델을 더 쓸 수 없습니다」 안내를 보인다.
+3. 2026-11-29 Models API 실제 호출 확인: 모델 14개를 받았고 `capabilities` 경로(`structured_outputs`, `image_input`, `thinking.types.adaptive`, `effort`와 `effort.{low,medium,high,xhigh,max}`의 `supported`)가 구현과 같다. 자격이 있는 모델은 12개다. `claude-opus-4-5`와 `claude-haiku-4-5`는 adaptive thinking이 없어 빠진다.

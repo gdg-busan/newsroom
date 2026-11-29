@@ -13,7 +13,7 @@ export async function GET(req: Request) {
     return Response.json({ error }, { status });
   }
   try {
-    const list = await listModels({ anthropic: createAnthropic(), db: adminDb(), now: new Date() });
+    const list = await listModels({ anthropic: createAnthropic, db: adminDb(), now: new Date() });
     return Response.json(list, { headers: { 'Cache-Control': 'no-store' } });
   } catch (e) {
     console.error('Claude 모델 목록 조회 실패', { error: (e as Error).name });

@@ -30,7 +30,9 @@ function fakeAnthropic(models: unknown[] | Error) {
       yield* models;
     })();
   });
-  return { client: { models: { list } } as unknown as Anthropic, list };
+  // 갱신이 필요할 때만 클라이언트를 만든다(키가 없어도 저장 목록은 준다).
+  const client = vi.fn(() => ({ models: { list } }) as unknown as Anthropic);
+  return { client, list };
 }
 
 const NOW = new Date('2026-11-29T12:00:00Z');
@@ -87,6 +89,7 @@ describe('listModels', () => {
     const { client, list } = fakeAnthropic([]);
     const r = await listModels({ anthropic: client, db: db as unknown as Firestore, now: NOW });
     expect(list).not.toHaveBeenCalled();
+    expect(client).not.toHaveBeenCalled();
     expect(r).toEqual({
       fetchedAt: '2026-11-28T13:00:00Z',
       stale: false,
@@ -112,6 +115,8 @@ describe('listModels', () => {
     ]);
     const r = await listModels({ anthropic: client, db: db as unknown as Firestore, now: NOW });
     expect(list).toHaveBeenCalledOnce();
+    // 제한 시간이 전체 대기를 넘지 않게 SDK 재시도를 끈다.
+    expect(list).toHaveBeenCalledWith({ limit: 1000 }, { timeout: 8_000, maxRetries: 0 });
     expect(r.stale).toBe(false);
     expect(r.fetchedAt).toBe(NOW.toISOString());
     expect(
@@ -148,6 +153,20 @@ describe('listModels', () => {
     expect(r.models.map((m) => m.id)).toEqual(['claude-opus-5-5']);
     expect(JSON.stringify(log.mock.calls)).not.toContain('secret detail');
     expect(log).toHaveBeenCalledWith('Claude 모델 목록 갱신 실패', { error: 'TypeError' });
+  });
+
+  test('받은 목록에 쓸 수 있는 모델이 없으면 저장 목록을 지키고 stale로 준다', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { db } = fakeFirestore(stored('2026-11-01T00:00:00Z'));
+    const { client } = fakeAnthropic([apiModel('claude-old', caps({ structured_outputs: no }))]);
+    const r = await listModels({ anthropic: client, db: db as unknown as Firestore, now: NOW });
+    expect(r.stale).toBe(true);
+    expect(r.fetchedAt).toBe('2026-11-01T00:00:00Z');
+    expect(r.models.map((m) => m.id)).toEqual(['claude-opus-5-5']);
+    expect(
+      ((await db.doc('system/claudeModels').get()).data() as { fetchedAt: string }).fetchedAt,
+    ).toBe('2026-11-01T00:00:00Z');
+    expect(log).toHaveBeenCalledWith('Claude 모델 목록에 쓸 수 있는 모델이 없음', { received: 1 });
   });
 
   test('저장 목록도 없이 실패하면 빈 목록과 stale을 준다', async () => {

@@ -16,6 +16,8 @@ import type { ClaudeModelList } from '../api/use-settings';
 import { USAGE_KIND_LABELS } from './cap-form';
 
 const GONE = '선택한 모델을 더 쓸 수 없습니다. 기본 모델로 부릅니다.';
+// 기본 모델이 사라지면 호출기는 `DEFAULT_MODEL`로 다시 부른다.
+const DEFAULT_GONE = `선택한 모델을 더 쓸 수 없습니다. ${DEFAULT_MODEL}로 부릅니다.`;
 const SELECT = 'h-9 w-full min-w-0 rounded-[4px] border border-border bg-sheet px-3 text-[15px]';
 const ROW = 'grid grid-cols-1 items-center gap-x-4 gap-y-1 sm:grid-cols-[9rem_minmax(0,22rem)]';
 
@@ -101,7 +103,7 @@ export function ModelForm({ stored, list, listFailed, onSave }: Props) {
         </select>
         {gone && (
           <p id={`${id}-gone`} className="text-[13px] text-muted sm:col-start-2">
-            {GONE}
+            {kind ? GONE : DEFAULT_GONE}
           </p>
         )}
       </div>
@@ -125,7 +127,8 @@ export function ModelForm({ stored, list, listFailed, onSave }: Props) {
             </p>
           )}
           {row('default', '기본 모델', draft.default ?? DEFAULT_MODEL, null, (v) =>
-            edit({ ...draft, default: v }),
+            // 기본값과 같으면 null로 둬 기본값이 바뀌면 따라간다.
+            edit({ ...draft, default: v === DEFAULT_MODEL ? null : v }),
           )}
           {USAGE_KINDS.map((k) =>
             row(k, USAGE_KIND_LABELS[k], draft.byKind[k] ?? '', k, (v) => {

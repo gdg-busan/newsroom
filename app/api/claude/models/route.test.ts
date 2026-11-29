@@ -41,6 +41,8 @@ test('운영진에게 모델 목록을 준다', async () => {
   expect(res.status).toBe(200);
   expect(res.headers.get('cache-control')).toBe('no-store');
   expect(await res.json()).toEqual(list);
+  // 클라이언트는 갱신이 필요할 때만 만든다.
+  expect(mocks.listModels.mock.calls[0][0].anthropic).toBeTypeOf('function');
 });
 
 test.each([401, 403] as const)('인증 실패(%i)면 목록을 읽지 않는다', async (status) => {

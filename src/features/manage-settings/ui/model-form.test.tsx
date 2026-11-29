@@ -109,6 +109,36 @@ test('고른 모델이 목록에 없으면 그대로 보이고 기본 모델로 
   ).toHaveLength(1);
 });
 
+test('기본 모델이 목록에 없으면 claude-opus-5-5로 부른다고 알린다', () => {
+  render(
+    <ModelForm
+      stored={{ default: 'claude-gone-4', byKind: {} }}
+      list={list}
+      listFailed={false}
+      onSave={vi.fn()}
+    />,
+  );
+  expect(screen.getByLabelText('기본 모델')).toHaveAccessibleDescription(
+    '선택한 모델을 더 쓸 수 없습니다. claude-opus-5-5로 부릅니다.',
+  );
+});
+
+test('기본 모델을 claude-opus-5-5로 고르면 null로 저장해 기본값을 따른다', async () => {
+  const user = userEvent.setup();
+  const onSave = vi.fn().mockResolvedValue(undefined);
+  render(
+    <ModelForm
+      stored={{ default: 'claude-sonnet-5-5', byKind: {} }}
+      list={list}
+      listFailed={false}
+      onSave={onSave}
+    />,
+  );
+  await user.selectOptions(screen.getByLabelText('기본 모델'), 'claude-opus-5-5');
+  await user.click(screen.getByRole('button', { name: '저장' }));
+  expect(onSave).toHaveBeenCalledWith({ default: null, byKind: {} });
+});
+
 test.each([
   ['stale', { list: { ...list, stale: true }, listFailed: false }],
   ['요청 실패', { list: undefined, listFailed: true }],

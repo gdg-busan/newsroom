@@ -73,13 +73,16 @@ const toInfo = ({ id, displayName, createdAt, eligible, efforts }: StoredModel):
   priceKnown: priceOf(id).known,
 });
 
-/** `system/claudeModels`가 24시간보다 오래됐으면 Models API로 새로 받는다. 실패하면 저장 목록을 `stale`로 준다. */
+/**
+ * `system/claudeModels`가 24시간보다 오래됐으면 Models API로 새로 받는다. 실패하거나 쓸 수 있는 모델이 하나도 없으면
+ * 저장 목록을 `stale`로 준다. 클라이언트는 갱신할 때만 만든다(키가 없어도 저장 목록은 준다).
+ */
 export async function listModels({
   anthropic,
   db,
   now,
 }: {
-  anthropic: Anthropic;
+  anthropic: () => Anthropic;
   db: Firestore;
   now: Date;
 }): Promise<{ models: ModelInfo[]; fetchedAt: string | null; stale: boolean }> {
@@ -87,10 +90,21 @@ export async function listModels({
   if (stored && now.getTime() - Date.parse(stored.fetchedAt) < MAX_AGE_MS) {
     return { models: stored.models.map(toInfo), fetchedAt: stored.fetchedAt, stale: false };
   }
+  const keepStored = () => ({
+    models: stored?.models.map(toInfo) ?? [],
+    fetchedAt: stored?.fetchedAt ?? null,
+    stale: true,
+  });
   try {
     const models: StoredModel[] = [];
-    // 자동 페이지 넘김. 기본으로 retired 모델은 오지 않는다.
-    for await (const m of anthropic.models.list({ limit: 1000 }, { timeout: LIST_TIMEOUT_MS })) {
+    let received = 0;
+    // 자동 페이지 넘김. 기본으로 retired 모델은 오지 않는다. 재시도를 끄면 제한 시간이 페이지당 대기를 묶는다.
+    const pages = anthropic().models.list(
+      { limit: 1000 },
+      { timeout: LIST_TIMEOUT_MS, maxRetries: 0 },
+    );
+    for await (const m of pages) {
+      received++;
       const { base, image, efforts } = eligibility(m.capabilities);
       if (!base) continue;
       models.push({
@@ -105,16 +119,17 @@ export async function listModels({
         efforts,
       });
     }
+    // 빈 목록은 응답 이상으로 보고 믿지 않는다.
+    if (!models.length) {
+      console.error('Claude 모델 목록에 쓸 수 있는 모델이 없음', { received });
+      return keepStored();
+    }
     const fetchedAt = now.toISOString();
     await db.doc(DOC).set({ fetchedAt, models });
     return { models: models.map(toInfo), fetchedAt, stale: false };
   } catch (e) {
     console.error('Claude 모델 목록 갱신 실패', { error: (e as Error).name });
-    return {
-      models: stored?.models.map(toInfo) ?? [],
-      fetchedAt: stored?.fetchedAt ?? null,
-      stale: true,
-    };
+    return keepStored();
   }
 }
 
