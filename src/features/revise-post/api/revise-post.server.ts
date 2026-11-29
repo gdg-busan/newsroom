@@ -25,6 +25,7 @@ export type ReviseInput = {
     sources: string[];
     material: string;
     memo?: string;
+    allowedUrls?: string[];
   };
   styleSamples: StyleSample[];
   bannedPhrases: string[];
@@ -78,6 +79,7 @@ export async function revisePost(
       operatorMemo: post.operatorMemo,
       material: material.material,
       memo: material.memo,
+      allowedUrls: material.allowedUrls,
       bannedPhrases,
     });
 

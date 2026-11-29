@@ -145,3 +145,20 @@ test('사진 지우기가 실패해도 게시 완료 기록은 성공으로 끝�
   expect(log).toHaveBeenCalledWith(expect.any(String), 'p1', 'Error');
   log.mockRestore();
 });
+
+test('수정 저장은 검사 재료의 허용 링크(후기 앨범 링크)를 받는다', async () => {
+  const content = sampleContent();
+  content.threads.text = '사진 https://photos.example.com/a';
+  const post = makePost({
+    sources: [],
+    checkContext: {
+      info: {},
+      sources: [],
+      material: '앨범 링크: https://photos.example.com/a',
+      allowedUrls: ['https://photos.example.com/a'],
+    },
+  });
+  await savePostEdit(post, { content, operatorMemo: '', bannedPhrases: [] });
+  const patch = repo.calls[0].build(post) as { issues: string[] };
+  expect(patch.issues.filter((i) => i.includes('링크'))).toEqual([]);
+});

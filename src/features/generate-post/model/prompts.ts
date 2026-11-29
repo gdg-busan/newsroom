@@ -24,6 +24,8 @@ export type PromptInput = {
   memo?: string;
   /** 운영진의 추가 지시(톤, 강조점). */
   instruction?: string;
+  /** 검사가 출처 말고 글에 써도 되는 링크로 받는 값(후기 앨범 링크). */
+  allowedUrls?: string[];
   /** 후기 글에 고른 사진(고른 순서). 있으면 표지·사진 대체 텍스트·마무리 형식으로 받는다. */
   photos?: { ref: SlidePhoto; jpegBase64: string }[];
 };

@@ -311,17 +311,20 @@ test('사진 슬라이드의 대체 텍스트가 비면 잡는다', () => {
   expect(findMissingAlt(c)).toEqual(['카드 2의 대체 텍스트가 10자보다 짧습니다']);
 });
 
-test('재료에 적힌 링크(후기 앨범 링크)는 글에 써도 되고, 재료에 없는 링크는 여전히 문제다', () => {
+test('재료에 적힌 링크는 근거가 아니고, 허용 링크(후기 앨범 링크)만 글에 써도 된다', () => {
   const ctx = {
     info: {},
-    sources: [],
+    sources: ['https://blog.google/a'],
     operatorMemo: '',
-    material: '앨범 링크: https://photos.example.com/a',
+    material: '원문 요약. 자세히는 https://unknown.example.com/x',
     bannedPhrases: [],
   };
   const c = sampleContent();
-  c.threads.text = '사진은 https://photos.example.com/a 에서 볼 수 있어요';
-  expect(runChecks(c, ctx).filter((i) => i.includes('링크'))).toEqual([]);
-  c.threads.text = '사진은 https://photos.example.com/b 에서';
+  c.threads.text = '원문 https://blog.google/a 자세히 https://unknown.example.com/x';
   expect(runChecks(c, ctx).filter((i) => i.includes('링크'))).toHaveLength(1);
+  const album = { ...ctx, sources: [], material: '앨범 링크: https://photos.example.com/a' };
+  c.threads.text = '사진은 https://photos.example.com/a 에서 볼 수 있어요';
+  expect(runChecks(c, album).filter((i) => i.includes('링크'))).toHaveLength(1);
+  const allowed = { ...album, allowedUrls: ['https://photos.example.com/a'] };
+  expect(runChecks(c, allowed).filter((i) => i.includes('링크'))).toEqual([]);
 });

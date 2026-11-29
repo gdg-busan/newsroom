@@ -11,20 +11,22 @@ export function buildEventMaterial(
   material: string;
   info: Partial<Record<PublicFieldKey, string>>;
   usedFields: PublicFieldKey[];
+  /** 검사가 글에 써도 되는 링크로 받는 값. 후기 단계의 앨범 링크다. */
+  allowedUrls: string[];
 } {
   const info = confirmedPublicInfo(event);
+  const album = stage === 'review' ? event.review.albumUrl.trim() : '';
   const lines = [
     `단계: ${stageLabel(stage, day)}`,
     event.purpose && `행사 목적: ${event.purpose}`,
     stage === 'review' && event.retro && `회고: ${event.retro}`,
     stage === 'review' && event.surveySummary && `만족도 요약: ${event.surveySummary}`,
-    stage === 'review' &&
-      event.review.albumUrl.trim() &&
-      `앨범 링크: ${event.review.albumUrl.trim()}`,
+    album && `앨범 링크: ${album}`,
   ].filter((l): l is string => !!l);
   return {
     material: lines.join('\n'),
     info,
     usedFields: Object.keys(info) as PublicFieldKey[],
+    allowedUrls: album ? [album] : [],
   };
 }

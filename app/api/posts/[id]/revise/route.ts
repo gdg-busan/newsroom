@@ -54,12 +54,12 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     if (post.kind === 'event' && post.eventId && post.stage) {
       const eventSnap = await db.doc(`events/${post.eventId}`).get();
       if (!eventSnap.exists) return fail(404, '행사를 찾을 수 없습니다');
-      const { material, info } = buildEventMaterial(
+      const { material, info, allowedUrls } = buildEventMaterial(
         eventSchema.parse({ ...eventSnap.data(), id: eventSnap.id }),
         post.stage,
         post.countdownDay,
       );
-      checkContext = { info, sources: post.sources, material };
+      checkContext = { info, sources: post.sources, material, allowedUrls };
     }
     const { content, issues } = await revisePost(defaultClaudeCaller(), {
       post,

@@ -123,3 +123,20 @@ test('사진 글의 카드 하나 수정은 지금처럼 원래 장수로 검증
   });
   expect(r.content.instagram.slides[1]).toEqual(current.instagram.slides[1]);
 });
+
+test('검사는 재료의 허용 링크(후기 앨범 링크)를 받는다', async () => {
+  const { caller, calls } = fakeCaller([withThreads('사진 https://photos.example.com/a')]);
+  const r = await revisePost(
+    caller,
+    reviseInput({
+      material: {
+        info: {},
+        sources: [],
+        material: '앨범 링크: https://photos.example.com/a',
+        allowedUrls: ['https://photos.example.com/a'],
+      },
+    }),
+  );
+  expect(r.issues).toEqual([]);
+  expect(calls).toHaveLength(1);
+});

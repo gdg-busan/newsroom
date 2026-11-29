@@ -156,6 +156,7 @@ test('사진이 있으면 사진 스키마와 이미지로 부르고, 사진 카
     ...input,
     stageOrTopic: '회고',
     material: '앨범 링크: https://photos.example.com/a',
+    allowedUrls: ['https://photos.example.com/a'],
     photos,
   });
   expect(calls).toHaveLength(3);
@@ -185,6 +186,7 @@ test('사진 대체 텍스트가 빠지면 조립한 글의 검사 문제로 다
   const out = await generatePost(caller, {
     ...input,
     material: '앨범 링크: https://photos.example.com/a',
+    allowedUrls: ['https://photos.example.com/a'],
     photos,
   });
   expect(calls).toHaveLength(4);

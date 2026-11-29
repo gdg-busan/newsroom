@@ -263,6 +263,8 @@ export const postSchema = z.object({
       material: z.string(),
       /** 메모 글이면 그 메모. 날짜·링크·연락처를 메모와 대조한다. */
       memo: z.string().optional(),
+      /** 출처 말고 글에 써도 되는 링크(후기 앨범 링크). 예전 글에는 없다. */
+      allowedUrls: z.array(z.string()).optional(),
     })
     .nullable()
     .default(null),

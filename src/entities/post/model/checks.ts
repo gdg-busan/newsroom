@@ -202,6 +202,8 @@ export function runChecks(
     material: string;
     /** 메모 글이면 그 메모. 공개 정보 자리에서 날짜·링크·연락처의 근거가 된다. */
     memo?: string;
+    /** 출처 말고 글에 써도 되는 링크(후기 앨범 링크). 재료 속 다른 링크는 근거로 받지 않는다. */
+    allowedUrls?: string[];
     bannedPhrases: string[];
   },
 ): string[] {
@@ -211,11 +213,10 @@ export function runChecks(
     ctx.sources.length > 0 && !ctx.sources.some((s) => urls.includes(normalizeUrl(s)));
   return [
     ...findBannedPhrases(text, ctx.bannedPhrases).map((p) => `금지 표현 「${p}」를 썼습니다`),
-    // 재료에 적힌 링크(후기 앨범 링크)도 근거로 받는다.
     ...findFactMismatches(
       text,
       ctx.info,
-      [...ctx.sources, ...extractUrls(ctx.material)],
+      [...ctx.sources, ...(ctx.allowedUrls ?? [])],
       ctx.material,
       ctx.memo,
     ),

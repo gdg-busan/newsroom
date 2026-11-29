@@ -210,6 +210,10 @@ test('후기 글은 고른 사진을 순서대로 줄여 넘기고, 고른 사�
   const meta = await sharp(Buffer.from(input.photos[0].jpegBase64, 'base64')).metadata();
   expect(meta).toMatchObject({ format: 'jpeg', width: 540 });
   expect(input.material).toContain('앨범 링크: https://photos.example.com/a');
+  expect(input.allowedUrls).toEqual(['https://photos.example.com/a']);
+  expect(store.get('posts/p1')?.checkContext).toMatchObject({
+    allowedUrls: ['https://photos.example.com/a'],
+  });
   expect(store.get('events/e1/photos/ph1')).toMatchObject({ usedByPostId: 'p1', selectedOrder: 2 });
   expect(store.get('events/e1/photos/ph2')).toMatchObject({ usedByPostId: 'p1', selectedOrder: 1 });
   for (const id of ['ph3', 'ph4']) {
@@ -232,4 +236,37 @@ test('고른 사진이 없으면 사진 없이 만들고 아무 사진도 지우
   await run();
   expect(gen.generatePost.mock.calls[0][1].photos).toBeUndefined();
   expect(store.has('events/e1/photos/ph3')).toBe(true);
+});
+
+test('고른 사진은 앞에서부터 8장까지만 쓴다', async () => {
+  gen.generatePost.mockClear();
+  gen.generatePost.mockResolvedValue({ content: sampleContent(), issues: [] });
+  const { store, run } = await reviewSetup();
+  const blob = store.get('events/e1/photos/ph1/blob/full');
+  for (let i = 1; i <= 9; i++) {
+    store.set(`events/e1/photos/n${i}`, photoDoc(10 + i));
+    store.set(`events/e1/photos/n${i}/blob/full`, blob as Record<string, unknown>);
+  }
+  await run();
+  const refs = gen.generatePost.mock.calls[0][1].photos.map(
+    (p: { ref: { photoId: string } }) => p.ref.photoId,
+  );
+  expect(refs).toEqual(['ph2', 'ph1', 'n1', 'n2', 'n3', 'n4', 'n5', 'n6']);
+  expect(store.get('events/e1/photos/n7')).toMatchObject({ usedByPostId: null });
+});
+
+test('원본이 없는 고른 사진은 빼고 이 글에 쓴다고 적지 않는다', async () => {
+  gen.generatePost.mockClear();
+  gen.generatePost.mockResolvedValue({ content: sampleContent(), issues: [] });
+  const { store, run } = await reviewSetup();
+  store.delete('events/e1/photos/ph2/blob/full');
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  await run();
+  log.mockRestore();
+  expect(
+    gen.generatePost.mock.calls[0][1].photos.map(
+      (p: { ref: { photoId: string } }) => p.ref.photoId,
+    ),
+  ).toEqual(['ph1']);
+  expect(store.get('events/e1/photos/ph2')).toMatchObject({ usedByPostId: null });
 });

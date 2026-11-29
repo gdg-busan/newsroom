@@ -2,7 +2,7 @@ import type { Firestore } from 'firebase-admin/firestore';
 import sharp from 'sharp';
 import { eventSchema } from '@/entities/event';
 import { isMemoKind, POST_KIND_LABELS, type Post, postSchema, stageLabel } from '@/entities/post';
-import { selectedPhotos } from '@/entities/review-photo';
+import { MAX_SELECTED_PHOTOS, selectedPhotos } from '@/entities/review-photo';
 import {
   deletePhotosAdmin,
   listEventPhotos,
@@ -69,20 +69,11 @@ async function prepareReviewPhotos(
   eventId: string,
 ): Promise<GenerateInput['photos']> {
   const all = await listEventPhotos(db, eventId);
-  const selected = selectedPhotos(all);
+  // 화면이 8장까지만 고르게 하지만 서버에서도 고른 순서대로 앞의 8장만 쓴다.
+  const selected = selectedPhotos(all).slice(0, MAX_SELECTED_PHOTOS);
   if (!selected.length) return undefined;
   const ref = (photoId: string) => ({ eventId, photoId });
-  await markPhotosUsed(
-    db,
-    selected.map((p) => ref(p.id)),
-    postId,
-  );
-  await deletePhotosAdmin(
-    db,
-    all
-      .filter((p) => p.selectedOrder === null && (!p.usedByPostId || p.usedByPostId === postId))
-      .map((p) => ref(p.id)),
-  );
+  // 원본을 먼저 읽는다. 원본이 없는 사진은 빼고, 이 글에 쓴다고 적지 않는다.
   const photos: NonNullable<GenerateInput['photos']> = [];
   for (const p of selected) {
     const jpeg = await readPhotoJpeg(db, ref(p.id));
@@ -93,7 +84,19 @@ async function prepareReviewPhotos(
     const small = await sharp(jpeg).resize({ width: PHOTO_PROMPT_WIDTH }).jpeg().toBuffer();
     photos.push({ ref: ref(p.id), jpegBase64: small.toString('base64') });
   }
-  return photos.length ? photos : undefined;
+  if (!photos.length) return undefined;
+  await markPhotosUsed(
+    db,
+    photos.map((p) => p.ref),
+    postId,
+  );
+  await deletePhotosAdmin(
+    db,
+    all
+      .filter((p) => p.selectedOrder === null && (!p.usedByPostId || p.usedByPostId === postId))
+      .map((p) => ref(p.id)),
+  );
+  return photos;
 }
 
 /**
@@ -170,7 +173,11 @@ export async function runGeneration(postId: string, { db, caller, runNews }: Dep
     ]);
     if (!eventSnap.exists) throw new Error('행사를 찾을 수 없습니다');
     const event = eventSchema.parse({ ...eventSnap.data(), id: eventSnap.id });
-    const { material, info, usedFields } = buildEventMaterial(event, post.stage, post.countdownDay);
+    const { material, info, usedFields, allowedUrls } = buildEventMaterial(
+      event,
+      post.stage,
+      post.countdownDay,
+    );
     const photos =
       post.stage === 'review' ? await prepareReviewPhotos(db, postId, post.eventId) : undefined;
     const { content, issues } = await generatePost(caller, {
@@ -183,13 +190,14 @@ export async function runGeneration(postId: string, { db, caller, runNews }: Dep
       instruction: post.instruction,
       styleSamples,
       bannedPhrases,
+      allowedUrls,
       ...(photos && { photos }),
     });
     await saveDraft({
       content,
       issues,
       usedFields,
-      checkContext: { info, sources: post.sources, material },
+      checkContext: { info, sources: post.sources, material, allowedUrls },
     });
   } catch (e) {
     const reason = reasonOf(e);

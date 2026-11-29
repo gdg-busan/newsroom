@@ -31,4 +31,6 @@ test('앨범 링크는 회고 단계에서만 쓴다', () => {
   expect(buildEventMaterial(e, 'review').material).toContain(
     '앨범 링크: https://photos.example.com/a',
   );
+  expect(buildEventMaterial(e, 'review').allowedUrls).toEqual(['https://photos.example.com/a']);
+  expect(buildEventMaterial(e, 'dayBefore').allowedUrls).toEqual([]);
 });

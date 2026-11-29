@@ -115,6 +115,16 @@ test('행사 글은 지금 행사 정보로 재료와 검사 재료를 새로 �
   expect(post.checkContext.info).toEqual({ date: '2026-11-21' });
 });
 
+test('후기 글은 앨범 링크를 검사 재료의 허용 링크로 둔다', async () => {
+  store().set('posts/p1', { ...base, stage: 'review' });
+  store().set('events/e1', {
+    ...event,
+    review: { albumUrl: 'https://photos.example.com/a', sheetUrl: '' },
+  });
+  const { post } = await (await call(ok)).json();
+  expect(post.checkContext.allowedUrls).toEqual(['https://photos.example.com/a']);
+});
+
 test('카운트다운 글은 D-값을 재료에 넣는다', async () => {
   store().set('posts/p1', { ...base, stage: 'countdown', countdownDay: 7 });
   const { post } = await (await call(ok)).json();

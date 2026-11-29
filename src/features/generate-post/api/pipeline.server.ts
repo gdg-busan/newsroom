@@ -44,6 +44,7 @@ export async function generatePost(
       operatorMemo: input.operatorMemo,
       material: input.material,
       memo: input.memo,
+      allowedUrls: input.allowedUrls,
       bannedPhrases: input.bannedPhrases,
     });
   // 사진 글은 Claude가 쓴 형식(초안)으로 주고받고, 검사와 결과는 조립한 글로 한다.
