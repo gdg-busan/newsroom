@@ -1,5 +1,12 @@
 import { formatPublicInfo, type PublicFieldKey } from '@/entities/event';
-import { POST_KIND_LABELS, type PostKind, type SlidePhoto } from '@/entities/post';
+import {
+  allowedLayouts,
+  type CardLayout,
+  type EventStage,
+  POST_KIND_LABELS,
+  type PostKind,
+  type SlidePhoto,
+} from '@/entities/post';
 import type { StyleSample } from '@/entities/style-sample';
 import {
   FACT_RULES,
@@ -13,6 +20,8 @@ import {
 
 export type PromptInput = {
   kind: PostKind;
+  /** 행사 글의 단계. 쓸 수 있는 카드 틀(`allowedLayouts`)을 정한다. */
+  stage?: EventStage;
   stageOrTopic: string;
   material: string;
   info: Partial<Record<PublicFieldKey, string>>;
@@ -74,13 +83,37 @@ ${FACT_RULES}
 
 ${FORMAT_RULES}
 
-${KIND_RULES[input.kind]}${input.photos?.length ? `\n\n${PHOTO_RULES}` : ''}`;
+${KIND_RULES[input.kind]}
+
+${input.photos?.length ? PHOTO_RULES : layoutRules(allowedLayouts(input.kind, input.stage))}`;
+}
+
+/**
+ * 틀마다 그리는 글(src/entities/post/ui/card). 글자 수는 카드의 `fitFontSize` 단계에서 큰 글자가 유지되는 한도다.
+ * 사실 칸(날짜·장소·D-값·신청)은 카드가 행사 정보에서 그린다.
+ */
+const LAYOUT_GUIDES: Partial<Record<CardLayout, string>> = {
+  cover:
+    '첫 카드입니다. 제목은 행사나 글을 한 줄로 부르는 말로 22자 안쪽, 본문은 한 문장 부제입니다. 연도·날짜·시각·장소는 카드가 <event_info>에서 따로 그립니다.',
+  dday: '카운트다운 첫 카드입니다. 제목은 한 줄 안내로 22자 안쪽, 본문은 한 문장입니다. D-값과 날짜는 카드가 <event_info>에서 따로 그립니다.',
+  body: '가운데 카드입니다. 제목은 24자 안쪽, 본문은 두 문단 이하입니다. 제목에서 형광펜으로 강조할 어절이 첫 어절이 아니면 highlight에 그 어절을 제목에 적힌 그대로 씁니다.',
+  info: '행사 소개 카드입니다. 제목은 눈길을 끄는 한 줄로 18자 안쪽, 본문은 무엇을 하는 자리인지 한두 문장입니다. 날짜·시각·장소·참가 대상·정원은 카드가 <event_info>에서 따로 그립니다.',
+  cta: '마지막 카드입니다. 제목은 행동을 권하는 말로 16자 안쪽, 본문은 한 문장입니다. 신청 방법·마감일·정원은 카드가 <event_info>에서 따로 그립니다.',
+};
+
+function layoutRules(allowed: CardLayout[]): string {
+  return `## 카드 틀
+- 카드마다 layout에 틀을 하나 고릅니다. 이 글에 쓸 수 있는 틀: ${allowed.join(', ')}
+- 첫 카드는 ${allowed[0]}, 마지막 카드는 cta, 그 사이는 나머지 틀로 씁니다.
+${allowed.map((l) => `- ${l}: ${LAYOUT_GUIDES[l]}`).join('\n')}
+- 카드가 <event_info>에서 따로 그리는 사실은 제목·본문에 다시 늘어놓지 않습니다. 자연스럽게 한 번 언급하는 정도는 괜찮습니다. <event_info>에 없는 사실은 쓰지 않습니다.`;
 }
 
 const PHOTO_RULES = `## 사진 후기 글
 - 첨부한 사진은 운영진이 고른 순서대로입니다. 캐러셀은 글자 표지 → 사진 → 글자 마무리 순서로 올라갑니다.
-- cover는 표지 카드, closing은 마무리 카드입니다. 둘 다 제목·본문·대체 텍스트를 씁니다.
+- cover는 표지 카드, closing은 마무리 카드입니다. 둘 다 제목·본문·대체 텍스트를 씁니다. 제목은 22자 안쪽으로 씁니다.
 - photoAlts에는 첨부한 사진마다 대체 텍스트를 첨부한 순서대로 하나씩 씁니다. 개수는 사진 수와 같아야 합니다.
+- photoCaptions에는 사진 카드에 올릴 설명 한 줄을 첨부한 순서대로 하나씩 씁니다. 사진에 보이는 장면을 30자 안쪽으로 씁니다. 개수는 사진 수와 같아야 합니다.
 - 대체 텍스트는 사진에 보이는 것만 씁니다. 분위기나 감정을 짐작해 더하지 않습니다.
 - 사진 속 인물 이름을 짐작해 쓰지 않습니다. 이름은 <material>에 있어도 사진 속 누구인지 단정하지 않습니다.`;
 

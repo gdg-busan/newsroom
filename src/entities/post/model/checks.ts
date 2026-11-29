@@ -1,5 +1,6 @@
 import type { PublicFieldKey } from '@/entities/event/@x/post';
 import { objectParticle } from '@/shared/lib/utils';
+import type { CardLayout } from './card-layout';
 import {
   bodyParagraphCount,
   CAPTION_MAX,
@@ -188,6 +189,20 @@ const slideLengthIssues = (c: PostContent) =>
             : []),
         ],
   );
+
+/** 쓸 수 없는 틀(`allowed` 밖)을 고른 글자 카드를 본문 틀로 바꾼다. 사진 카드는 코드가 틀을 정하므로 보지 않는다. */
+export function fixDisallowedLayouts(
+  c: PostContent,
+  allowed: readonly CardLayout[],
+): { content: PostContent; issues: string[] } {
+  const issues: string[] = [];
+  const slides = c.instagram.slides.map((s, i) => {
+    if (s.photo || !s.layout || allowed.includes(s.layout)) return s;
+    issues.push(`${i + 1}번 카드 틀을 본문으로 바꿨습니다`);
+    return { ...s, layout: 'body' as const };
+  });
+  return { content: { ...c, instagram: { ...c.instagram, slides } }, issues };
+}
 
 export function runChecks(
   c: PostContent,

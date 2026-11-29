@@ -1,4 +1,4 @@
-import type { Slide } from './schema';
+import type { EventStage, PostKind, Slide } from './schema';
 
 /** 본문에 쓸 수 있는 줄 수(문단 사이 간격 포함). 카드 높이에서 슬러그·제목·로고 자리를 뺀 값이다. */
 export const BODY_MAX_LINES = 9;
@@ -45,4 +45,14 @@ export function slideLayout(
   if (slide.photo) return 'photo';
   if (index === total - 1) return isPhotoPost ? 'photoClosing' : 'cta';
   return 'body';
+}
+
+/**
+ * 생성에서 Claude가 고를 수 있는 틀(명세 §5.4). 사진 글의 틀은 코드가 정한다(`assemblePhotoContent`).
+ * 카운트다운은 D-Day 카드로 열고, 회고와 행사 없는 글에는 행사 소개 카드가 없다.
+ */
+export function allowedLayouts(kind: PostKind, stage?: EventStage | null): CardLayout[] {
+  if (kind !== 'event' || stage === 'review') return ['cover', 'body', 'cta'];
+  if (stage === 'countdown') return ['dday', 'body', 'cta'];
+  return ['cover', 'body', 'info', 'cta'];
 }

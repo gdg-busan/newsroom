@@ -234,6 +234,7 @@ export async function runGeneration(postId: string, { db, caller, runNews }: Dep
     const maxEmoji = captionMaxEmoji(styleSamples);
     const { content, issues } = await generatePost(caller, {
       kind: 'event',
+      stage: post.stage,
       stageOrTopic: stageLabel(post.stage, post.countdownDay),
       material,
       info,

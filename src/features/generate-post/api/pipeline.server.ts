@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import {
+  allowedLayouts,
   assemblePhotoContent,
+  fixDisallowedLayouts,
   generatedContentSchema,
   generatedPhotoContentSchema,
   type PostContent,
@@ -70,7 +72,10 @@ export async function generatePost(
   };
 
   const photos = input.photos?.map((p) => p.ref) ?? [];
-  return photos.length
-    ? write(generatedPhotoContentSchema, (d) => assemblePhotoContent(d, photos))
-    : write(generatedContentSchema, (d) => d);
+  if (photos.length)
+    return write(generatedPhotoContentSchema, (d) => assemblePhotoContent(d, photos));
+  // 틀 문제는 다시 쓰지 않고 본문 틀로 바꿔 알린다. 틀은 글 상세에서 운영진이 고칠 수 있다.
+  const written = await write(generatedContentSchema, (d) => d);
+  const fixed = fixDisallowedLayouts(written.content, allowedLayouts(input.kind, input.stage));
+  return { content: fixed.content, issues: [...written.issues, ...fixed.issues] };
 }

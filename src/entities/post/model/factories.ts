@@ -3,10 +3,11 @@ import type { Post, PostContent } from './schema';
 export function sampleContent(): PostContent {
   return {
     instagram: {
-      slides: [1, 2, 3].map((n) => ({
-        title: `제목 ${n}`,
-        body: `본문 ${n}`,
-        alt: `「제목 ${n}」과 「본문 ${n}」이 적힌 카드`,
+      slides: (['cover', 'body', 'cta'] as const).map((layout, i) => ({
+        title: `제목 ${i + 1}`,
+        body: `본문 ${i + 1}`,
+        alt: `「제목 ${i + 1}」과 「본문 ${i + 1}」이 적힌 카드`,
+        layout,
       })),
       caption: '캡션',
     },

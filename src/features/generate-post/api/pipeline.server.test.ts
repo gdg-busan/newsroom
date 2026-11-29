@@ -142,6 +142,7 @@ const photoDraft = {
     '손을 들고 질문하는 참가자',
     '참가자들이 모여 찍은 단체 사진',
   ],
+  photoCaptions: ['발표 시간', '질문 시간', '다 같이 한 장'],
   caption: '후기',
   threads: { text: '앨범 https://photos.example.com/a' },
 };
@@ -177,6 +178,15 @@ test('사진이 있으면 사진 스키마와 이미지로 부르고, 사진 카
   expect(slides).toHaveLength(5);
   expect(slides.slice(1, 4).map((s) => s.photo?.photoId)).toEqual(['ph2', 'ph1', 'ph3']);
   expect(slides[1].alt).toBe('발표자가 화면 앞에서 설명하는 모습');
+  expect(slides[1].body).toBe('발표 시간');
+  expect(slides.map((s) => s.layout)).toEqual([
+    'photoCover',
+    'photo',
+    'photo',
+    'photo',
+    'photoClosing',
+  ]);
+  expect(calls[0].system).toContain('photoCaptions');
   expect(out.issues).toEqual([]);
 });
 
@@ -198,4 +208,15 @@ test('사진이 없으면 지금처럼 글자 카드 스키마로 부르고 이�
   await generatePost(caller, input);
   expect(calls[0].images).toBeUndefined();
   expect(calls[0].schema.safeParse(sampleContent()).success).toBe(true);
+});
+
+test('글 종류·단계에 쓸 수 없는 카드 틀은 본문으로 바꾸고 검사 결과에 남긴다', async () => {
+  const final = withThreads('11월 21일 https://ticketa.co/e/abc에서 신청하세요');
+  final.instagram.slides[1].layout = 'dday';
+  const { caller, calls } = fakeCaller([sampleContent(), { problems: [] }, final]);
+  const out = await generatePost(caller, { ...input, stage: 'recruitOpen' });
+  expect(calls).toHaveLength(3);
+  expect(calls[0].system).toContain('cover, body, info, cta');
+  expect(out.content.instagram.slides.map((s) => s.layout)).toEqual(['cover', 'body', 'cta']);
+  expect(out.issues).toEqual(['2번 카드 틀을 본문으로 바꿨습니다']);
 });

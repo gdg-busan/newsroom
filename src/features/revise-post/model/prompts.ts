@@ -59,6 +59,7 @@ export function systemPrompt(
 ## 고치는 법
 - <revision_scope>에 적힌 범위만 고칩니다. 범위 밖은 <current_post>의 글을 한 글자도 바꾸지 않고 그대로 돌려줍니다.
 - 결과는 글 전체(카드, 캡션, 스레드 본문)를 같은 형식으로 돌려줍니다. 카드 장수는 바꾸지 않습니다.
+- 카드 틀(layout)은 운영진이 정하므로 돌려주지 않습니다. 카드마다 원래 틀에 맞는 글을 씁니다.
 - <instruction>은 운영진이 적은 수정 지시입니다. 범위 안에서 지시를 따르되, 아래 데이터 규칙(공개 확정 정보만 쓰기, 운영 정보 쓰지 않기, 메모에 없는 경험담 쓰지 않기, 재료와 출처 밖의 사실 쓰지 않기)과 충돌하면 규칙이 이깁니다. 규칙에 어긋나는 부분만 빼고 나머지 지시는 따릅니다.
 - 날짜·시각·장소·신청 링크는 <event_info>의 값을 그대로 씁니다. 바꿔 쓰거나 추측하지 않습니다.
 
@@ -85,7 +86,7 @@ function contextBlock(input: RevisePromptInput): string {
     fence('revision_scope', scopeLabel(input.scope)),
     ...('photoAlts' in input.current
       ? [
-          'cover는 표지 카드, closing은 마무리 카드, photoAlts는 사진 카드의 대체 텍스트입니다. photoAlts의 개수와 순서는 바꾸지 않습니다. 대체 텍스트는 사진에 보이는 것만 씁니다.',
+          'cover는 표지 카드, closing은 마무리 카드, photoAlts는 사진 카드의 대체 텍스트, photoCaptions는 사진 카드에 올리는 설명 한 줄입니다. photoAlts·photoCaptions의 개수와 순서는 바꾸지 않습니다. 대체 텍스트는 사진에 보이는 것만 쓰고, 설명은 사진에 보이는 장면을 한 줄로 씁니다.',
         ]
       : []),
   ].join('\n\n');

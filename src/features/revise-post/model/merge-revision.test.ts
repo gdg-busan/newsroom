@@ -21,7 +21,10 @@ test('카드 하나만 고치면 나머지 카드와 캡션은 그대로다', ()
   const current = sampleContent();
   const merged = mergeRevision(current, revisedAll(), { kind: 'slide', index: 1 });
   expect(merged.instagram.slides[0]).toEqual(current.instagram.slides[0]);
-  expect(merged.instagram.slides[1]).toEqual(revisedAll().instagram.slides[1]);
+  expect(merged.instagram.slides[1]).toEqual({
+    ...revisedAll().instagram.slides[1],
+    layout: 'body',
+  });
   expect(merged.instagram.slides[2]).toEqual(current.instagram.slides[2]);
   expect(merged.instagram.caption).toBe(current.instagram.caption);
   expect(merged.threads).toEqual(current.threads);
@@ -42,8 +45,29 @@ test('스레드만 고치면 인스타그램은 그대로다', () => {
   expect(merged.instagram).toEqual(current.instagram);
 });
 
-test('글 전체는 고친 결과를 그대로 쓴다', () => {
-  expect(mergeRevision(sampleContent(), revisedAll(), { kind: 'all' })).toEqual(revisedAll());
+test('글 전체는 고친 결과를 쓰되 카드 틀은 원래 글을 따른다', () => {
+  const expected = revisedAll();
+  expected.instagram.slides = expected.instagram.slides.map((s, i) => ({
+    ...s,
+    layout: sampleContent().instagram.slides[i].layout,
+  }));
+  expect(mergeRevision(sampleContent(), revisedAll(), { kind: 'all' })).toEqual(expected);
+});
+
+test('AI 수정은 카드 틀을 바꾸지 않고, 틀이 없는 예전 카드에는 틀을 넣지 않는다', () => {
+  const current = sampleContent();
+  current.instagram.slides[1].layout = 'info';
+  const revised: PostContent = revisedAll();
+  revised.instagram.slides = revised.instagram.slides.map((s) => ({ ...s, layout: 'dday' }));
+  const slide = mergeRevision(current, revised, { kind: 'slide', index: 1 });
+  expect(slide.instagram.slides[1]).toMatchObject({ title: '새 제목 1', layout: 'info' });
+  const all = mergeRevision(current, revised, { kind: 'all' });
+  expect(all.instagram.slides.map((s) => s.layout)).toEqual(['cover', 'info', 'cta']);
+
+  const legacy = sampleContent();
+  for (const s of legacy.instagram.slides) delete s.layout;
+  const merged = mergeRevision(legacy, revised, { kind: 'all' });
+  for (const s of merged.instagram.slides) expect('layout' in s).toBe(false);
 });
 
 test('고친 결과에 그 카드가 없으면 원래 카드를 둔다', () => {
@@ -67,11 +91,12 @@ const revisedPhoto = (): PostContent => ({
   threads: { text: '바뀐 스레드' },
 });
 
-test('사진 카드를 고치면 대체 텍스트만 바뀐다', () => {
+test('사진 카드를 고치면 설명과 대체 텍스트만 바뀐다', () => {
   const current = samplePhotoContent();
   const merged = mergeRevision(current, revisedPhoto(), { kind: 'slide', index: 1 });
   expect(merged.instagram.slides[1]).toEqual({
     ...current.instagram.slides[1],
+    body: '새 본문 1',
     alt: '새 대체 텍스트 1입니다 길게',
   });
 });
@@ -82,7 +107,7 @@ test('전체를 고쳐도 사진 카드의 위치와 사진은 그대로다', ()
   expect(merged.instagram.slides.map((s) => s.photo)).toEqual(
     current.instagram.slides.map((s) => s.photo),
   );
-  expect(merged.instagram.slides[1]).toMatchObject({ title: '', body: '' });
+  expect(merged.instagram.slides[1]).toMatchObject({ title: '', body: '새 본문 1' });
   expect(merged.instagram.slides[0].title).toBe('새 제목 0');
   expect(merged.instagram.caption).toBe('바뀐 캡션');
 });

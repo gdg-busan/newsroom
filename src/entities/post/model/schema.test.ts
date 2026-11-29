@@ -118,25 +118,33 @@ const photoDraft: GeneratedPhotoContent = {
   cover: { title: '표지', body: '표지 본문', alt: '표지 카드' },
   closing: { title: '마무리', body: '마무리 본문', alt: '마무리 카드' },
   photoAlts: ['사진 1', '사진 2', '사진 3'],
+  photoCaptions: ['설명 1', '설명 2', '설명 3'],
   caption: '캡션',
   threads: { text: '스레드' },
 };
 const refs = ['b', 'a', 'c'].map((photoId) => ({ eventId: 'e1', photoId }));
 
-test('사진 글은 표지 → 고른 순서대로 사진 → 마무리로 조립하고 사진 카드는 대체 텍스트만 둔다', () => {
+test('사진 글은 표지 → 고른 순서대로 사진 → 마무리로 조립하고 사진 카드에는 설명과 대체 텍스트를 둔다', () => {
   const c = assemblePhotoContent(photoDraft, refs);
   expect(c.instagram.slides).toHaveLength(5);
   expect(photoRefsOf(c)).toEqual(refs);
-  expect(c.instagram.slides[0]).toEqual(photoDraft.cover);
-  expect(c.instagram.slides[4]).toEqual(photoDraft.closing);
-  expect(c.instagram.slides[2]).toEqual({ title: '', body: '', alt: '사진 2', photo: refs[1] });
+  expect(c.instagram.slides[0]).toEqual({ ...photoDraft.cover, layout: 'photoCover' });
+  expect(c.instagram.slides[4]).toEqual({ ...photoDraft.closing, layout: 'photoClosing' });
+  expect(c.instagram.slides[2]).toEqual({
+    title: '',
+    body: '설명 2',
+    alt: '사진 2',
+    photo: refs[1],
+    layout: 'photo',
+  });
   expect(postContentSchema.parse(c)).toEqual(c);
   expect(toPhotoDraft(c)).toEqual(photoDraft);
 });
 
 test('대체 텍스트가 모자라면 빈 칸으로 두고, 사진 글 모양이 아니면 초안 형식으로 바꾸지 않는다', () => {
-  const c = assemblePhotoContent({ ...photoDraft, photoAlts: ['하나'] }, refs);
+  const c = assemblePhotoContent({ ...photoDraft, photoAlts: ['하나'], photoCaptions: [] }, refs);
   expect(c.instagram.slides.map((s) => s.alt).slice(1, 4)).toEqual(['하나', '', '']);
+  expect(c.instagram.slides.map((s) => s.body).slice(1, 4)).toEqual(['', '', '']);
   expect(toPhotoDraft(sampleContent())).toBeNull();
   const mixed = samplePhotoContent();
   mixed.instagram.slides.splice(2, 0, { title: '끼운 글', body: '본문', alt: '카드' });
@@ -145,6 +153,7 @@ test('대체 텍스트가 모자라면 빈 칸으로 두고, 사진 글 모양�
 
 test('layout·highlight가 없는 예전 카드도 읽는다', () => {
   const c = sampleContent();
+  delete c.instagram.slides[0].layout;
   expect(postContentSchema.parse(c).instagram.slides[0].layout).toBeUndefined();
   c.instagram.slides[0] = { ...c.instagram.slides[0], layout: 'info', highlight: '첫' };
   expect(postContentSchema.parse(c).instagram.slides[0]).toMatchObject({
@@ -153,4 +162,14 @@ test('layout·highlight가 없는 예전 카드도 읽는다', () => {
   });
   c.instagram.slides[0] = { ...c.instagram.slides[0], layout: 'nope' as never };
   expect(postContentSchema.safeParse(c).success).toBe(false);
+});
+
+test('생성 결과는 카드마다 사진 틀이 아닌 layout을 받는다', () => {
+  expect(generatedContentSchema.safeParse(sampleContent()).success).toBe(true);
+  const photoLayout = sampleContent();
+  photoLayout.instagram.slides[0].layout = 'photoCover';
+  expect(generatedContentSchema.safeParse(photoLayout).success).toBe(false);
+  const noLayout = sampleContent();
+  delete noLayout.instagram.slides[1].layout;
+  expect(generatedContentSchema.safeParse(noLayout).success).toBe(false);
 });

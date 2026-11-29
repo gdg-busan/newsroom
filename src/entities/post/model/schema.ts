@@ -144,11 +144,17 @@ export const postContentSchema = z.object({
  * 길이 제한은 여기서 거부하지 않는다. 형식 오류는 다시 시도 없이 생성 작업을 실패시키므로
  * `runChecks`의 길이 문제로 보고 다시 쓰기로 고친다.
  */
-/** Claude가 쓰는 글자 카드. 제목·본문·대체 텍스트가 모두 있어야 한다. */
-const generatedSlideSchema = slideSchema.omit({ photo: true }).extend({
+/** Claude가 쓰는 글자 카드의 글. 제목·본문·대체 텍스트가 모두 있어야 한다. */
+export const generatedTextSlideSchema = slideSchema.omit({ photo: true, layout: true }).extend({
   alt: z.string().min(1),
   title: z.string().min(1),
   body: z.string().min(1),
+});
+
+/** 생성에서 Claude가 고르는 틀. 사진 틀은 코드가 정하므로 뺀다. 허용 여부는 `fixDisallowedLayouts`가 본다. */
+const GENERATED_LAYOUTS = ['cover', 'body', 'info', 'dday', 'cta'] as const;
+const generatedSlideSchema = generatedTextSlideSchema.extend({
+  layout: z.enum(GENERATED_LAYOUTS),
 });
 
 export const generatedContentSchema = postContentSchema.extend({
@@ -169,22 +175,33 @@ export const hasPhotoSlides = (content: PostContent | null) => photoRefsOf(conte
  * 사진 카드의 순서와 사진 id는 코드가 `assemblePhotoContent`로 채운다.
  */
 export const generatedPhotoContentSchema = z.object({
-  cover: generatedSlideSchema,
-  closing: generatedSlideSchema,
+  cover: generatedTextSlideSchema,
+  closing: generatedTextSlideSchema,
   photoAlts: z.array(z.string()),
+  /** 사진 카드에 올리는 설명 한 줄. 사진 순서다. */
+  photoCaptions: z.array(z.string()),
   caption: z.string(),
   threads: z.object({ text: z.string() }),
 });
 export type GeneratedPhotoContent = z.infer<typeof generatedPhotoContentSchema>;
 
-/** 표지 → 사진(`photos` 순서) → 마무리. 빠진 대체 텍스트는 빈 칸으로 두고 `runChecks`가 알린다. */
+/**
+ * 표지 → 사진(`photos` 순서) → 마무리. 빠진 대체 텍스트는 빈 칸으로 두고 `runChecks`가 알린다.
+ * 빠진 사진 설명도 빈 칸이다(설명 없이 사진만 그린다).
+ */
 export function assemblePhotoContent(g: GeneratedPhotoContent, photos: SlidePhoto[]): PostContent {
   return {
     instagram: {
       slides: [
-        g.cover,
-        ...photos.map((photo, i) => ({ title: '', body: '', alt: g.photoAlts[i] ?? '', photo })),
-        g.closing,
+        { ...g.cover, layout: 'photoCover' },
+        ...photos.map((photo, i) => ({
+          title: '',
+          body: g.photoCaptions[i] ?? '',
+          alt: g.photoAlts[i] ?? '',
+          photo,
+          layout: 'photo' as const,
+        })),
+        { ...g.closing, layout: 'photoClosing' },
       ],
       caption: g.caption,
     },
@@ -200,11 +217,17 @@ export function toPhotoDraft(c: PostContent): GeneratedPhotoContent | null {
   const middle = slides.slice(1, -1);
   if (!cover || !closing || cover.photo || closing.photo || !middle.length) return null;
   if (middle.some((s) => !s.photo)) return null;
-  const text = ({ title, body, alt }: Slide) => ({ title, body, alt });
+  const text = ({ title, body, alt, highlight }: Slide) => ({
+    title,
+    body,
+    alt,
+    ...(highlight && { highlight }),
+  });
   return {
     cover: text(cover),
     closing: text(closing),
     photoAlts: middle.map((s) => s.alt),
+    photoCaptions: middle.map((s) => s.body),
     caption: c.instagram.caption,
     threads: c.threads,
   };

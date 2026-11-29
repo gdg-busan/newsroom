@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { BODY_MAX_LINES, planBodyLayout, slideLayout } from './card-layout';
+import { allowedLayouts, BODY_MAX_LINES, planBodyLayout, slideLayout } from './card-layout';
 import { accentOf, BRAND_CYCLE, CARD_COLORS } from './card-tokens';
 
 test('짧은 문단은 그대로 둔다', () => {
@@ -68,4 +68,12 @@ test('4색은 파랑·빨강·노랑·초록 순서로 돌고 토큰 값이다',
   expect([0, 1, 2, 3, 4].map(accentOf)).toEqual(['blue', 'red', 'yellow', 'green', 'blue']);
   expect(CARD_COLORS.blue).toBe('#4285F4');
   expect(CARD_COLORS.ink).toBe('#202124');
+});
+
+test('글 종류·단계마다 쓸 수 있는 카드 틀이 다르다', () => {
+  expect(allowedLayouts('event', 'recruitOpen')).toEqual(['cover', 'body', 'info', 'cta']);
+  expect(allowedLayouts('event', 'countdown')).toEqual(['dday', 'body', 'cta']);
+  expect(allowedLayouts('event', 'review')).toEqual(['cover', 'body', 'cta']);
+  for (const kind of ['news', 'recruit', 'teamIntro', 'notice'] as const)
+    expect(allowedLayouts(kind)).toEqual(['cover', 'body', 'cta']);
 });
