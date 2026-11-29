@@ -1,7 +1,7 @@
 import { generateKeyPairSync } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { defineConfig, devices } from '@playwright/test';
-import { blankEnvKeys, DISPATCH_STUB_PORT } from './tests/e2e/env-keys';
+import { blankEnvKeys, DISPATCH_STUB_PORT, GOOGLE_PHOTOS_STUB_PORT } from './tests/e2e/env-keys';
 
 const PORT = 3100;
 const BASE_URL = `http://localhost:${PORT}`;
@@ -45,6 +45,8 @@ const env = {
   // 글 생성 dispatch는 실제 GitHub 대신 가짜 서버(`tests/e2e/dispatch-stub.mjs`)가 받는다.
   GITHUB_DISPATCH_TOKEN: 'e2e-dispatch-token',
   GITHUB_API_URL: `http://127.0.0.1:${DISPATCH_STUB_PORT}`,
+  // 앨범 링크·공유 페이지·사진 주소는 가짜 구글 포토(`tests/e2e/google-photos-stub.mjs`)로 보낸다.
+  GOOGLE_PHOTOS_TEST_ORIGIN: `http://127.0.0.1:${GOOGLE_PHOTOS_STUB_PORT}`,
   // 개발 서버와 배포 빌드의 `.next`를 덮지 않는다.
   NEXT_DIST_DIR: '.next/e2e',
 };
@@ -75,6 +77,12 @@ export default defineConfig({
       command: 'node tests/e2e/dispatch-stub.mjs',
       url: `http://127.0.0.1:${DISPATCH_STUB_PORT}/`,
       env: { PORT: String(DISPATCH_STUB_PORT) },
+      reuseExistingServer: false,
+    },
+    {
+      command: 'node tests/e2e/google-photos-stub.mjs',
+      url: `http://127.0.0.1:${GOOGLE_PHOTOS_STUB_PORT}/`,
+      env: { PORT: String(GOOGLE_PHOTOS_STUB_PORT) },
       reuseExistingServer: false,
     },
     {

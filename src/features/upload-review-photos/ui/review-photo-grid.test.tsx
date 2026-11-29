@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest';
 import { makeReviewPhoto, type ReviewPhoto } from '@/entities/review-photo';
@@ -18,6 +18,7 @@ vi.mock('@/entities/review-photo', async (orig) => ({
   uploadPhoto: (...a: unknown[]) => uploadPhoto(...a),
   updateSelection: (...a: unknown[]) => updateSelection(...a),
 }));
+vi.mock('@/shared/lib/id-token', () => ({ getIdTokenOrThrow: async () => 'token' }));
 vi.mock('../model/compress', () => ({ compressPhoto: (f: File) => compressPhoto(f) }));
 vi.mock('@/shared/lib/firebase', () => ({
   getClientAuth: () => ({ currentUser: { email: 'a@example.com' } }),
@@ -37,10 +38,10 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-const renderGrid = () =>
+const renderGrid = (hasAlbum = true) =>
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <ReviewPhotoGrid eventId="e1" />
+      <ReviewPhotoGrid eventId="e1" hasAlbum={hasAlbum} />
     </QueryClientProvider>,
   );
 
@@ -124,7 +125,8 @@ test('사진을 줄여 올리고, 줄이지 못한 사진은 이름을 알린다
   );
   expect(uploadPhoto).toHaveBeenCalledTimes(1);
   expect(uploadPhoto).toHaveBeenCalledWith('e1', { full, thumb, by: 'a@example.com' });
-  expect(screen.getByRole('status')).toHaveTextContent('사진 1장을 올렸습니다.');
+  // 「앨범에서 고르기」의 결과 알림 영역도 늘 있으므로 글자로 찾는다.
+  expect(screen.getByText('사진 1장을 올렸습니다.')).toHaveAttribute('role', 'status');
 });
 
 test('남은 자리보다 많이 고르면 남은 만큼만 올린다', async () => {
@@ -141,4 +143,69 @@ test('남은 자리보다 많이 고르면 남은 만큼만 올린다', async ()
   expect(screen.getByRole('alert')).toHaveTextContent(
     '한 행사에 사진은 30장까지 올릴 수 있습니다.',
   );
+});
+
+test('「앨범에서 고르기」는 앨범 링크가 있고 사진 목록을 읽은 뒤에만 누를 수 있다', async () => {
+  renderGrid(false);
+  await screen.findByText('고른 사진 2장 / 올린 사진 5장');
+  expect(screen.getByRole('button', { name: '앨범에서 고르기' })).toHaveAttribute(
+    'aria-disabled',
+    'true',
+  );
+  cleanup();
+  renderGrid(true);
+  const album = screen.getByRole('button', { name: '앨범에서 고르기' });
+  expect(album).toHaveAttribute('aria-disabled', 'true');
+  await screen.findByText('고른 사진 2장 / 올린 사진 5장');
+  expect(album).not.toHaveAttribute('aria-disabled');
+});
+
+test('「사진 올리기」로 올리는 동안에는 「앨범에서 고르기」를 막는다', async () => {
+  const user = userEvent.setup();
+  let finish: (v: unknown) => void = () => {};
+  compressPhoto.mockReturnValue(new Promise((r) => (finish = r)));
+  const { container } = renderGrid();
+  await screen.findByText('고른 사진 2장 / 올린 사진 5장');
+  await user.upload(container.querySelector('input[type="file"]') as HTMLInputElement, [
+    new File(['a'], 'a.jpg', { type: 'image/jpeg' }),
+  ]);
+  expect(screen.getByRole('button', { name: '앨범에서 고르기' })).toHaveAttribute(
+    'aria-disabled',
+    'true',
+  );
+  finish({ full: new Blob(['f']), thumb: new Blob(['t']) });
+  await screen.findByText('사진 1장을 올렸습니다.');
+  expect(screen.getByRole('button', { name: '앨범에서 고르기' })).not.toHaveAttribute(
+    'aria-disabled',
+  );
+});
+
+test('앨범에서 가져오는 동안에는 「사진 올리기」를 막는다', async () => {
+  const user = userEvent.setup();
+  let release: (r: Response) => void = () => {};
+  const fetchMock = vi
+    .fn<typeof fetch>()
+    .mockResolvedValueOnce(
+      Response.json({
+        photos: [{ id: 'a1', thumbUrl: 'https://example.test/t1' }],
+        hasMore: false,
+      }),
+    )
+    .mockReturnValueOnce(new Promise((r) => (release = r)));
+  vi.stubGlobal('fetch', fetchMock);
+  compressPhoto.mockResolvedValue({ full: new Blob(['f']), thumb: new Blob(['t']) });
+  try {
+    renderGrid();
+    await screen.findByText('고른 사진 2장 / 올린 사진 5장');
+    await user.click(screen.getByRole('button', { name: '앨범에서 고르기' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(await within(dialog).findByRole('button', { name: '사진 1' }));
+    await user.click(within(dialog).getByRole('button', { name: '가져오기' }));
+    expect(screen.getByRole('button', { name: '사진 올리기', hidden: true })).toBeDisabled();
+    release(new Response(new Uint8Array([1]), { headers: { 'Content-Type': 'image/jpeg' } }));
+    await screen.findByText('사진 1장을 올렸습니다.');
+    expect(screen.getByRole('button', { name: '사진 올리기' })).toBeEnabled();
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });

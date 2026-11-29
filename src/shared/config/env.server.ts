@@ -64,3 +64,20 @@ export const googleOAuthClient = (): { clientId: string; clientSecret: string } 
   const clientSecret = process.env.GOOGLE_OAUTH_CLIENT_SECRET;
   return clientId && clientSecret ? { clientId, clientSecret } : null;
 };
+
+const GOOGLE_PHOTOS_ORIGINS = {
+  link: 'https://photos.app.goo.gl',
+  share: 'https://photos.google.com',
+  image: 'https://lh3.googleusercontent.com',
+} as const;
+
+/**
+ * 구글 포토 공유 앨범의 주소(짧은 링크, 공유 페이지, 사진). 서버가 이 주소로만 요청하므로 평소에는 고정한다.
+ * 에뮬레이터 실행(`NEXT_PUBLIC_USE_EMULATORS=1`, E2E)에서만 `GOOGLE_PHOTOS_TEST_ORIGIN`(가짜 서버)을 따른다.
+ */
+export const googlePhotosOrigin = (kind: keyof typeof GOOGLE_PHOTOS_ORIGINS): string => {
+  const override = process.env.GOOGLE_PHOTOS_TEST_ORIGIN;
+  if (process.env.NEXT_PUBLIC_USE_EMULATORS !== '1' || !override)
+    return GOOGLE_PHOTOS_ORIGINS[kind];
+  return override.replace(/\/+$/, '');
+};

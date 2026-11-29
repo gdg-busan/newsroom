@@ -11,3 +11,6 @@ export function blankEnvKeys(contents: string[]): Record<string, string> {
 
 /** 글 생성 dispatch를 받는 가짜 GitHub API(`dispatch-stub.mjs`)의 포트. */
 export const DISPATCH_STUB_PORT = 3101;
+
+/** 구글 포토 짧은 링크·공유 페이지·사진 주소를 함께 흉내 내는 가짜 서버(`google-photos-stub.mjs`)의 포트. */
+export const GOOGLE_PHOTOS_STUB_PORT = 3104;

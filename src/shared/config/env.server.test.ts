@@ -4,6 +4,7 @@ import {
   firebaseServiceAccountJson,
   githubApiUrl,
   githubDispatchToken,
+  googlePhotosOrigin,
   serverEnv,
   ticketaApiKey,
 } from './env.server';
@@ -77,4 +78,17 @@ test('GitHub API 주소는 에뮬레이터 실행(E2E)에서만 바꿀 수 있�
   expect(githubApiUrl()).toBe('http://127.0.0.1:3101');
   vi.stubEnv('GITHUB_API_URL', '');
   expect(githubApiUrl()).toBe('https://api.github.com');
+});
+
+test('구글 포토 주소는 에뮬레이터 실행에서만 GOOGLE_PHOTOS_TEST_ORIGIN을 따른다', () => {
+  vi.stubEnv('NEXT_PUBLIC_USE_EMULATORS', '');
+  vi.stubEnv('GOOGLE_PHOTOS_TEST_ORIGIN', 'http://127.0.0.1:3102/');
+  expect(googlePhotosOrigin('link')).toBe('https://photos.app.goo.gl');
+  expect(googlePhotosOrigin('share')).toBe('https://photos.google.com');
+  expect(googlePhotosOrigin('image')).toBe('https://lh3.googleusercontent.com');
+  vi.stubEnv('NEXT_PUBLIC_USE_EMULATORS', '1');
+  expect(googlePhotosOrigin('link')).toBe('http://127.0.0.1:3102');
+  expect(googlePhotosOrigin('image')).toBe('http://127.0.0.1:3102');
+  vi.stubEnv('GOOGLE_PHOTOS_TEST_ORIGIN', '');
+  expect(googlePhotosOrigin('share')).toBe('https://photos.google.com');
 });

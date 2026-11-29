@@ -364,7 +364,10 @@ export function EventDetail({ id, surveyDashboard }: { id: string; surveyDashboa
                     />
                   )}
                 />
-                <ReviewPhotoGrid eventId={current.id} />
+                <ReviewPhotoGrid
+                  eventId={current.id}
+                  hasAlbum={current.review.albumUrl.trim() !== ''}
+                />
                 <ReviewPostAction
                   event={current}
                   onCreate={(input) => request.mutateAsync({ eventId: current.id, ...input })}
