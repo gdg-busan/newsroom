@@ -39,6 +39,7 @@ export function StyleSamplesForm({ samples, maxChars, onAdd, onDelete }: Props) 
   const uid = useId();
   const schema = useMemo(() => makeSchema(maxChars), [maxChars]);
   const [failed, setFailed] = useState<string | null>(null);
+  const [open, setOpen] = useState<string | null>(null);
   const {
     register,
     control,
@@ -86,8 +87,25 @@ export function StyleSamplesForm({ samples, maxChars, onAdd, onDelete }: Props) 
                 className="grid gap-x-4 gap-y-1.5 border-t border-line py-2.5 sm:grid-cols-[6rem_minmax(0,1fr)_auto] sm:items-start"
               >
                 <p className="text-[13px] font-semibold sm:pt-1">{CHANNEL_LABELS[s.channel]}</p>
-                {/* 긴 샘플은 두 줄까지만 보인다. 전체 글은 생성할 때만 쓴다. */}
-                <p className="line-clamp-2 whitespace-pre-wrap text-sm sm:pt-1">{s.text}</p>
+                {/* 긴 샘플은 두 줄까지만 보이고 「전체 보기」로 한 개씩 펼친다. */}
+                <div className="grid justify-items-start gap-1">
+                  <p
+                    id={`${uid}-sample-${s.id}`}
+                    className={`whitespace-pre-wrap text-sm sm:pt-1 ${open === s.id ? '' : 'line-clamp-2'}`}
+                  >
+                    {s.text}
+                  </p>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="xs"
+                    aria-expanded={open === s.id}
+                    aria-controls={`${uid}-sample-${s.id}`}
+                    onClick={() => setOpen(open === s.id ? null : s.id)}
+                  >
+                    {open === s.id ? '접기' : '전체 보기'}
+                  </Button>
+                </div>
                 <div className="grid justify-items-start gap-1 sm:justify-items-end">
                   <ConfirmAction
                     label="삭제"

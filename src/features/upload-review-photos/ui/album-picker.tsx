@@ -1,6 +1,7 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
+import { ZoomInIcon } from 'lucide-react';
 import { useId, useState } from 'react';
 import { getIdTokenOrThrow } from '@/shared/lib/id-token';
 import { Button } from '@/shared/ui/button';
@@ -14,8 +15,9 @@ import {
 } from '@/shared/ui/dialog';
 import { ErrorText } from '@/shared/ui/error-text';
 import { Skeleton } from '@/shared/ui/skeleton';
+import { PhotoViewer, PickedMark, pickedTileClass } from './photo-viewer';
 
-type AlbumList = { photos: { id: string; thumbUrl: string }[]; hasMore: boolean };
+type AlbumList = { photos: { id: string; thumbUrl: string; viewUrl: string }[]; hasMore: boolean };
 
 const UNREADABLE =
   '앨범을 읽지 못했습니다. 앨범이 링크 공유로 열려 있는지 확인하고, 안 되면 「사진 올리기」를 써 주세요.';
@@ -120,9 +122,13 @@ function AlbumBody({
   });
   const [picked, setPicked] = useState<string[]>([]);
   const [progress, setProgress] = useState('');
+  const [viewing, setViewing] = useState<number | null>(null);
   const photos = album.data?.photos ?? [];
   const busy = progress !== '';
   const full = picked.length >= room;
+  const toggle = (id: string) =>
+    setPicked((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
+  const shown = viewing === null ? undefined : photos[viewing];
 
   async function importPicked() {
     if (!picked.length || busy) return;
@@ -180,17 +186,16 @@ function AlbumBody({
           )}
           <ul aria-label="앨범 사진" className="grid grid-cols-3 gap-2 sm:grid-cols-4">
             {photos.map((p, i) => {
-              const on = picked.includes(p.id);
+              const order = picked.indexOf(p.id) + 1;
+              const on = order > 0;
               return (
-                <li key={p.id}>
+                <li key={p.id} className="relative">
                   <button
                     type="button"
                     aria-pressed={on}
                     disabled={busy || (!on && full)}
-                    onClick={() =>
-                      setPicked((s) => (on ? s.filter((x) => x !== p.id) : [...s, p.id]))
-                    }
-                    className={`block w-full cursor-pointer overflow-hidden rounded-[4px] border-2 p-0 disabled:cursor-not-allowed disabled:opacity-50 ${on ? 'border-ink' : 'border-line'}`}
+                    onClick={() => toggle(p.id)}
+                    className={`relative block w-full cursor-pointer overflow-hidden rounded-[4px] p-0 disabled:cursor-not-allowed disabled:opacity-50 ${pickedTileClass(on)}`}
                   >
                     {/* biome-ignore lint/performance/noImgElement: 구글 포토의 공개 미리보기 주소를 그대로 보여 준다 */}
                     <img
@@ -203,11 +208,39 @@ function AlbumBody({
                     />
                     <span className="sr-only">사진 {i + 1}</span>
                   </button>
+                  {on && <PickedMark order={order} />}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon-sm"
+                    className="absolute top-1.5 right-1.5 z-10"
+                    onClick={() => setViewing(i)}
+                  >
+                    <ZoomInIcon aria-hidden="true" />
+                    <span className="sr-only">사진 {i + 1} 크게 보기</span>
+                  </Button>
                 </li>
               );
             })}
           </ul>
         </div>
+      )}
+
+      {shown && viewing !== null && (
+        <PhotoViewer
+          open
+          onOpenChange={(o) => !o && setViewing(null)}
+          index={viewing}
+          total={photos.length}
+          name={`사진 ${viewing + 1}`}
+          picked={picked.includes(shown.id)}
+          canPick={!busy && !full}
+          onToggle={() => !busy && toggle(shown.id)}
+          onMove={setViewing}
+        >
+          {/* biome-ignore lint/performance/noImgElement: 구글 포토의 공개 사진 주소를 그대로 보여 준다 */}
+          <img src={shown.viewUrl} alt="" width={1080} height={1350} />
+        </PhotoViewer>
       )}
 
       <DialogFooter className="items-center">

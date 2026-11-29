@@ -1,12 +1,14 @@
 'use client';
 
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { ZoomInIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import {
   MAX_PHOTOS_PER_EVENT,
   MAX_SELECTED_PHOTOS,
   moveSelection,
   type ReviewPhoto,
+  readPhotoFull,
   type SelectionChange,
   subscribePhotos,
   toggleSelection,
@@ -21,6 +23,7 @@ import { ErrorText } from '@/shared/ui/error-text';
 import { Skeleton } from '@/shared/ui/skeleton';
 import { compressPhoto } from '../model/compress';
 import { AlbumPicker } from './album-picker';
+import { PhotoViewer, PickedMark, pickedTileClass } from './photo-viewer';
 
 const LIMIT_MESSAGE = `한 행사에 사진은 ${MAX_PHOTOS_PER_EVENT}장까지 올릴 수 있습니다.`;
 
@@ -38,6 +41,17 @@ function Thumb({ bytes }: { bytes: Uint8Array }) {
   );
 }
 
+/** 크게 보기의 사진. 원본을 읽는 동안이나 원본이 없으면 미리보기를 보인다. */
+function FullPhoto({ eventId, photo }: { eventId: string; photo: ReviewPhoto }) {
+  const full = useQuery({
+    queryKey: ['review-photo-full', eventId, photo.id],
+    queryFn: () => readPhotoFull({ eventId, photoId: photo.id }),
+    staleTime: Number.POSITIVE_INFINITY,
+    gcTime: 60_000,
+  });
+  return <Thumb bytes={full.data ?? photo.thumb} />;
+}
+
 /** 후기 사진을 올리거나 행사 앨범에서 가져오고, 누른 순서대로 캐러셀에 넣을 사진을 고른다. */
 export function ReviewPhotoGrid({ eventId, hasAlbum }: { eventId: string; hasAlbum: boolean }) {
   const key = ['events', eventId, 'photos'];
@@ -50,10 +64,14 @@ export function ReviewPhotoGrid({ eventId, hasAlbum }: { eventId: string; hasAlb
   const [importing, setImporting] = useState(false);
   const [errors, setErrors] = useState<string[]>([]);
   const [status, setStatus] = useState('');
+  // 순번이 아니라 id로 든다. 다른 운영진이 사진을 지워도 보던 사진이 바뀌지 않는다.
+  const [viewingId, setViewingId] = useState<string | null>(null);
 
   const list = photos.data ?? [];
   const selectedCount = list.filter((p) => p.selectedOrder !== null).length;
   const full = list.length >= MAX_PHOTOS_PER_EVENT;
+  const viewing = list.findIndex((p) => p.id === viewingId);
+  const viewed = list[viewing];
 
   async function upload(files: File[]) {
     setBusy(true);
@@ -186,26 +204,29 @@ export function ReviewPhotoGrid({ eventId, hasAlbum }: { eventId: string; hasAlb
               const name = `사진 ${i + 1}`;
               const order = p.selectedOrder;
               return (
-                <li key={p.id} className="grid content-start gap-2">
+                <li key={p.id} className="relative grid content-start gap-2">
                   <button
                     type="button"
                     aria-pressed={order !== null}
                     onClick={() => toggle(p.id)}
-                    className={`relative cursor-pointer overflow-hidden rounded-[4px] border-2 p-0 ${order !== null ? 'border-ink' : 'border-line'}`}
+                    className={`relative cursor-pointer overflow-hidden rounded-[4px] p-0 ${pickedTileClass(order !== null)}`}
                   >
                     <Thumb bytes={p.thumb} />
                     <span className="sr-only">
                       {order !== null ? `${name}, ${order}번째로 고름` : name}
                     </span>
-                    {order !== null && (
-                      <span
-                        aria-hidden="true"
-                        className="absolute top-1 left-1 min-w-6 rounded-[4px] bg-ink px-1.5 text-sm font-semibold text-sheet"
-                      >
-                        {order}
-                      </span>
-                    )}
                   </button>
+                  {order !== null && <PickedMark order={order} />}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon-sm"
+                    className="absolute top-1.5 right-1.5 z-10"
+                    onClick={() => setViewingId(p.id)}
+                  >
+                    <ZoomInIcon aria-hidden="true" />
+                    <span className="sr-only">{name} 크게 보기</span>
+                  </Button>
                   {order !== null && (
                     <div className="flex gap-1">
                       <Button
@@ -233,6 +254,22 @@ export function ReviewPhotoGrid({ eventId, hasAlbum }: { eventId: string; hasAlb
             })}
           </ul>
         )
+      )}
+
+      {viewed && (
+        <PhotoViewer
+          open
+          onOpenChange={(o) => !o && setViewingId(null)}
+          index={viewing}
+          total={list.length}
+          name={`사진 ${viewing + 1}`}
+          picked={viewed.selectedOrder !== null}
+          canPick={selectedCount < MAX_SELECTED_PHOTOS}
+          onToggle={() => toggle(viewed.id)}
+          onMove={(i) => setViewingId(list[i]?.id ?? null)}
+        >
+          <FullPhoto eventId={eventId} photo={viewed} />
+        </PhotoViewer>
       )}
     </div>
   );

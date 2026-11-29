@@ -282,8 +282,14 @@ export function CoverCard({ slide, theme, facts, logo }: CardProps) {
             fontWeight: 700,
           }}
         >
-          {[facts.eventName, facts.year, 'GDG Busan'].filter(Boolean).join(' · ')}
+          {['GDG Busan', facts.year].filter(Boolean).join(' · ')}
         </span>
+        {/* 행사명은 띠에 넣지 않는다. 긴 행사명이 띠를 두 줄로 만들고 연도·GDG Busan이 겹친다(2026-11-29 사용자 결정). */}
+        {facts.eventName && (
+          <span style={{ marginTop: 20, fontSize: 30, opacity: 0.6, maxWidth: 600, lineClamp: 2 }}>
+            {facts.eventName}
+          </span>
+        )}
         <div
           style={{
             display: 'flex',

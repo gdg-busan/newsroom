@@ -150,11 +150,31 @@ test('album-picker', async ({ page }) => {
     await page.getByRole('button', { name: '앨범에서 고르기' }).click();
     const dialog = page.getByRole('dialog', { name: '앨범에서 고르기' });
     await expect(dialog.getByRole('button', { name: /^사진 \d$/ })).toHaveCount(3);
-    await dialog.getByRole('button', { name: '사진 1' }).click();
+    await dialog.getByRole('button', { name: '사진 1', exact: true }).click();
     for (const width of WIDTHS) {
       await page.setViewportSize({ width, height: 900 });
       await settle(page);
       await page.screenshot({ path: `${SCREENS}/album-picker-${width}.png` });
+      const { violations } = await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+        .analyze();
+      expect
+        .soft(violations.map(({ id, nodes }) => ({ id, targets: nodes.map((n) => n.target) })))
+        .toEqual([]);
+    }
+    // 크게 보기(명세 §9). 가짜 서버의 사진 1은 1080×1350 JPEG다.
+    await dialog.getByRole('button', { name: '사진 1 크게 보기' }).click();
+    const viewer = page.getByRole('dialog', { name: '사진 1' });
+    await expect(viewer.getByRole('button', { name: '고르기 풀기' })).toBeVisible();
+    // 열리는 애니메이션 중에 찍으면 아래 대화상자가 비쳐 보인다.
+    await expect(viewer).toHaveCSS('opacity', '1');
+    for (const width of WIDTHS) {
+      await page.setViewportSize({ width, height: 900 });
+      await settle(page);
+      await page.screenshot({ path: `${SCREENS}/album-viewer-${width}.png` });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+        width,
+      );
       const { violations } = await new AxeBuilder({ page })
         .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
         .analyze();

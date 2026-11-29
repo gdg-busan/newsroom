@@ -71,7 +71,7 @@ test('운영진이 아니면 401/403이고 앨범을 읽지 않는다', async ()
   expect(fetchMock).not.toHaveBeenCalled();
 });
 
-test('저장된 앨범 링크로 사진 id와 미리보기 주소를 돌려준다', async () => {
+test('저장된 앨범 링크로 사진 id와 미리보기·크게 보기 주소를 돌려준다', async () => {
   fetchMock.mockResolvedValue(new Response(html));
   const res = await GET(req(), p);
   expect(res.status).toBe(200);
@@ -79,6 +79,7 @@ test('저장된 앨범 링크로 사진 id와 미리보기 주소를 돌려준�
     photos: [1, 2, 3].map((n) => ({
       id: `fake-photo-${n}`,
       thumbUrl: `https://lh3.googleusercontent.com/pw/FAKE${n}=w300-h375-c`,
+      viewUrl: `https://lh3.googleusercontent.com/pw/FAKE${n}=w1080-h1350-c`,
     })),
     hasMore: false,
   });
