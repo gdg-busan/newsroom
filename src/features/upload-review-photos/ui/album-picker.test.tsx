@@ -240,7 +240,7 @@ test('크게 보기에서 앨범의 큰 사진을 보고 넘기며 고르면 칸
   await user.click(within(viewer).getByRole('button', { name: '이전' }));
   // 두 장을 다 골라 첫 사진은 더 고를 수 없다.
   expect(await screen.findByRole('dialog', { name: '사진 1' })).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: '고르기' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: '고르기' })).toHaveAttribute('aria-disabled', 'true');
   await user.keyboard('{Escape}');
   const picker = await screen.findByRole('dialog', { name: '앨범에서 고르기' });
   expect(within(picker).getByRole('button', { name: '사진 2' })).toHaveAttribute(

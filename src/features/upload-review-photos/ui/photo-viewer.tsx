@@ -44,6 +44,10 @@ type Props = {
 };
 
 /** 사진 한 장을 크게 보고 앞뒤로 넘기며 고르거나 푼다(명세 §9). */
+/**
+ * 막힌 단추는 `disabled` 대신 `aria-disabled`다. `disabled`가 되면 포커스가 대화상자 밖(`body`)으로 빠져
+ * ←·→ 키를 받지 못한다(마지막 사진에서 「다음」).
+ */
 export function PhotoViewer({
   open,
   onOpenChange,
@@ -81,8 +85,8 @@ export function PhotoViewer({
               type="button"
               variant="outline"
               size="sm"
-              disabled={!hasPrev}
-              onClick={() => onMove(index - 1)}
+              aria-disabled={!hasPrev || undefined}
+              onClick={() => hasPrev && onMove(index - 1)}
             >
               <ChevronLeftIcon aria-hidden="true" />
               이전
@@ -94,8 +98,8 @@ export function PhotoViewer({
               type="button"
               variant="outline"
               size="sm"
-              disabled={!hasNext}
-              onClick={() => onMove(index + 1)}
+              aria-disabled={!hasNext || undefined}
+              onClick={() => hasNext && onMove(index + 1)}
             >
               다음
               <ChevronRightIcon aria-hidden="true" />
@@ -105,8 +109,8 @@ export function PhotoViewer({
             type="button"
             variant={picked ? 'default' : 'outline'}
             aria-pressed={picked}
-            disabled={!picked && !canPick}
-            onClick={onToggle}
+            aria-disabled={(!picked && !canPick) || undefined}
+            onClick={() => (picked || canPick) && onToggle()}
           >
             {picked && <CheckIcon aria-hidden="true" />}
             {picked ? '고르기 풀기' : '고르기'}

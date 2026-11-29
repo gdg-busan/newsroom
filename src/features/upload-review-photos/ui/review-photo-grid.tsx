@@ -64,11 +64,14 @@ export function ReviewPhotoGrid({ eventId, hasAlbum }: { eventId: string; hasAlb
   const [importing, setImporting] = useState(false);
   const [errors, setErrors] = useState<string[]>([]);
   const [status, setStatus] = useState('');
-  const [viewing, setViewing] = useState<number | null>(null);
+  // 순번이 아니라 id로 든다. 다른 운영진이 사진을 지워도 보던 사진이 바뀌지 않는다.
+  const [viewingId, setViewingId] = useState<string | null>(null);
 
   const list = photos.data ?? [];
   const selectedCount = list.filter((p) => p.selectedOrder !== null).length;
   const full = list.length >= MAX_PHOTOS_PER_EVENT;
+  const viewing = list.findIndex((p) => p.id === viewingId);
+  const viewed = list[viewing];
 
   async function upload(files: File[]) {
     setBusy(true);
@@ -219,7 +222,7 @@ export function ReviewPhotoGrid({ eventId, hasAlbum }: { eventId: string; hasAlb
                     variant="outline"
                     size="icon-sm"
                     className="absolute top-1.5 right-1.5 z-10"
-                    onClick={() => setViewing(i)}
+                    onClick={() => setViewingId(p.id)}
                   >
                     <ZoomInIcon aria-hidden="true" />
                     <span className="sr-only">{name} 크게 보기</span>
@@ -253,19 +256,19 @@ export function ReviewPhotoGrid({ eventId, hasAlbum }: { eventId: string; hasAlb
         )
       )}
 
-      {viewing !== null && list[viewing] && (
+      {viewed && (
         <PhotoViewer
           open
-          onOpenChange={(o) => !o && setViewing(null)}
+          onOpenChange={(o) => !o && setViewingId(null)}
           index={viewing}
           total={list.length}
           name={`사진 ${viewing + 1}`}
-          picked={list[viewing].selectedOrder !== null}
+          picked={viewed.selectedOrder !== null}
           canPick={selectedCount < MAX_SELECTED_PHOTOS}
-          onToggle={() => toggle(list[viewing].id)}
-          onMove={setViewing}
+          onToggle={() => toggle(viewed.id)}
+          onMove={(i) => setViewingId(list[i]?.id ?? null)}
         >
-          <FullPhoto eventId={eventId} photo={list[viewing]} />
+          <FullPhoto eventId={eventId} photo={viewed} />
         </PhotoViewer>
       )}
     </div>

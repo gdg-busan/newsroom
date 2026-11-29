@@ -47,8 +47,11 @@ test('「이전」·「다음」과 ←·→ 키로 넘긴다', async () => {
 test('처음과 끝에서는 그 방향으로 넘기지 않는다', async () => {
   const user = userEvent.setup();
   const { onMove } = renderViewer({ index: 0, total: 1 });
-  expect(screen.getByRole('button', { name: '이전' })).toBeDisabled();
-  expect(screen.getByRole('button', { name: '다음' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: '이전' })).toHaveAttribute('aria-disabled', 'true');
+  expect(screen.getByRole('button', { name: '다음' })).toHaveAttribute('aria-disabled', 'true');
+  await user.click(screen.getByRole('button', { name: '다음' }));
+  // 막힌 단추에 포커스가 남아 있어야 ←·→ 키를 계속 받는다.
+  expect(screen.getByRole('button', { name: '다음' })).toHaveFocus();
   await user.keyboard('{ArrowLeft}{ArrowRight}');
   expect(onMove).not.toHaveBeenCalled();
 });
@@ -72,7 +75,7 @@ test('더 고를 수 없으면 「고르기」가 막힌다', async () => {
   const user = userEvent.setup();
   const { onToggle } = renderViewer({ canPick: false });
   const pick = screen.getByRole('button', { name: '고르기' });
-  expect(pick).toBeDisabled();
+  expect(pick).toHaveAttribute('aria-disabled', 'true');
   await user.click(pick);
   expect(onToggle).not.toHaveBeenCalled();
 });
