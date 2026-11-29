@@ -75,3 +75,8 @@ test('지난 잠금은 막지 않는다', async () => {
   );
   expect(await deleteEvent('e1')).toBe('deleted');
 });
+
+test('설문 문서도 함께 지운다', async () => {
+  await deleteEvent('e1');
+  expect(tx.delete).toHaveBeenCalledWith({ path: 'surveys/e1' });
+});

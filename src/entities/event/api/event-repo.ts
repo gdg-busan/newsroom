@@ -75,6 +75,7 @@ export async function createEvent(title: string, schedule: EventSchedule): Promi
       PUBLIC_FIELD_KEYS.map((k) => [k, { value: '', confirmed: false }]),
     ) as Event['public'],
     ticketa: { eventId: null, registeredCount: null, syncedAt: null },
+    review: { albumUrl: '', sheetUrl: '' },
     purpose: '',
     retro: '',
     surveySummary: '',

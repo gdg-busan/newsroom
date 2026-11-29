@@ -15,6 +15,7 @@ export function makeEvent(
     color: 'blue',
     public: pub,
     ticketa: { eventId: null, registeredCount: null, syncedAt: null },
+    review: { albumUrl: '', sheetUrl: '' },
     purpose: '',
     retro: '',
     surveySummary: '',

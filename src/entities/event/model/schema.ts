@@ -62,6 +62,10 @@ export const eventSchema = z.object({
     >,
   ),
   ticketa: ticketaLinkSchema.default(EMPTY_TICKETA),
+  /** 후기 재료의 링크. 없는 예전 문서는 빈 값으로 읽는다. */
+  review: z
+    .object({ albumUrl: z.string(), sheetUrl: z.string() })
+    .default({ albumUrl: '', sheetUrl: '' }),
   purpose: z.string(),
   retro: z.string(),
   surveySummary: z.string(),

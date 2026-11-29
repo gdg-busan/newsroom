@@ -10,3 +10,8 @@ test('행사 색이 없는 기존 문서는 Blue로 읽는다', () => {
 test('정한 행사 색을 그대로 읽는다', () => {
   expect(eventSchema.parse(makeEvent({}, { color: 'red' })).color).toBe('red');
 });
+
+test('review가 없는 예전 문서는 빈 값으로 읽는다', () => {
+  const { review: _, ...legacy } = makeEvent();
+  expect(eventSchema.parse(legacy).review).toEqual({ albumUrl: '', sheetUrl: '' });
+});
