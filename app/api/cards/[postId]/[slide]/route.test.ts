@@ -108,10 +108,10 @@ describe('테마·틀·사실', () => {
     expect(facts.dateLine).toBe('12월 12일 (토)');
     expect(facts.venue).toBeUndefined();
     expect(facts.stats).toEqual([
-      { label: '신청', value: '12' },
       { label: '설문 응답', value: '4' },
       { label: '만족도 / 5', value: '4.3' },
       { label: '재참여 의향', value: '75%' },
+      { label: '신청', value: '12' },
     ]);
   });
 

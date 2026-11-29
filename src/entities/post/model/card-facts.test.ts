@@ -75,6 +75,21 @@ test('설문이 있으면 응답 수·전반 만족도·재참여 의향을 숫�
   ]);
 });
 
+test('설문과 신청 인원이 모두 있으면 신청 인원을 마지막에 쓴다', () => {
+  const facts = cardFacts({
+    event: makeEvent(),
+    post: makePost(),
+    survey: makeSurvey(),
+    registeredCount: 38,
+  });
+  expect(facts.stats?.map((s) => s.label)).toEqual([
+    '설문 응답',
+    '만족도 / 5',
+    '재참여 의향',
+    '신청',
+  ]);
+});
+
 test('숫자가 하나도 없으면 stats가 없다', () => {
   expect(
     cardFacts({ event: makeEvent(), post: makePost(), survey: null, registeredCount: null }).stats,

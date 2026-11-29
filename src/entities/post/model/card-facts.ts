@@ -28,7 +28,6 @@ function dateLine(value: string): string {
 
 function statsOf(survey: Survey | null, registeredCount: number | null) {
   const stats: { label: string; value: string }[] = [];
-  if (registeredCount !== null) stats.push({ label: '신청', value: String(registeredCount) });
   if (survey && survey.responseCount > 0) {
     const { responseCount, kpis } = eventDashboard(survey);
     stats.push({ label: '설문 응답', value: String(responseCount) });
@@ -36,6 +35,7 @@ function statsOf(survey: Survey | null, registeredCount: number | null) {
     if (kpis.revisit !== null)
       stats.push({ label: '재참여 의향', value: `${Math.round(kpis.revisit * 100)}%` });
   }
+  if (registeredCount !== null) stats.push({ label: '신청', value: String(registeredCount) });
   return stats.length ? stats : undefined;
 }
 
