@@ -53,7 +53,7 @@
 
 - **구조:** Feature-Sliced Design. Next.js 라우트는 루트 `app/`에 두고 `src/` 계층을 `app → views → widgets → features → entities → shared` 방향으로만 import한다. 기능끼리 필요한 것은 위 계층(위젯)에서 연결하거나 엔티티로 내린다. `pnpm lint`의 steiger가 이 규칙을 검사한다.
 - **서버 코드:** 서버 전용 모듈은 `*.server.ts`로 쓴다. GitHub Actions 스크립트도 이 모듈을 가져다 쓰므로, 클라이언트 Firebase와 클라이언트 환경 변수는 처음 호출할 때 초기화한다(`getDb()`, `getClientAuth()`, `getClientEnv()`).
-- **화면:** 설계 명세 §11.2의 디자인 시스템 토큰과 `src/shared/ui` 컴포넌트만 쓴다. 상태 표시는 `PostStatusTag`, 행사 색은 `EVENT_TONES`를 쓴다. 접근성 기준은 명세 §11.1이다.
+- **화면:** [「차분한 작업 도구」 명세](../superpowers/specs/2026-11-29-calm-workspace-design.md) §5의 디자인 토큰과 `src/shared/ui` 컴포넌트만 쓴다. 상태 표시는 `PostStatusTag`, 행사 색은 `EVENT_TONES`를 쓴다. 접근성 기준은 [편집실 명세](../superpowers/specs/2026-11-28-newsroom-design.md) §11.1이다.
 - **데이터 경계:** SNS 생성 재료에는 공개 확정 정보만 넘긴다. 공개 저장소이므로 코드·테스트·문서·이슈에는 가상 데이터만 쓴다.
 - **Claude 호출:** `@/shared/lib/claude`의 호출기를 통해서만 부른다. 사용량 기록과 월 한도 확인이 그 안에 있다.
 
@@ -131,7 +131,7 @@ Task 1~20 검토와 배포에서 나온 규칙이다. 새 교훈은 「규칙 �
 - 서버 컴포넌트(`app/**/page.tsx`)가 읽는 상수는 `'use client'` 모듈에서 내보내지 않는다. 서버에서는 클라이언트 참조로 바뀌어 배열 메서드가 실패하고 화면이 「화면을 불러오지 못했습니다」가 된다(단위 테스트는 통과). `model/` 같은 일반 모듈에 둔다(2026-11-29 차분한 작업 도구 Task 6, `SETTINGS_SECTIONS` E2E에서 발생).
 - 행사 상세는 탭(`?tab=overview|posts|meetings|ops|review`)으로 나누고 `TabsContent`를 `forceMount`+`data-[state=inactive]:hidden`으로 둔다. 비활성 탭을 언마운트하면 쓰던 입력과 저장 바 구성원이 사라진다. 숨은 탭 안의 요소는 E2E에서 누를 수 없으므로 탭을 먼저 누르거나 `?tab=`으로 연다(2026-11-29 차분한 작업 도구 Task 4).
 - 글 상세는 넓은 화면(`lg`)에서 탭 목록을 숨기고 모든 `TabsContent`를 두 열로 보인다(`lg:data-[state=inactive]:grid`). 숨은 탭(`display: none`) 안의 고정 요소는 보이지 않는다. 그래서 다른 탭에는 페이지가 그리는 고정 바(「승인하기」)를 따로 두고, 누르면 `flushSync`로 탭을 먼저 바꾼 뒤 포커스를 옮긴다. 고정 바처럼 내용을 덮는 요소에는 `html`의 `scroll-padding`(`calc(바 높이 + env(safe-area-inset-bottom))`)과 탭 내용 아래 여백을 함께 준다(2026-11-29 차분한 작업 도구 Task 5).
-- 흐름 E2E가 데이터를 더할 때는 전용 id의 행사·문서를 만들고 `afterAll`에서 지운다. 시드 행사에 더하면 `screens.spec.ts` 캡처와 다른 흐름이 달라진다. `pnpm test:e2e`는 인자를 받지 않으므로 한 파일만 돌리려면 `firebase emulators:exec --only auth,firestore --project demo-newsroom "pnpm exec tsx scripts/seed-emulator.ts && playwright test <파일>"`을 쓴다(Task 45, 인자를 넘기면 `Too many arguments`로 실패).
+- 흐름 E2E가 데이터를 더할 때는 전용 id의 행사·문서를 만들고 `afterAll`에서 지운다. 시드 행사에 더하면 `screens.spec.ts` 캡처와 다른 흐름이 달라진다. `pnpm test:e2e`는 인자를 받지 않으므로 한 파일만 돌리려면 `firebase emulators:exec --only auth,firestore --project demo-newsroom "pnpm exec tsx scripts/seed-emulator.ts && pnpm exec playwright test <파일>"`을 쓴다. `emulators:exec` 안에서는 `playwright`가 PATH에 없으므로 `pnpm exec`를 붙인다(Task 45, 인자를 넘기면 `Too many arguments`로 실패. 2026-11-29 차분한 작업 도구 Task 9).
 - 화면 점검 E2E(`tests/e2e/screens.spec.ts`)는 화면을 고칠 때마다 다시 돌리고 `test-results/screens/*.png`를 직접 열어 본다. 전체 캡처 전에 「불러오는 중」 표시가 사라지고 이미지가 다 받아질 때까지 기다린다. 기다리지 않으면 카드 미리보기가 빈 칸으로 찍힌다(Task 28).
 - 보이는 글자와 다른 `aria-label`을 주지 않는다. axe `label-content-name-mismatch`(WCAG 2.5.3)가 실패한다. 이름에 더할 말(날짜 등)은 `sr-only`로 보이는 글자 앞에 붙인다(Task 33, 달력 「12월 3일 회의 만들기」).
 - 빈 `role="alert"` 영역을 `grid gap-*`의 칸으로 두면 빈 줄 간격이 생긴다. 제목과 같은 칸으로 묶는다(Task 28).
@@ -143,7 +143,7 @@ Task 1~20 검토와 배포에서 나온 규칙이다. 새 교훈은 「규칙 �
 
 - 커밋 전: `pnpm test`, `pnpm typecheck`, `pnpm lint`.
 - 규칙·동시 편집 테스트: `pnpm test:rules`. Firebase 에뮬레이터가 Java 21 이상을 요구한다(Homebrew `openjdk@21`).
-- 빌드: `NEXT_PUBLIC_FIREBASE_*`를 비운 상태로 `pnpm build`가 경고 없이 통과해야 한다. CI도 이 값 없이 빌드한다. 글꼴 경고가 남으면 `.next`를 지우고 다시 빌드해 확인한다.
+- 빌드: `NEXT_PUBLIC_FIREBASE_*`를 비운 상태로 `pnpm build`가 경고 없이 통과해야 한다. CI도 이 값 없이 빌드한다. 로컬에서는 `unset`으로는 비워지지 않는다(Next가 `.env`에서 다시 채운다). `NEXT_PUBLIC_FIREBASE_API_KEY= …`처럼 빈 값으로 넘긴다(2026-11-29 차분한 작업 도구 Task 9). 글꼴 경고가 남으면 `.next`를 지우고 다시 빌드해 확인한다.
 - E2E·접근성: `pnpm test:e2e`. Java 21이 필요하고 포트 8080·9099(에뮬레이터)·3100(앱)을 쓴다. 테스트용 앱은 `.next/e2e`에 따로 빌드하고 `.env*`의 값은 쓰지 않는다. 에뮬레이터를 이미 띄워 두었으면 끄고 돌린다.
 - 화면을 바꾼 Task는 `pnpm test:e2e`의 흐름·접근성 검사를 넓히거나, 에뮬레이터와 가상 데이터로 화면을 열어 확인한다.
 - PR을 합치기 전에 CI 결과와 PR의 모든 댓글(봇 점검 포함)을 읽고 사용자에게 보고한다.

@@ -13,7 +13,7 @@
 ## Global Constraints
 
 - 브랜치 `feat/calm-workspace-voice`. 커밋은 `type(scope): 한국어 요약`, 명사형 끝, AI 작성 표기 없음, 경로 지정 `git add`.
-- 커밋 전 `pnpm test`, `pnpm typecheck`, `pnpm lint` 통과. 화면을 바꾼 Task는 관련 E2E를 한 파일씩 돌린다: `firebase emulators:exec --only auth,firestore --project demo-newsroom "pnpm exec tsx scripts/seed-emulator.ts && playwright test <파일>"`(Java 21: `JAVA_HOME=$(brew --prefix openjdk@21)/libexec/openjdk.jdk/Contents/Home`).
+- 커밋 전 `pnpm test`, `pnpm typecheck`, `pnpm lint` 통과. 화면을 바꾼 Task는 관련 E2E를 한 파일씩 돌린다: `firebase emulators:exec --only auth,firestore --project demo-newsroom "pnpm exec tsx scripts/seed-emulator.ts && pnpm exec playwright test <파일>"`(Java 21: `JAVA_HOME=$(brew --prefix openjdk@21)/libexec/openjdk.jdk/Contents/Home`).
 - 색 값: 바탕 `#F7F7F8`, 패널 `#FFFFFF`, hover `#F4F4F5`, 선 `#E4E4E7`, 컨트롤 테두리 `#8A8A93`, 글자 `#18181B`, 보조 글자 `#52525B`, 포커스 `#4285F4`, 오류 `#A4231A`. 선 색(`#E4E4E7`)은 컨트롤 테두리에 쓰지 않는다.
 - 글자: 화면 제목 24/32 700, 패널 제목 18/26 600, 소구역 15/24 600, 본문 15/24 400, 라벨 14/20 500, 도움말 13/20 400 보조색. 글꼴은 Pretendard 하나, 제호만 Noto Serif KR. 숫자는 `tabular-nums`.
 - 모서리: 입력·버튼 6px, 패널·대화상자·팝오버 8px, 태그 4px. 그림자는 팝오버·메뉴·대화상자·아래 고정 바에만.
