@@ -1,7 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, vi } from 'vitest';
-import { fetchSharedAlbum, isAlbumLink } from './shared-album.server';
+import {
+  AlbumFetchError,
+  AlbumNotPhotoError,
+  fetchAlbumPhoto,
+  fetchSharedAlbum,
+  isAlbumLink,
+} from './shared-album.server';
 
 const html = readFileSync(join(__dirname, '../model/__fixtures__/shared-album.html'), 'utf8');
 const SHORT = 'https://photos.app.goo.gl/FakeShortLink';
@@ -19,6 +25,10 @@ test('isAlbumLink는 https 짧은 링크와 공유 페이지만 받는다', () =
   expect(isAlbumLink('https://photos.google.com/u/0/share/FAKE-ALBUM')).toBe(false);
   expect(isAlbumLink('https://photos.google.com/album/FAKE')).toBe(false);
   expect(isAlbumLink('not a url')).toBe(false);
+  expect(isAlbumLink('https://photos.google.com.evil/share/x')).toBe(false);
+  expect(isAlbumLink('https://photos.google.com:8443/share/x')).toBe(false);
+  expect(isAlbumLink('https://user@photos.google.com/share/x')).toBe(false);
+  expect(isAlbumLink('https://user:pw@photos.app.goo.gl/x')).toBe(false);
 });
 
 test('짧은 링크의 리다이렉트를 따라가 공유 페이지를 읽는다', async () => {
@@ -60,6 +70,9 @@ test('공유 페이지 밖으로 가는 리다이렉트는 거부한다', async 
     'https://example.com/share/x',
     'https://photos.google.com/u/0/share/x',
     'http://photos.google.com/share/x',
+    'https://photos.google.com.evil/share/x',
+    'https://photos.google.com:8443/share/x',
+    'https://user@photos.google.com/share/x',
   ]) {
     const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValueOnce(redirect(location));
     await expect(fetchSharedAlbum(SHORT, { fetch })).rejects.toThrow();
@@ -90,4 +103,67 @@ test('5MB를 넘는 공유 페이지는 거부한다', async () => {
       new Response(html, { headers: { 'Content-Length': String(6 * 1024 * 1024) } }),
     );
   await expect(fetchSharedAlbum(SHARE, { fetch: declared })).rejects.toThrow();
+});
+
+test('Location이 없는 리다이렉트는 바로 거부한다', async () => {
+  for (const res of [
+    () => new Response(null, { status: 302 }),
+    () => new Response(null, { status: 302, headers: { Location: '' } }),
+  ]) {
+    const fetch = vi.fn<typeof globalThis.fetch>().mockImplementation(async () => res());
+    await expect(fetchSharedAlbum(SHARE, { fetch })).rejects.toThrow(AlbumFetchError);
+    expect(fetch).toHaveBeenCalledTimes(1);
+  }
+});
+
+const PHOTO = 'https://lh3.googleusercontent.com/pw/FAKE1=w1080-h1350-c';
+const jpeg = (body: BodyInit, type = 'image/jpeg') =>
+  new Response(body, { headers: { 'Content-Type': type } });
+
+test('사진 주소에서 JPEG 바이트를 받는다', async () => {
+  const timeout = vi.spyOn(AbortSignal, 'timeout');
+  const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(jpeg(new Uint8Array([1, 2, 3])));
+  expect([...(await fetchAlbumPhoto(PHOTO, { fetch }))]).toEqual([1, 2, 3]);
+  expect(fetch.mock.calls[0][0]).toBe(PHOTO);
+  expect(fetch.mock.calls[0][1]?.redirect).toBe('error');
+  expect(timeout).toHaveBeenCalledWith(10_000);
+  timeout.mockRestore();
+});
+
+test('사진 호스트가 아니면 요청하지 않는다', async () => {
+  for (const url of [
+    'https://lh3.googleusercontent.com.evil/x',
+    'http://lh3.googleusercontent.com/x',
+    'https://lh4.googleusercontent.com/x',
+    'https://user@lh3.googleusercontent.com/x',
+    'https://lh3.googleusercontent.com:8443/x',
+    'not a url',
+  ]) {
+    const fetch = vi.fn<typeof globalThis.fetch>();
+    await expect(fetchAlbumPhoto(url, { fetch })).rejects.toThrow(AlbumFetchError);
+    expect(fetch).not.toHaveBeenCalled();
+  }
+});
+
+test('JPEG가 아닌 응답은 AlbumNotPhotoError다', async () => {
+  for (const type of ['image/png', 'video/mp4', 'text/html']) {
+    const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(jpeg('x', type));
+    await expect(fetchAlbumPhoto(PHOTO, { fetch })).rejects.toThrow(AlbumNotPhotoError);
+  }
+  const ok = vi.fn<typeof globalThis.fetch>().mockResolvedValue(jpeg('x', 'image/jpeg; q=1'));
+  await expect(fetchAlbumPhoto(PHOTO, { fetch: ok })).resolves.toBeInstanceOf(Uint8Array);
+});
+
+test('성공이 아니거나 2MB를 넘는 사진은 거부한다', async () => {
+  const cases = [
+    new Response('', { status: 404 }),
+    jpeg(new Uint8Array(2 * 1024 * 1024 + 1)),
+    new Response('x', {
+      headers: { 'Content-Type': 'image/jpeg', 'Content-Length': String(3 * 1024 * 1024) },
+    }),
+  ];
+  for (const res of cases) {
+    const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(res);
+    await expect(fetchAlbumPhoto(PHOTO, { fetch })).rejects.toThrow(AlbumFetchError);
+  }
 });
