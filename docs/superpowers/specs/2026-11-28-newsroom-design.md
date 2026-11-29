@@ -180,14 +180,14 @@ GDG 부산 운영진(6명)이 쓰는 내부 도구다. 두 가지 일을 한 서
 
 ## 9. 제약
 
-1. 저장소가 public이다. 실제 회의록, 운영 정보, 비밀값을 커밋하지 않는다. 비밀값은 Vercel 환경 변수와 GitHub Actions secret에 둔다.
-2. 무료 플랜 안에서 운영한다.
+1. 저장소가 public이다. 실제 회의록, 운영 정보, 비밀값을 커밋하지 않는다. 비밀값은 실행 환경에 따라 Vercel 환경 변수, GitHub Actions secret, Firebase 함수용 Secret Manager에 둔다.
+2. 무료 사용량을 우선하고 Firebase 예약 함수의 배포에는 결제 연결이 필요하다.
    - Vercel Hobby: 비상업 용도, 함수 최대 300초, Cron은 작업당 하루 1번.
-   - Firebase Spark: 결제 수단 없이 쓴다. Cloud Functions는 쓰지 않는다.
+   - Firebase 예약 발행을 운영에 적용하려면 Blaze 플랜이 필요하다. 운영 결제 연결과 배포는 별도 승인 후 진행한다.
    - GitHub Actions: public 저장소라 무료다.
 3. Instagram과 Threads 자동 게시는 Meta API 권한이 필요하다(8.6.1). Meta 개발자 앱과 토큰은 개발 담당이 GDG 공용 계정으로 한 번 설정했다(2026-11-28). 운영진은 연결 작업을 하지 않는다.
 4. Instagram 게시 API는 이미지를 공개 URL로 받는다. 카드 이미지를 공개 URL로 내보낼 방법이 필요하다.
-5. Firebase Spark에서 Cloud Storage를 쓸 수 있는지는 미확인이다.
+5. 카드 이미지는 Vercel에서 제공한다.
 
 ## 10. 접근 방식
 

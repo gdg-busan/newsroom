@@ -13,7 +13,7 @@
 ## Global Constraints
 
 - 저장소는 public이다. 실제 회의록·운영 정보·비밀값을 커밋하지 않는다. 비밀값은 `.env.local`(gitignore), Vercel 환경 변수, GitHub Actions secret에 둔다. `.env.example`에는 키 이름만 둔다.
-- 무료 플랜 안에서 운영한다. Firebase는 Spark 플랜이고 Cloud Functions·Cloud Storage를 쓰지 않는다. Vercel Hobby 함수는 최대 300초다.
+- 무료 사용량을 우선한다. 기존 Spark 환경은 Task 34를 운영에 적용할 때 Blaze 플랜으로 전환한다. Firebase 예약 함수를 사용하고 Cloud Storage는 쓰지 않는다. Vercel Hobby 함수는 최대 300초다.
 - Claude 모델은 `claude-opus-5-5`다. 글 생성은 `output_config.effort: "high"`, 회의 정리는 `"medium"`이다. 거부 대응으로 `fallbacks: "default"`(beta `server-side-fallback-2026-07-01`)를 켠다. `stop_reason`이 `"refusal"`이면 내용을 읽지 않는다.
 - 비용 단가는 Opus 5.5 입력 $4/MTok, 출력 $20/MTok이다. 월 한도 기본값은 $100이다.
 - 날짜와 주 경계는 `Asia/Seoul` 기준이고 `@date-fns/tz`로 계산한다. 저장 형식은 날짜 `YYYY-MM-DD`, 시각 ISO 8601이다.
