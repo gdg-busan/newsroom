@@ -1,6 +1,7 @@
 import type { Survey, SurveyColumn, SurveyThemes } from './schema';
 
-const SENSITIVE_HEADER = /이메일|email|성함|이름|연락처|전화|phone|번호/i;
+const SENSITIVE_HEADER =
+  /이메일|email|성함|이름|연락처|전화|phone|번호|name|닉네임|소속|github|kakao|카카오|instagram|인스타/i;
 const EMAIL = /[^\s@]+@[^\s@]+\.[^\s@]+/;
 const PHONE = /01[016789]-?\d{3,4}-?\d{4}/;
 
@@ -23,7 +24,10 @@ export function columnDigest(header: string, values: string[]) {
   return {
     header,
     count: filled.length,
-    ...(distinct.length <= 10 ? { distinct } : {}),
+    // 값이 모두 다르면(2개 이상) 식별자일 수 있어 원문을 보내지 않는다.
+    ...(distinct.length <= 10 && !(filled.length >= 2 && distinct.length === filled.length)
+      ? { distinct }
+      : {}),
     avgLength,
   };
 }
@@ -46,7 +50,11 @@ export function normalizeResponses(
       if (col.kind === 'scale') {
         const score = col.scale?.[v];
         if (score !== undefined) out[String(i)] = score;
-      } else out[String(i)] = v;
+      } else {
+        // 답변 속 이메일·전화번호는 저장하지 않는다.
+        const clean = stripContacts(v).trim();
+        if (clean) out[String(i)] = clean;
+      }
     });
     return out;
   });

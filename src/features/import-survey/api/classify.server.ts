@@ -105,7 +105,14 @@ export async function classifySurvey(
         category: a.category,
         ...(opsLabel ? { opsLabel } : {}),
         ...(a.kind === 'scale' && a.scaleMap
-          ? { scale: Object.fromEntries(a.scaleMap.map((m) => [m.value, m.score])) }
+          ? {
+              // 점수는 1~5 정수만 받는다. 모두 걸러지면 빈 scale로 두어 검토 표에서 고치게 한다.
+              scale: Object.fromEntries(
+                a.scaleMap
+                  .filter((m) => Number.isInteger(m.score) && m.score >= 1 && m.score <= 5)
+                  .map((m) => [m.value, m.score]),
+              ),
+            }
           : {}),
         ...(a.positiveValues ? { positiveValues: a.positiveValues } : {}),
       };

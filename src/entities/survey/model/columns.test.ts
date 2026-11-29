@@ -30,8 +30,29 @@ test('제목이 무해해도 값의 절반 이상이 이메일·전화 형식이
 test('columnDigest는 값 종류가 11개면 distinct를 뺀다', () => {
   const many = Array.from({ length: 11 }, (_, i) => `v${i}`);
   expect(columnDigest('h', many).distinct).toBeUndefined();
-  expect(columnDigest('h', many.slice(0, 10)).distinct).toHaveLength(10);
+  const repeated = [...many.slice(0, 5), ...many.slice(0, 5)];
+  expect(columnDigest('h', repeated).distinct).toHaveLength(5);
   expect(columnDigest('h', ['가나', '', '가나다'])).toMatchObject({ count: 2, avgLength: 3 });
+});
+
+test('columnDigest는 값이 모두 다르면 distinct를 뺀다', () => {
+  expect(columnDigest('h', ['가', '나', '다']).distinct).toBeUndefined();
+  expect(columnDigest('h', ['가']).distinct).toEqual(['가']);
+});
+
+test('닉네임·소속·SNS 제목 열도 강제로 제외한다', () => {
+  for (const h of ['닉네임', '소속', 'GitHub 아이디', '카카오톡 ID', 'Instagram', '인스타', 'Name'])
+    expect(forcedExclude(h, [])).toBe(true);
+});
+
+test('normalizeResponses는 답변 속 연락처를 지운다', () => {
+  const cols: SurveyColumn[] = [{ header: '의견', kind: 'text', category: 'good' }];
+  const out = normalizeResponses(
+    [['자료는 p9@example.test 와 010-1234-5678 로'], ['010-1234-5678']],
+    cols,
+  );
+  expect(JSON.stringify(out)).not.toMatch(/p9@|010-1234/);
+  expect(out[1]).toEqual({});
 });
 
 test('opsLabelOf는 대괄호 안을 돌려준다', () => {

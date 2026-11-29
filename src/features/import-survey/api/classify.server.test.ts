@@ -108,3 +108,56 @@ test('토큰이 철회되면 reauth로 표시하고 연결 오류로 던진다',
   );
   expect(s.store.get('system/google')?.status).toBe('reauth');
 });
+
+test('닉네임·값이 모두 다른 열의 값은 Claude 요청에 없다', async () => {
+  const rows = [
+    ['타임스탬프', '닉네임', '발표자 이름은?', '전반 만족도', '참가 경로'],
+    ['t1', 'dokkaebi', 'kim-fake', '5', '지인'],
+    ['t2', 'nuri', 'lee-fake', '4', '지인'],
+    ['t3', 'bada', 'park-fake', '5', '검색'],
+  ];
+  const s = setup({
+    rows,
+    answer: () => ({
+      columns: [
+        {
+          index: 3,
+          kind: 'scale',
+          category: 'overall',
+          scaleMap: [
+            { value: '5', score: 9 },
+            { value: '4', score: 4 },
+          ],
+          positiveValues: null,
+        },
+        { index: 4, kind: 'choice', category: 'other', scaleMap: null, positiveValues: null },
+      ],
+    }),
+  });
+  const out = await classifySurvey(s.deps, 'e1', SHEET_URL);
+  for (const v of ['dokkaebi', 'nuri', 'bada', 'kim-fake', 'lee-fake', 'park-fake'])
+    expect(s.prompts[0]).not.toContain(v);
+  expect(out.columns[3].scale).toEqual({ '4': 4 }); // 범위 밖 점수는 버린다
+});
+
+test('유효한 점수가 하나도 없으면 빈 scale로 둔다', async () => {
+  const s = setup({
+    answer: () => ({
+      columns: [
+        {
+          index: 2,
+          kind: 'scale',
+          category: 'overall',
+          scaleMap: [
+            { value: '5', score: 0 },
+            { value: '4', score: 2.5 },
+          ],
+          positiveValues: null,
+        },
+        { index: 3, kind: 'text', category: 'good', scaleMap: null, positiveValues: null },
+      ],
+    }),
+  });
+  const out = await classifySurvey(s.deps, 'e1', SHEET_URL);
+  expect(out.columns[2]).toMatchObject({ kind: 'scale', scale: {} });
+});

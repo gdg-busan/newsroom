@@ -30,7 +30,7 @@ export function surveyErrorResponse(e: unknown, fallback: string): Response {
   if (e instanceof SurveyHeaderMismatchError)
     return fail(409, '시트의 문항이 바뀌었습니다. 다시 가져와 주세요.');
   if (e instanceof SurveyTooLargeError) return fail(409, '응답이 너무 많아 저장할 수 없습니다.');
-  if (e instanceof BudgetExceededError) return fail(409, '이번 달 Claude 사용 한도에 도달했습니다');
+  if (e instanceof BudgetExceededError) return fail(429, '이번 달 Claude 사용 한도에 도달했습니다');
   if (e instanceof EventNotFoundError) return fail(404, '행사를 찾을 수 없습니다');
   if (e instanceof SurveyNotFoundError) return fail(404, '가져온 설문이 없습니다');
   if (

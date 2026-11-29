@@ -60,3 +60,19 @@ test('Claude 요약이 실패해도 저장은 성공하고 themes는 null', asyn
   expect(out).toEqual({ responseCount: 2 });
   expect(s.store.get('surveys/e1')?.themes).toBeNull();
 });
+
+test('주관식 답변 속 연락처는 저장하지 않고 요약 요청에도 없다', async () => {
+  const rows = [
+    HEADER,
+    ['t1', 'p1@example.test', '5', '자료는 p9@example.test 와 010-1234-5678 로 주세요'],
+    ['t2', 'p2@example.test', '4', '발표가 좋았습니다'],
+    ['t3', 'p3@example.test', '5', '간식이 맛있었습니다'],
+  ];
+  const s = setup({ docs: base, rows, answer: () => themes });
+  await saveSurvey(s.deps, 'e1', input());
+  const doc = JSON.stringify(s.store.get('surveys/e1'));
+  expect(doc).not.toMatch(/p9@example|010-1234/);
+  expect(s.prompts).toHaveLength(1);
+  expect(s.prompts[0]).not.toMatch(/p9@example|010-1234/);
+  expect(s.prompts[0]).toContain('발표가 좋았습니다');
+});

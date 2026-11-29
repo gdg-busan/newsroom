@@ -101,7 +101,7 @@ test('오류 상태와 문구', async () => {
       '시트를 열 수 없습니다. contact.gdgbusan@gmail.com에 보기 권한이 있는지 확인해 주세요.',
     ],
     [new SheetFormatError(), 409, '설문 응답 탭(첫 칸이 「타임스탬프」)을 찾지 못했습니다.'],
-    [new BudgetExceededError('rt-secret'), 409, '이번 달 Claude 사용 한도에 도달했습니다'],
+    [new BudgetExceededError('rt-secret'), 429, '이번 달 Claude 사용 한도에 도달했습니다'],
   ];
   for (const [err, status, msg] of cases) {
     mocks.classifySurvey.mockRejectedValueOnce(err);
