@@ -59,3 +59,24 @@ test('행사 날짜를 바꾸면 승인 글이 재확인 필요가 되고, 다�
     'https://www.instagram.com/p/e2eExample/',
   );
 });
+
+test('390px 「편집」 탭에서 아래 「승인하기」를 누르면 「승인」 탭의 예약 일시로 간다', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await loginAs(page, SEED.operator);
+  await expect(page).toHaveURL(/\/$/);
+  await page.goto(`/posts/${SEED.draftPostId}`);
+  await expect(page.getByRole('tab', { name: '편집' })).toHaveAttribute('aria-selected', 'true');
+  const goApprove = page.getByRole('button', { name: '승인하기' });
+  await expect(goApprove).toBeVisible();
+  await goApprove.click();
+  await expect(page.getByRole('tab', { name: '승인' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByLabel('예약 일시')).toBeFocused();
+  await expect(goApprove).toBeHidden();
+  // 「승인」 탭에서는 승인·반려가 아래에 고정된다.
+  await expect(page.getByRole('button', { name: '반려' })).toBeInViewport();
+  // 운영진 메모 제목을 누르면 입력으로 간다.
+  await page.getByText('운영진 메모 (선택)').click();
+  await expect(page.getByRole('textbox', { name: '운영진 메모 (선택)' })).toBeFocused();
+});

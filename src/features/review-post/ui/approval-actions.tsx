@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { Post, PostAction } from '@/entities/post';
 import { seoulDate, seoulDateTimeToIso, seoulTime } from '@/shared/lib/date';
 import { cn } from '@/shared/lib/utils';
@@ -9,6 +9,14 @@ import { ErrorText } from '@/shared/ui/error-text';
 import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
 import { POST_ISSUES_ID } from './post-checks';
+
+/** 예약 일시 입력과 승인·반려 버튼 줄의 id. 다른 곳에서 이리로 포커스를 옮길 때 쓴다. */
+export const APPROVAL_WHEN_ID = 'post-when';
+export const APPROVAL_ACTIONS_ID = 'approval-actions';
+
+/** 이 상태에서 승인·승인 취소·반려 버튼 줄을 그리는지. */
+export const hasApprovalActions = (status: Post['status']) =>
+  status !== 'posted' && status !== 'generating' && status !== 'rejected';
 
 type Props = {
   post: Post;
@@ -32,12 +40,14 @@ export function ApprovalActions({
   const initial = post.scheduledAt ?? post.desiredAt;
   const [when, setWhen] = useState(initial ? `${seoulDate(initial)}T${seoulTime(initial)}` : '');
   const [error, setError] = useState('');
+  const whenRef = useRef<HTMLInputElement>(null);
   const [mode, setMode] = useState<'manual' | 'auto'>('manual');
   const publishMode = autoPublishReady ? mode : 'manual';
   const { status } = post;
   const canApprove = status === 'draft' || status === 'needsRecheck';
   const blocked = post.issues.length > 0;
-  const canReject = status !== 'posted' && status !== 'generating' && status !== 'rejected';
+  // 반려는 버튼 줄이 있는 모든 상태에서 보인다.
+  const canReject = hasApprovalActions(status);
 
   async function run(action: PostAction) {
     setError('');
@@ -50,7 +60,12 @@ export function ApprovalActions({
 
   function approve() {
     if (blocked) return;
-    if (!when) return setError('예약 일시를 입력해 주세요');
+    if (!when) {
+      setError('예약 일시를 입력해 주세요');
+      // 좁은 화면의 아래 고정 바에 가리지 않게 입력으로 옮긴다(scroll-padding이 바 높이만큼 띄운다).
+      whenRef.current?.focus();
+      return;
+    }
     const [date, time] = when.split('T');
     void run({
       type: 'approve',
@@ -63,9 +78,10 @@ export function ApprovalActions({
     <div className="grid gap-2.5">
       {canApprove && (
         <>
-          <Label htmlFor="post-when">예약 일시</Label>
+          <Label htmlFor={APPROVAL_WHEN_ID}>예약 일시</Label>
           <Input
-            id="post-when"
+            ref={whenRef}
+            id={APPROVAL_WHEN_ID}
             type="datetime-local"
             value={when}
             onChange={(e) => setWhen(e.target.value)}
@@ -105,8 +121,8 @@ export function ApprovalActions({
         </>
       )}
       {/* 누를 버튼이 없으면 빈 고정 바가 남지 않게 줄을 그리지 않는다. */}
-      {(canApprove || status === 'approved' || canReject) && (
-        <div className={cn('flex flex-wrap gap-2', actionsClassName)}>
+      {hasApprovalActions(status) && (
+        <div id={APPROVAL_ACTIONS_ID} className={cn('flex flex-wrap gap-2', actionsClassName)}>
           {canApprove && (
             <Button
               type="button"

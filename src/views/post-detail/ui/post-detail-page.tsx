@@ -3,6 +3,7 @@
 import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useState } from 'react';
+import { flushSync } from 'react-dom';
 import { type Event, subscribeEvent } from '@/entities/event';
 import {
   deletedEventLabel,
@@ -19,8 +20,11 @@ import { effectiveLimits, getSettings } from '@/entities/settings';
 import { useRegeneratePost, useRequestGeneration } from '@/features/generate-post';
 import { useMetaConnection } from '@/features/manage-settings';
 import {
+  APPROVAL_ACTIONS_ID,
+  APPROVAL_WHEN_ID,
   ApprovalActions,
   applyPostAction,
+  hasApprovalActions,
   PostChecks,
   PostEditor,
   PublishRecord,
@@ -31,10 +35,12 @@ import { RevisePanel } from '@/features/revise-post';
 import { seoulDate, seoulTime } from '@/shared/lib/date';
 import { canAutoPublish } from '@/shared/lib/meta';
 import { useFirestoreQuery } from '@/shared/lib/query';
+import { Button } from '@/shared/ui/button';
 import { EmptyState } from '@/shared/ui/empty-state';
 import { ErrorState } from '@/shared/ui/error-state';
 import { ErrorText } from '@/shared/ui/error-text';
 import { EVENT_TONES, NEWS_COLOR } from '@/shared/ui/event-color';
+import { Label } from '@/shared/ui/label';
 import { Panel } from '@/shared/ui/panel';
 import { Skeleton } from '@/shared/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs';
@@ -84,6 +90,7 @@ function PostDetail({ post, cardUrls }: { post: Post; cardUrls: string[] }) {
   const meta = useMetaConnection();
   const [memo, setMemo] = useState(post.operatorMemo);
   const { notice, copy } = useCopyNotice();
+  const [tab, setTab] = useState('edit');
 
   const isEvent = post.kind === 'event';
   const eventTitle =
@@ -118,8 +125,21 @@ function PostDetail({ post, cardUrls }: { post: Post; cardUrls: string[] }) {
       : request.isError
         ? { error: request.error.message }
         : 'idle';
-  // 넓은 화면에서는 탭 없이 모든 탭 내용을 두 열로 보인다. 좁은 화면에서는 고른 탭만 보인다.
-  const tabPanel = 'grid min-w-0 content-start gap-6 data-[state=inactive]:hidden';
+  // 넓은 화면에서는 탭 없이 모든 탭 내용을 두 열로 보인다. 좁은 화면에서는 고른 탭만 보이고,
+  // 아래 고정 바에 가리지 않게 아래 여백을 둔다.
+  const tabPanel = 'grid min-w-0 content-start gap-6 max-lg:pb-24 data-[state=inactive]:hidden';
+  // 좁은 화면의 아래 고정 바. 넓은 화면에서는 승인 패널이 늘 보이므로 쓰지 않는다.
+  const bottomBar =
+    'max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-40 max-lg:flex-nowrap max-lg:border-t max-lg:border-line max-lg:bg-sheet max-lg:px-4 max-lg:pt-3 max-lg:pb-[max(12px,env(safe-area-inset-bottom))] max-lg:shadow-[0_-4px_12px_rgba(24,24,27,0.06)] max-lg:[&>button]:h-11 max-lg:[&>button]:flex-1';
+  const showApproval = hasApprovalActions(post.status);
+  function goToApproval() {
+    // 탭을 먼저 그려야 숨어 있던 입력에 포커스를 옮길 수 있다.
+    flushSync(() => setTab('approve'));
+    const target =
+      document.getElementById(APPROVAL_WHEN_ID) ??
+      document.getElementById(APPROVAL_ACTIONS_ID)?.querySelector('button');
+    target?.focus();
+  }
 
   return (
     <div className="grid gap-6">
@@ -146,7 +166,8 @@ function PostDetail({ post, cardUrls }: { post: Post; cardUrls: string[] }) {
       </div>
 
       <Tabs
-        defaultValue="edit"
+        value={tab}
+        onValueChange={setTab}
         className="lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start lg:gap-8"
       >
         <TabsList className="lg:hidden">
@@ -196,7 +217,7 @@ function PostDetail({ post, cardUrls }: { post: Post; cardUrls: string[] }) {
         <TabsContent
           value="approve"
           forceMount
-          className={`${tabPanel} max-lg:pb-24 lg:sticky lg:top-4 lg:data-[state=inactive]:grid`}
+          className={`${tabPanel} lg:sticky lg:top-4 lg:data-[state=inactive]:grid`}
         >
           <Panel title="승인">
             <div className="grid gap-5">
@@ -210,19 +231,24 @@ function PostDetail({ post, cardUrls }: { post: Post; cardUrls: string[] }) {
                 onAction={act}
                 autoPublishReady={canAutoPublish(meta.data, new Date())}
                 // 좁은 화면에서는 승인·반려 버튼 줄을 화면 아래에 고정한다.
-                actionsClassName="max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-40 max-lg:flex-nowrap max-lg:border-t max-lg:border-line max-lg:bg-sheet max-lg:px-4 max-lg:pt-3 max-lg:pb-[max(12px,env(safe-area-inset-bottom))] max-lg:shadow-[0_-4px_12px_rgba(24,24,27,0.06)] max-lg:[&>button]:h-11 max-lg:[&>button]:flex-1"
+                actionsClassName={bottomBar}
               />
             </div>
           </Panel>
 
-          <Panel title="운영진 메모 (선택)" titleId="sec-memo">
+          <Panel
+            title={
+              <Label htmlFor="post-memo" className="text-lg leading-[26px] font-semibold">
+                운영진 메모 (선택)
+              </Label>
+            }
+          >
             <div className="grid gap-1.5">
               <Textarea
                 id="post-memo"
                 rows={3}
                 value={memo}
                 readOnly={!editable}
-                aria-labelledby="sec-memo"
                 aria-describedby="memo-help"
                 onChange={(e) => setMemo(e.target.value)}
               />
@@ -256,6 +282,15 @@ function PostDetail({ post, cardUrls }: { post: Post; cardUrls: string[] }) {
           </Panel>
         </TabsContent>
       </Tabs>
+
+      {/* 「미리보기」「편집」 탭에서도 승인으로 바로 간다. 「승인」 탭에서는 승인·반려 줄이 이 자리에 붙는다. */}
+      {showApproval && tab !== 'approve' && (
+        <div className={`flex lg:hidden ${bottomBar}`}>
+          <Button type="button" onClick={goToApproval}>
+            승인하기
+          </Button>
+        </div>
+      )}
     </div>
   );
 }

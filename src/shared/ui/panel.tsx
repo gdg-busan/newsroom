@@ -10,7 +10,8 @@ export function Panel({
   children,
   className,
 }: {
-  title: string;
+  /** 보통 글자. 입력 하나를 이름 짓는 패널이면 `Label`을 넣어 제목을 누르면 입력으로 가게 한다. */
+  title: React.ReactNode;
   titleId?: string;
   description?: string;
   actions?: React.ReactNode;

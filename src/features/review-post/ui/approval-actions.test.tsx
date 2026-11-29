@@ -2,7 +2,7 @@ import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, test, vi } from 'vitest';
 import { makePost } from '@/entities/post';
-import { ApprovalActions } from './approval-actions';
+import { ApprovalActions, hasApprovalActions } from './approval-actions';
 import { PostChecks } from './post-checks';
 
 afterEach(cleanup);
@@ -44,6 +44,8 @@ test('예약 일시가 없으면 승인하지 않고 알린다', async () => {
   await user.click(screen.getByRole('button', { name: '승인' }));
   expect(onAction).not.toHaveBeenCalled();
   expect(screen.getByRole('alert')).toHaveTextContent('예약 일시를 입력해 주세요');
+  // 좁은 화면의 아래 고정 바에 가리지 않게 입력으로 옮겨 화면에 보이게 한다.
+  expect(screen.getByLabelText('예약 일시')).toHaveFocus();
 });
 
 test('자동 발행은 Meta 연결 전까지 고를 수 없고 이유를 연결한다', () => {
@@ -104,4 +106,13 @@ test('예약이 없으면 「새 글」의 희망 시각을 예약 일시에 채
     />,
   );
   expect(screen.getByLabelText('예약 일시')).toHaveValue('2026-12-04T19:30');
+});
+
+test('hasApprovalActions는 버튼 줄을 그리는 상태에서만 참이다', () => {
+  expect(hasApprovalActions('draft')).toBe(true);
+  expect(hasApprovalActions('approved')).toBe(true);
+  expect(hasApprovalActions('failed')).toBe(true);
+  expect(hasApprovalActions('rejected')).toBe(false);
+  expect(hasApprovalActions('generating')).toBe(false);
+  expect(hasApprovalActions('posted')).toBe(false);
 });
