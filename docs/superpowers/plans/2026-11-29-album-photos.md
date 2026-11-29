@@ -41,9 +41,9 @@
 - Produces:
   - `type AlbumPhoto = { id: string; baseUrl: string; width: number; height: number }`
   - `class AlbumParseError extends Error`
-  - `parseSharedAlbum(html: string): { photos: AlbumPhoto[]; hasMore: boolean }` — `AF_initDataCallback` `ds:1`의 `[1]`(항목), 항목 `[0]` id, `[1][0..2]` baseUrl·width·height, `[2]` 다음 페이지 토큰(비어 있지 않으면 `hasMore: true`). 못 찾으면 `AlbumParseError`. 「비공식 구조, 2026-11-29 실측」 주석.
+  - `parseSharedAlbum(html: string): { photos: AlbumPhoto[]; hasMore: boolean; skipped: number }` (사진 모양이 아닌 항목은 건너뛰고 센다. 2026-11-29 Task 1 검토 반영) — `AF_initDataCallback` `ds:1`의 `[1]`(항목), 항목 `[0]` id, `[1][0..2]` baseUrl·width·height, `[2]` 다음 페이지 토큰(비어 있지 않으면 `hasMore: true`). 못 찾으면 `AlbumParseError`. 「비공식 구조, 2026-11-29 실측」 주석.
   - `isAlbumLink(url: string): boolean`
-  - `fetchSharedAlbum(albumUrl: string, deps?: { fetch?: typeof fetch }): Promise<{ photos: AlbumPhoto[]; hasMore: boolean }>` — 짧은 링크는 `redirect: 'manual'`로 따라가며 `User-Agent: curl/8`(실측: 브라우저 UA는 JS 중간 페이지를 받는다)을 보낸다. 공유 페이지는 `Accept-Language: ko`로 받는다.
+  - `fetchSharedAlbum(albumUrl: string, deps?: { fetch?: typeof fetch }): Promise<{ photos: AlbumPhoto[]; hasMore: boolean; skipped: number }>` — 짧은 링크는 `redirect: 'manual'`로 따라가며 `User-Agent: curl/8`(실측: 브라우저 UA는 JS 중간 페이지를 받는다)을 보낸다. 공유 페이지는 `Accept-Language: ko`로 받는다.
   - `googlePhotosOrigin(kind: 'link' | 'share' | 'image'): string`(env.server) — 평소 고정 주소, 에뮬레이터에서만 `GOOGLE_PHOTOS_TEST_ORIGIN`.
 
 - [ ] **Step 1: 실패 테스트** — 파서: 가짜 축소본에서 사진 3개와 `hasMore: false`; 토큰이 있는 축소본은 `hasMore: true`; `ds:1`이 없거나 모양이 다르면 `AlbumParseError`. `isAlbumLink`: 두 호스트 통과, `http://`·다른 호스트·`photos.google.com/u/0/` 거부. `fetchSharedAlbum`: 302 → 302 → 200 따라감; `photos.google.com/share/` 밖으로 가면 거부; 4번째 리다이렉트 거부; 5MB 넘으면 거부; 제한 시간 신호(`AbortSignal.timeout`)를 넘김. env: 에뮬레이터가 아니면 override 무시.
@@ -77,14 +77,14 @@
 
 **Interfaces:**
 - Consumes: Task 2 라우트, 기존 `compressPhoto`, `uploadPhoto`, `getIdTokenOrThrow`, `Dialog`(`src/shared/ui/dialog.tsx`), `MAX_PHOTOS_PER_EVENT`.
-- Produces: `AlbumPicker({ eventId, hasAlbum, room, onImport }: { eventId: string; hasAlbum: boolean; room: number; onImport: (files: File[]) => Promise<void> })`. `ReviewPhotoGrid`는 `upload(files)`를 `onImport`로 넘기고, `hasAlbum`은 행사의 `review.albumUrl`로 정한다(그리드가 이미 그 값을 받지 않으면 위젯에서 prop으로 넘긴다).
+- Produces: `AlbumPicker({ eventId, hasAlbum, room, onImport, onImportingChange }: { eventId: string; hasAlbum: boolean; room: number; onImport: (files: File[]) => Promise<void>; onImportingChange?: (importing: boolean) => void })`. 가져오는 동안 그리드의 「사진 올리기」를 막고, 올리는 동안 「앨범에서 고르기」를 막는다(Task 3 검토 반영). 두 라우트는 `maxDuration = 60`이다. `ReviewPhotoGrid`는 `upload(files)`를 `onImport`로 넘기고, `hasAlbum`은 행사의 `review.albumUrl`로 정한다(그리드가 이미 그 값을 받지 않으면 위젯에서 prop으로 넘긴다).
 
 문구(그대로 쓴다):
 - 버튼 「앨범에서 고르기」(outline). 앨범 링크가 없으면 막힌 상태(`aria-disabled`)와 도움말 「「구글 포토 앨범 링크」를 저장하면 쓸 수 있습니다.」
 - 대화상자 제목 「앨범에서 고르기」, 설명 「행사 앨범의 사진입니다. {room}장까지 고를 수 있습니다.」
 - 불러오는 중 「앨범을 불러오는 중입니다」, 빈 앨범 「앨범에 사진이 없습니다.」, `hasMore` 「앨범의 처음 {n}장만 보입니다. 나머지는 「사진 올리기」를 써 주세요.」
 - 읽기 실패 「앨범을 읽지 못했습니다. 앨범이 링크 공유로 열려 있는지 확인하고, 안 되면 「사진 올리기」를 써 주세요.」
-- 버튼 「가져오기」(primary, 고른 수 0이면 막힘)·「취소」. 진행 「{i}/{n}장 가져오는 중」. 건너뜀 「{k}장은 사진이 아니어서 건너뛰었습니다.」. 결과는 기존 「사진 {done}장을 올렸습니다.」를 그대로 쓴다.
+- 버튼 「가져오기」(primary, 고른 수 0이면 막힘)·「취소」. 진행 「{i}/{n}장 가져오는 중」. 건너뜀 「{k}장은 사진이 아니어서 건너뛰었습니다.」, 받기 실패 「{k}장은 받지 못했습니다. 다시 시도해 주세요.」(구현 중 더함). 결과는 기존 「사진 {done}장을 올렸습니다.」를 그대로 쓴다.
 - 사진 칸은 체크 가능한 버튼(`aria-pressed`)이고 이름은 sr-only 「사진 {i}」. 남은 자리를 채우면 나머지는 막힌다.
 
 - [ ] **Step 1: 실패 테스트** (`album-picker.test.tsx`) — 링크 없으면 막힘+도움말; 목록 표시; Review Focus 4: `room=2`에서 세 번째 선택 불가; 「가져오기」 → 각 id로 라우트 호출 → `onImport`에 JPEG `File` 배열; 415 응답은 건너뛰고 건너뜀 문구; `album_unreadable` → 읽기 실패 문구; `hasMore` 문구.
