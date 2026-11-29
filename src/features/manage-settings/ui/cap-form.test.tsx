@@ -5,7 +5,7 @@ import { CapForm } from './cap-form';
 
 afterEach(cleanup);
 
-const byKind = { extract: 1.5, eventPost: 2, news: 0, revise: 0.25 };
+const byKind = { extract: 1.5, eventPost: 2, news: 0, revise: 0.25, survey: 0.5 };
 
 test('이번 달 금액과 작업 종류별 합계를 표로 보인다', () => {
   render(<CapForm capUsd={100} spentUsd={3.75} byKind={byKind} onSave={vi.fn()} />);

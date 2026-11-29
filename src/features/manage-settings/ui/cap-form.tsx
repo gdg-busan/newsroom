@@ -15,6 +15,7 @@ export const USAGE_KIND_LABELS: Record<UsageKind, string> = {
   eventPost: '행사 글',
   news: '소식 글',
   revise: '글 수정',
+  survey: '설문 요약',
 };
 
 const MAX_CAP_USD = 1000;
