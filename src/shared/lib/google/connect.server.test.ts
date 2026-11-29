@@ -8,7 +8,7 @@ const GDG = 'contact.gdgbusan@gmail.com';
 const idToken = (email: string) =>
   `h.${Buffer.from(JSON.stringify({ email })).toString('base64url')}.sig`;
 
-const setup = (token: { refresh_token?: string; id_token: string }) => {
+const setup = (token: { refresh_token?: string; id_token: string; scope?: string }) => {
   const fetch = fakeGoogleFetch({
     'POST https://oauth2.googleapis.com/token': () => Response.json(token),
   });
@@ -55,13 +55,18 @@ test('refresh token이 없으면(동의 생략) 저장하지 않는다', async (
 });
 
 test('성공하면 연결을 저장하고 토큰 없는 줄을 돌려준다', async () => {
-  const { deps, save } = setup({ refresh_token: 'rt-fake', id_token: idToken(GDG) });
+  const { deps, save } = setup({
+    refresh_token: 'rt-fake',
+    id_token: idToken(GDG),
+    scope: 'a b',
+  });
   const lines = await connectGoogle(deps, opts);
   expect(save).toHaveBeenCalledWith({
     refreshToken: 'rt-fake',
     accountEmail: GDG,
     connectedAt: NOW.toISOString(),
     status: 'ok',
+    scopes: 'a b',
   });
   // 대상 프로젝트는 스크립트가 승인 전에 한 번만 보인다.
   expect(lines).toEqual(['Google Calendar 연결됨: contact.gdgbusan@gmail.com']);

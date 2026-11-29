@@ -68,7 +68,8 @@ test('emailFromIdToken은 base64url payload의 email을 읽는다', () => {
 
 test('exchangeCode는 승인 코드와 PKCE verifier를 보내고 토큰을 돌려준다', async () => {
   const fetch = fakeGoogleFetch({
-    [TOKEN_URL]: () => Response.json({ refresh_token: 'rt-fake', id_token: 'id-fake' }),
+    [TOKEN_URL]: () =>
+      Response.json({ refresh_token: 'rt-fake', id_token: 'id-fake', scope: 's1 s2' }),
   });
   await expect(
     exchangeCode(deps(fetch), {
@@ -76,7 +77,7 @@ test('exchangeCode는 승인 코드와 PKCE verifier를 보내고 토큰을 돌�
       redirectUri: 'http://127.0.0.1:5000',
       codeVerifier: 'v-fake',
     }),
-  ).resolves.toEqual({ refreshToken: 'rt-fake', idToken: 'id-fake' });
+  ).resolves.toEqual({ refreshToken: 'rt-fake', idToken: 'id-fake', scope: 's1 s2' });
   expect(Object.fromEntries(new URLSearchParams(fetch.calls[0].body))).toEqual({
     client_id: 'cid-fake',
     client_secret: 'cs-fake',

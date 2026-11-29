@@ -5,6 +5,7 @@ import {
   type GoogleConnection,
   markGoogleReauth,
   readGoogleConnection,
+  SHEETS_SCOPE,
   toGoogleStatus,
   writeGoogleConnection,
 } from './tokens.server';
@@ -36,6 +37,7 @@ const conn: GoogleConnection = {
   accountEmail: 'contact.gdgbusan@gmail.com',
   connectedAt: '2026-11-29T00:00:00.000Z',
   status: 'ok',
+  scopes: '',
 };
 
 test('toGoogleStatus: 연결이 없으면 연결 안 됨', () => {
@@ -43,6 +45,7 @@ test('toGoogleStatus: 연결이 없으면 연결 안 됨', () => {
     connected: false,
     accountEmail: null,
     needsReauth: false,
+    canReadSheets: false,
   });
 });
 
@@ -52,6 +55,7 @@ test('toGoogleStatus: reauth면 다시 연결 필요, 토큰은 담지 않는다
     connected: true,
     accountEmail: 'contact.gdgbusan@gmail.com',
     needsReauth: true,
+    canReadSheets: false,
   });
   expect(status).not.toHaveProperty('refreshToken');
   expect(JSON.stringify(status)).not.toContain('rt-fake');
@@ -77,4 +81,19 @@ test('markGoogleReauth는 연결이 없으면 아무것도 만들지 않는다',
   const { db, store } = fakeDb();
   await markGoogleReauth(db, 'rt-fake');
   expect(store.has(GOOGLE_DOC)).toBe(false);
+});
+
+test('scopes가 없는 예전 문서도 읽고 canReadSheets는 false', async () => {
+  const { db, store } = fakeDb();
+  const { scopes: _, ...old } = conn;
+  store.set(GOOGLE_DOC, old);
+  const read = await readGoogleConnection(db);
+  expect(read?.scopes).toBe('');
+  expect(toGoogleStatus(read).canReadSheets).toBe(false);
+});
+
+test('canReadSheets는 SHEETS_SCOPE를 포함하고 status가 ok일 때만 true', () => {
+  const scopes = `openid ${SHEETS_SCOPE}`;
+  expect(toGoogleStatus({ ...conn, scopes }).canReadSheets).toBe(true);
+  expect(toGoogleStatus({ ...conn, scopes, status: 'reauth' }).canReadSheets).toBe(false);
 });

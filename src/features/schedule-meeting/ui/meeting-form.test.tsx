@@ -41,7 +41,12 @@ beforeAll(() => {
 });
 beforeEach(() => {
   connection = {
-    data: { connected: true, accountEmail: 'contact@example.com', needsReauth: false },
+    data: {
+      connected: true,
+      accountEmail: 'contact@example.com',
+      needsReauth: false,
+      canReadSheets: false,
+    },
   };
   createMeetingRequest.mockResolvedValue({ id: 'm1', calendar: null });
 });
@@ -119,7 +124,9 @@ test('초대 체크를 끄면 sendInvite: false로 보낸다', async () => {
 });
 
 test('연결이 없으면 초대 체크가 꺼지고 비활성이며 안내를 보이고 sendInvite: false로 보낸다', async () => {
-  connection = { data: { connected: false, accountEmail: null, needsReauth: false } };
+  connection = {
+    data: { connected: false, accountEmail: null, needsReauth: false, canReadSheets: false },
+  };
   const { user } = setup();
   const invite = screen.getByRole('checkbox', { name: 'Google Calendar로 초대 보내기' });
   expect(invite).not.toBeChecked();
@@ -133,7 +140,12 @@ test('연결이 없으면 초대 체크가 꺼지고 비활성이며 안내를 �
 
 test('다시 연결이 필요하면 초대 체크가 비활성이고 개발 담당에게 요청하라고 안내한다', () => {
   connection = {
-    data: { connected: true, accountEmail: 'contact@example.com', needsReauth: true },
+    data: {
+      connected: true,
+      accountEmail: 'contact@example.com',
+      needsReauth: true,
+      canReadSheets: false,
+    },
   };
   setup();
   expect(screen.getByRole('checkbox', { name: 'Google Calendar로 초대 보내기' })).toBeDisabled();
