@@ -11,7 +11,7 @@ import {
   subscribeSettings,
 } from '@/entities/settings';
 import { addStyleSample, deleteStyleSample, subscribeStyleSamples } from '@/entities/style-sample';
-import { monthSpentUsd, type UsageKind, type UsageLog } from '@/shared/lib/claude';
+import { monthSpentUsd, type UsageKind, type UsageLog, usageLogFromDoc } from '@/shared/lib/claude';
 import { seoulMonthKey } from '@/shared/lib/date';
 import { getDb } from '@/shared/lib/firebase';
 import { useFirestoreQuery } from '@/shared/lib/query';
@@ -25,7 +25,7 @@ export function useMonthUsage(now: Date = new Date()) {
   return useFirestoreQuery<UsageLog[]>(['usageLogs', monthKey], (onData, onError) =>
     onSnapshot(
       query(collection(getDb(), 'usageLogs'), where('monthKey', '==', monthKey)),
-      (snap) => onData(snap.docs.map((d) => ({ ...(d.data() as Omit<UsageLog, 'id'>), id: d.id }))),
+      (snap) => onData(snap.docs.map((d) => usageLogFromDoc(d.id, d.data()))),
       onError,
     ),
   );

@@ -1,6 +1,7 @@
 import { seoulMonthKey } from '@/shared/lib/date';
 import { adminDb } from '@/shared/lib/firebase/admin.server';
 import { type ClaudeCaller, createAnthropic, createClaudeCaller } from './client.server';
+import { type ClaudeModelSettings, claudeModelSettingsSchema } from './model-choice';
 import type { UsageLog } from './usage';
 
 const DEFAULT_CAP_USD = 100;
@@ -25,6 +26,17 @@ export async function getSpentAndCap(): Promise<{ spentUsd: number; capUsd: numb
   return { spentUsd, capUsd };
 }
 
+/** `config/settings.claudeModels`. 없거나 깨졌으면 기본값으로 읽는다. */
+export async function getModelSettings(): Promise<ClaudeModelSettings> {
+  const settings = await adminDb().doc('config/settings').get();
+  return claudeModelSettingsSchema.parse(settings.data()?.claudeModels);
+}
+
 export function defaultClaudeCaller(): ClaudeCaller {
-  return createClaudeCaller({ anthropic: createAnthropic(), recordUsage, getSpentAndCap });
+  return createClaudeCaller({
+    anthropic: createAnthropic(),
+    recordUsage,
+    getSpentAndCap,
+    getModelSettings,
+  });
 }

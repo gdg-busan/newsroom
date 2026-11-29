@@ -6,6 +6,7 @@ const makeUsage = (o: Partial<UsageLog>): UsageLog => ({
   id: 'u',
   at: '2026-11-10T00:00:00Z',
   kind: 'extract',
+  model: 'claude-opus-5-5',
   inputTokens: 0,
   outputTokens: 0,
   webSearches: 0,
