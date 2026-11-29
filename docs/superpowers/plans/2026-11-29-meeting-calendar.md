@@ -171,13 +171,38 @@
 - [ ] **Step 4: 통과 확인** — `pnpm test && pnpm typecheck && pnpm lint && pnpm test:e2e` → PASS. 브라우저로 달력(넓은·좁은 폭)과 대화상자를 열어 확인한다.
 - [ ] **Step 5: 커밋** — `feat(calendar): 달력에서 바로 회의 만들기 추가`
 
+### Task 34: 회의 삭제와 캘린더 일정 취소
+
+**Files:**
+- Create: `app/api/meetings/[id]/route.ts`, `src/features/schedule-meeting/api/delete-meeting.server.ts`
+- Modify: `src/shared/lib/google/calendar.server.ts`, `src/features/schedule-meeting/api/meeting-client.ts`, `src/features/schedule-meeting/index.ts`, `src/widgets/meeting-board/ui/meeting-board.tsx`
+- Test: `src/shared/lib/google/calendar.server.test.ts`, `src/features/schedule-meeting/api/delete-meeting.server.test.ts`, `app/api/meetings/[id]/route.test.ts`, `src/widgets/meeting-board/ui/meeting-board.test.tsx`(없으면 만든다)
+
+**Interfaces:**
+- Consumes: Task 29 `readGoogleConnection`, `markGoogleReauth`, `GoogleReauthError`, `googleOAuthClient`; Task 30 `calendarEventId`; Task 31 경로 방식
+- Produces:
+  - `cancelMeetingEvent(deps: GoogleDeps, refreshToken: string, eventId: string): Promise<void>` — `DELETE https://www.googleapis.com/calendar/v3/calendars/primary/events/{eventId}?sendUpdates=all`, 404·410은 성공으로 본다.
+  - `deleteMeeting(db, deps: { fetch; client }, meetingId): Promise<'deleted' | 'notFound' | { blocked: 'notConnected' | 'reauth' | 'error' }>`
+  - `DELETE /api/meetings/{id}` → 200 `{ deleted: true }` / 404 / 409 `{ error, reason }`
+  - `deleteMeetingRequest(id): Promise<void>`(실패하면 서버 `error`로 던진다)
+
+- [ ] **Step 1: 실패하는 테스트 작성**
+  - `cancelMeetingEvent`: 204 → 성공 / 410·404 → 성공 / 500 → `GoogleApiError`.
+  - `deleteMeeting`: `calendar` 없음 → Google 호출 0회, 회의와 `blocks` 2건 삭제, 같은 `meetingId`의 `tasks`는 남음 / `created` → 취소 1회 후 삭제 / 연결 없음 → `{ blocked: 'notConnected' }`, 회의 남음 / `invalid_grant` → `{ blocked: 'reauth' }`, `system/google.status === 'reauth'`, 회의 남음 / 없는 id → `'notFound'`.
+  - 경로: 운영진 아님 403 / 막힘 → 409와 `error` 문구(`notConnected`: 「Google Calendar가 연결되지 않아 캘린더 일정을 취소할 수 없습니다. 회의를 삭제하지 않았습니다.」, `reauth`: 「Google Calendar 연결이 끊겨 캘린더 일정을 취소할 수 없습니다. 개발 담당에게 다시 연결을 요청해 주세요.」, `error`: 「캘린더 일정을 취소하지 못해 회의를 삭제하지 않았습니다. 잠시 뒤 다시 시도해 주세요.」).
+  - 회의 화면: 「회의 삭제」 → 「정말 삭제」 → `deleteMeetingRequest('m1')` 후 `/meetings`로 이동 / 실패하면 `role="alert"`에 서버 문구, 화면에 남음. 캘린더 일정이 있으면 확인 단계 옆에 「참석자에게 취소 메일이 갑니다.」를 보인다.
+- [ ] **Step 2: 실행해 실패 확인** — `pnpm test src/shared/lib/google src/features/schedule-meeting app/api/meetings src/widgets/meeting-board` → FAIL
+- [ ] **Step 3: 구현** — `blocks` 삭제는 Admin SDK `recursiveDelete`(가짜 Firestore가 지원하지 않으면 `blocks`를 읽어 batch 삭제)를 쓴다. 행사 상세의 「행사 삭제」 배치와 문구 방식을 따른다.
+- [ ] **Step 4: 통과 확인** — 같은 명령 + `pnpm typecheck && pnpm lint` → PASS. E2E `meetings-calendar.spec.ts`에 회의 삭제 흐름(초대 없는 회의) 한 건 추가 후 `pnpm test:e2e` → PASS
+- [ ] **Step 5: 커밋** — `feat(meetings): 회의 삭제와 캘린더 일정 취소 추가`
+
 ---
 
 ## 합친 뒤 확인 (사람과 함께)
 
 1. 준비 작업 1–4를 GDG 계정으로 한다(계정 확인 먼저).
 2. 개발 담당 로컬에서 `pnpm exec tsx scripts/connect-google.ts`를 운영 Firebase로 실행하고 설정에 「contact.gdgbusan@gmail.com 연결됨」을 확인한다.
-3. 시험 회의 하나를 참석자 본인 1명으로 만들어 초대 메일, Meet 링크, 회의록 링크를 확인한다(실제 메일이 가므로 대상은 사용자가 정한다). 확인 후 GDG 캘린더에서 시험 일정을 지운다.
+3. 시험 회의 하나를 참석자 본인 1명으로 만들어 초대 메일, Meet 링크, 회의록 링크를 확인한다(실제 메일이 가므로 대상은 사용자가 정한다). 확인 후 편집실에서 그 회의를 삭제해 취소 메일과 캘린더 일정 삭제를 확인한다.
 
 ## Spec 대응표
 
@@ -192,4 +217,5 @@
 | 회의 화면 「Meet 참여」·「캘린더에서 보기」·실패 표시 | 32 |
 | 달력에서 바로 만들기(대화상자, 알림) | 33 |
 | 행사 상세 「Meet」 링크 | 32 |
+| 회의 삭제와 일정 취소 | 34 |
 | README·`.env.example`·규칙 | 29 |
