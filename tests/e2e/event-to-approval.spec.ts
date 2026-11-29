@@ -4,6 +4,22 @@ import { loginAs, SEED, tabTo } from './fixtures';
 // 시드 데이터를 바꾸는 흐름이라 다시 시도하면 바뀐 데이터에서 돌게 된다. 다시 시도하지 않는다.
 test.describe.configure({ retries: 0 });
 
+// 시드의 승인 글을 아래 흐름이 게시 완료로 바꾸므로 그보다 먼저 돈다.
+test('390px 이미 승인한 글의 아래 바는 「승인하기」 대신 「승인 탭 열기」를 보인다', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await loginAs(page, SEED.operator);
+  await expect(page).toHaveURL(/\/$/);
+  await page.goto(`/posts/${SEED.approvedPostId}`);
+  const open = page.getByRole('button', { name: '승인 탭 열기' });
+  await expect(open).toBeVisible();
+  await expect(page.getByRole('button', { name: '승인하기' })).toHaveCount(0);
+  await open.click();
+  await expect(page.getByRole('tab', { name: '승인' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('button', { name: '승인 취소' })).toBeInViewport();
+});
+
 // 로그인 뒤에는 키보드(Tab·Enter·Space)로만 조작한다.
 test('행사 날짜를 바꾸면 승인 글이 재확인 필요가 되고, 다시 승인해 게시 완료로 기록한다', async ({
   page,

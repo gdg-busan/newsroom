@@ -17,6 +17,9 @@ export const APPROVAL_ACTIONS_ID = 'approval-actions';
 /** 이 상태에서 승인·승인 취소·반려 버튼 줄을 그리는지. */
 export const hasApprovalActions = (status: Post['status']) =>
   status !== 'posted' && status !== 'generating' && status !== 'rejected';
+/** 이 상태에서 「승인」 버튼을 그리는지. */
+export const canApprove = (status: Post['status']) =>
+  status === 'draft' || status === 'needsRecheck';
 
 type Props = {
   post: Post;
@@ -44,7 +47,7 @@ export function ApprovalActions({
   const [mode, setMode] = useState<'manual' | 'auto'>('manual');
   const publishMode = autoPublishReady ? mode : 'manual';
   const { status } = post;
-  const canApprove = status === 'draft' || status === 'needsRecheck';
+  const approvable = canApprove(status);
   const blocked = post.issues.length > 0;
   // 반려는 버튼 줄이 있는 모든 상태에서 보인다.
   const canReject = hasApprovalActions(status);
@@ -76,7 +79,7 @@ export function ApprovalActions({
 
   return (
     <div className="grid gap-2.5">
-      {canApprove && (
+      {approvable && (
         <>
           <Label htmlFor={APPROVAL_WHEN_ID}>예약 일시</Label>
           <Input
@@ -123,7 +126,7 @@ export function ApprovalActions({
       {/* 누를 버튼이 없으면 빈 고정 바가 남지 않게 줄을 그리지 않는다. */}
       {hasApprovalActions(status) && (
         <div id={APPROVAL_ACTIONS_ID} className={cn('flex flex-wrap gap-2', actionsClassName)}>
-          {canApprove && (
+          {approvable && (
             <Button
               type="button"
               aria-disabled={blocked}
@@ -145,7 +148,7 @@ export function ApprovalActions({
           )}
         </div>
       )}
-      {canApprove && blocked && (
+      {approvable && blocked && (
         <p className="text-[13px] text-muted">검사 결과의 문제를 고치면 승인할 수 있습니다.</p>
       )}
       <div role="alert">{error && <ErrorText>{error}</ErrorText>}</div>

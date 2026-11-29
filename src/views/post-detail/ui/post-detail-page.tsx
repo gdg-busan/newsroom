@@ -24,6 +24,7 @@ import {
   APPROVAL_WHEN_ID,
   ApprovalActions,
   applyPostAction,
+  canApprove,
   hasApprovalActions,
   PostChecks,
   PostEditor,
@@ -286,9 +287,16 @@ function PostDetail({ post, cardUrls }: { post: Post; cardUrls: string[] }) {
       {/* 「미리보기」「편집」 탭에서도 승인으로 바로 간다. 「승인」 탭에서는 승인·반려 줄이 이 자리에 붙는다. */}
       {showApproval && tab !== 'approve' && (
         <div className={`flex lg:hidden ${bottomBar}`}>
-          <Button type="button" onClick={goToApproval}>
-            승인하기
-          </Button>
+          {/* 이미 승인한 글(승인 취소·반려만 있음)에는 승인을 권하지 않는다. */}
+          {canApprove(post.status) ? (
+            <Button type="button" onClick={goToApproval}>
+              승인하기
+            </Button>
+          ) : (
+            <Button type="button" variant="outline" onClick={goToApproval}>
+              승인 탭 열기
+            </Button>
+          )}
         </div>
       )}
     </div>
