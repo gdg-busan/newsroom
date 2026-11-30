@@ -1,5 +1,6 @@
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import type { MetaPlatform } from '@/shared/lib/meta';
+import { MetaGraphError } from '@/shared/lib/meta/graph.server';
 import type { MetaAccount, MetaConnection } from '@/shared/lib/meta/tokens.server';
 import { type RefreshDeps, refreshTokens } from './refresh-tokens.server';
 
@@ -87,4 +88,19 @@ test('갱신 중에 운영진이 다시 연결해 저장하지 않았으면 갱�
   }));
   t.deps.replace = async () => false;
   expect(await refreshTokens(t.deps, NOW)).toEqual({ refreshed: 0, failed: 0 });
+});
+
+test('Graph 오류로 갱신에 실패하면 로그에 오류 코드를 남기고 토큰은 남기지 않는다', async () => {
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const t = setup({ instagram: null, threads: account({ token: 'th-secret' }) }, async () => {
+    throw new MetaGraphError(400, 200, 5258005);
+  });
+  expect(await refreshTokens(t.deps, NOW)).toEqual({ refreshed: 0, failed: 1 });
+  expect(log).toHaveBeenCalledWith('meta token refresh failed', 'threads', 'MetaGraphError', {
+    status: 400,
+    code: 200,
+    subcode: 5258005,
+  });
+  expect(JSON.stringify(log.mock.calls)).not.toContain('th-secret');
+  log.mockRestore();
 });

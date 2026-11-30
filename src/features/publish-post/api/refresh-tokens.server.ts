@@ -1,5 +1,6 @@
 import type { Firestore } from 'firebase-admin/firestore';
 import type { MetaPlatform } from '@/shared/lib/meta';
+import { MetaGraphError } from '@/shared/lib/meta/graph.server';
 import {
   type MetaAccount,
   type MetaConnection,
@@ -45,7 +46,15 @@ export async function refreshTokens(
       // 그사이 다시 연결했으면 새 연결을 그대로 두고 세지 않는다.
       if (replaced) refreshed += 1;
     } catch (e) {
-      console.error('meta token refresh failed', platform, e instanceof Error ? e.name : 'unknown');
+      // 오류 코드는 비밀값이 아니다. 없으면 Actions 로그로 원인(만료·앱 차단 등)을 구분할 수 없다.
+      const codes =
+        e instanceof MetaGraphError ? { status: e.status, code: e.code, subcode: e.subcode } : {};
+      console.error(
+        'meta token refresh failed',
+        platform,
+        e instanceof Error ? e.name : 'unknown',
+        codes,
+      );
       await deps.replace(platform, account.token, {
         ...account,
         refreshFailedAt: now.toISOString(),
