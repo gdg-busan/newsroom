@@ -131,6 +131,7 @@ Task 1~20 검토와 배포에서 나온 규칙이다. 새 교훈은 「규칙 �
 - 가로로 넘치는 표는 `overflow-x-auto` 영역에 `relative`를 함께 준다. 안의 `sr-only`(absolute)가 스크롤 영역 밖 기준으로 놓여 화면 전체를 넓힌다. 화면 캡처 E2E에서 `document.documentElement.scrollWidth`가 화면 폭 이하인지 확인한다(Task 26).
 - 네이티브 `<select>`는 가장 긴 `<option>` 글자만큼 최소 너비를 가져 `grid` 열을 넓히고 대화상자 오른쪽이 잘린다. `<select>`에 `w-full min-w-0`, 폼 `grid`에 `grid-cols-1`을 주고 E2E에서 긴 행사 이름으로 `scrollWidth <= clientWidth`를 확인한다(Task 36, 회의 만들기).
 - E2E에서 `type="date"`·`type="time"` 값은 키를 쳐서 넣지 않고 `fill('YYYY-MM-DD')`로 넣는다. 키보드로 닿는지는 `tabTo`로 따로 확인한다. 연·월·일 칸 사이 이동이 Chromium 빌드마다 달라, 로컬에서는 통과한 테스트가 CI에서 `61212-02-02`를 넣었다(PR #14).
+- E2E에서 Radix `Select`를 키보드로 고를 때는 `Enter`로 연 뒤 지금 값의 `option`에 포커스가 간 것을 기다리고 화살표 키를 누른다. 기다리지 않으면 목록이 그려지기 전의 키가 버려져 값이 바뀌지 않는다(2026-12-02 사진 카드 묶음 Task 4 E2E).
 - 보이는 글자와 이름이 어긋나지 않게 버튼은 `aria-label` 대신 `sr-only`를 쓴다는 규칙의 유일한 예외는 Radix `Select` 트리거(`combobox`)다. `combobox`는 안의 글자로 이름을 얻지 못하므로 `aria-label`을 주되, 보이는 선택값을 반드시 포함한다(「열 제목 종류 점수」). 펼치기 같은 일반 버튼은 계속 `sr-only`로 붙인다(Task 40, 설문 분류 표).
 - 막힌 단추를 `aria-disabled`로 두는 곳은 따로 스타일을 주지 않는다. 공용 `Button`이 `aria-disabled:` 스타일을 가지고 있어 `disabled`와 똑같이 보인다(Task 27).
 - 키보드로 넘기는 대화상자(큰 보기의 「이전」·「다음」·「고르기」)에서는 막힌 단추를 `disabled`로 두지 않는다. 포커스가 있던 단추가 `disabled`가 되면 포커스가 `body`로 빠져 대화상자의 ←·→ 키 처리가 멈추고, Radix 포커스 가두기도 되돌리지 않는다(2026-11-29 사진 크게 보기 검토).
