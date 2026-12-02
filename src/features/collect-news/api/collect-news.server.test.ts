@@ -184,3 +184,10 @@ test('주제가 있으면 원문 가운데 주제에 해당하는 부분을 중�
   await collectNews(caller, topicOpts);
   expect(calls[0].prompt).toContain('원문 가운데 <topic>에 해당하는 부분을 중심으로');
 });
+test('주제에 링크가 있으면 그 페이지를 먼저 가져와 후보로 삼게 한다', async () => {
+  const { caller, calls } = fakeCaller({ candidates: [], pickedUrl: null });
+  await collectNews(caller, topicOpts);
+  expect(calls[0].prompt).toContain(
+    '<topic>에 http(s) 링크가 있으면 그 페이지를 먼저 가져와 후보로 삼습니다.',
+  );
+});

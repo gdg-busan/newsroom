@@ -95,7 +95,7 @@
 - 글 `topic?: string`. 요청 본문 `topic`(200자 이하, 기술 소식에서만 받는다. 다른 종류면 400).
 - `runWeeklyNews(deps, now, { onDemand, instruction, topic })` → `collectNews(caller, { domains, since, topic })`.
 - `collectNews`: `topic`이 없으면 지금과 같다. 있으면 프롬프트가 `fence('topic', topic)`의 원문을 찾고, 도구에 `allowed_domains`를 넣지 않고, 발행일 하한(`since`)을 검사하지 않는다(상한·발행일 형식 검사는 유지). `hostAllowed` 검사도 하지 않는다.
-- 주제로 못 찾으면 `skipped-no-topic`이고 `runGeneration`이 「적은 주제로 원문을 찾지 못했습니다. 주제를 바꾸거나 원문 링크를 함께 적어 주세요」로 실패시킨다(주제가 없으면 지금 문구).
+- 주제로 못 찾으면 `skipped-no-topic`이고 `runGeneration`이 「적은 주제로 원문을 찾지 못했습니다. 주제를 바꾸거나 주제 칸에 원문 링크를 함께 적어 주세요」로 실패시킨다(주제가 없으면 지금 문구).
 - 「새 글」: 기술 소식일 때 「주제 (선택)」 칸, 예시 「예: 피클앱 내 미니앱 만들기」, 종류 설명 문구는 명세 §6.1.
 
 - [ ] **Step 1: 실패 테스트** — Review Focus 5; 주제 실패 문구; 폼이 `topic`을 보냄; 요청 검증(200자 초과·다른 종류 400).

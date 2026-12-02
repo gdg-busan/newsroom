@@ -181,7 +181,8 @@ test('주제를 적은 기술 소식은 주제를 소식 작업에 넘기고, �
   expect(runNews).toHaveBeenCalledWith(expect.objectContaining({ topic: '피클앱 내 미니앱' }));
   expect(store.get('posts/p1')).toMatchObject({
     status: 'failed',
-    error: '적은 주제로 원문을 찾지 못했습니다. 주제를 바꾸거나 원문 링크를 함께 적어 주세요',
+    error:
+      '적은 주제로 원문을 찾지 못했습니다. 주제를 바꾸거나 주제 칸에 원문 링크를 함께 적어 주세요',
   });
 });
 
