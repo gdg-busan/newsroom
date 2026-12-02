@@ -2,7 +2,7 @@
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ZoomInIcon } from 'lucide-react';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { type Event, updateReviewPhotoCards } from '@/entities/event';
 import {
   groupPhotoCards,
@@ -92,8 +92,14 @@ export function ReviewPhotoGrid({
   const [importing, setImporting] = useState(false);
   const [errors, setErrors] = useState<string[]>([]);
   // 묶음 변경 오류는 바꾼 카드 아래에 보인다. 좁은 화면에서 위쪽 알림이나 8장 목록의 끝은 몇 화면 떨어져 있다.
-  const [cardError, setCardError] = useState<{ index: number; message: string } | null>(null);
-  const cardsTitle = useId();
+  // `attempt`는 같은 거부를 반복해도 알림을 새로 그려 다시 읽히게 하는 키다.
+  const [cardError, setCardError] = useState<{
+    index: number;
+    message: string;
+    attempt: number;
+  } | null>(null);
+  const showCardError = (index: number, message: string) =>
+    setCardError((e) => ({ index, message, attempt: (e?.attempt ?? 0) + 1 }));
   const [status, setStatus] = useState('');
   // 순번이 아니라 id로 든다. 다른 운영진이 사진을 지워도 보던 사진이 바뀌지 않는다.
   const [viewingId, setViewingId] = useState<string | null>(null);
@@ -147,7 +153,9 @@ export function ReviewPhotoGrid({
         return c ? { ...p, selectedOrder: c.selectedOrder } : p;
       }),
     );
+    // 고른 사진이 바뀌면 카드 수가 달라지므로 앞의 묶음 오류도 지운다.
     setErrors([]);
+    setCardError(null);
     try {
       await updateSelection(eventId, changes);
     } catch {
@@ -160,6 +168,7 @@ export function ReviewPhotoGrid({
   const canPick = (id: string) => toggleSelection(latest(), id, latestSizes()).length > 0;
 
   function toggle(id: string) {
+    setCardError(null);
     const current = latest();
     const changes = toggleSelection(current, id, latestSizes());
     if (!changes.length) {
@@ -179,17 +188,18 @@ export function ReviewPhotoGrid({
       i === index ? size : isCardSize(prev[i]) ? prev[i] : 1,
     );
     if (groupPhotoCards(selectedPhotos(latest()), next).length > MAX_PHOTO_CARDS) {
-      setCardError({ index, message: CARD_LIMIT_MESSAGE });
+      showCardError(index, CARD_LIMIT_MESSAGE);
       return;
     }
     client.setQueryData<Event | null>(eventKey, (e) =>
       e ? { ...e, review: { ...e.review, photoCardSizes: next } } : e,
     );
     setCardError(null);
+    setErrors([]);
     try {
       await updateReviewPhotoCards(eventId, next);
     } catch {
-      setCardError({ index, message: '사진 카드 묶음을 저장하지 못했습니다. 다시 시도해 주세요.' });
+      showCardError(index, '사진 카드 묶음을 저장하지 못했습니다. 다시 시도해 주세요.');
     }
   }
 
@@ -319,10 +329,8 @@ export function ReviewPhotoGrid({
       )}
 
       {cards.length > 0 && (
-        <section aria-labelledby={cardsTitle} className="grid gap-3">
-          <h4 id={cardsTitle} className="text-[15px] font-semibold">
-            사진 카드
-          </h4>
+        <div className="grid gap-3">
+          <h4 className="text-[15px] font-semibold">사진 카드</h4>
           <ul aria-label="사진 카드" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             {cards.map((card, i) => {
               const n = i + 1;
@@ -363,7 +371,9 @@ export function ReviewPhotoGrid({
                     </Select>
                     <div role="alert">
                       {cardError?.index === i && (
-                        <ErrorText className="mt-2">{cardError.message}</ErrorText>
+                        <ErrorText key={cardError.attempt} className="mt-2">
+                          {cardError.message}
+                        </ErrorText>
                       )}
                     </div>
                   </div>
@@ -371,7 +381,7 @@ export function ReviewPhotoGrid({
               );
             })}
           </ul>
-        </section>
+        </div>
       )}
 
       {viewed && (

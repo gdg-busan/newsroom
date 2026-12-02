@@ -201,6 +201,51 @@ test('묶음을 바꿔 사진 카드가 8장을 넘으면 저장하지 않고 �
   expect(screen.getAllByRole('alert')[0]).toBeEmptyDOMElement();
 });
 
+const LIMIT = '사진 카드는 8장까지입니다. 묶음을 늘리거나 사진을 빼 주세요.';
+const chooseSize = async (user: ReturnType<typeof userEvent.setup>, from: string, to: string) => {
+  await user.click(await screen.findByRole('combobox', { name: from }));
+  await user.click(screen.getByRole('option', { name: to }));
+};
+
+test('같은 묶음 변경을 다시 거부하면 알림을 새로 그려 다시 읽힌다', async () => {
+  const user = userEvent.setup();
+  photos = selectedN(9);
+  renderGrid(true, [2]);
+  await chooseSize(user, '카드 1 사진 2장', '1장');
+  const first = screen.getByText(LIMIT);
+  await chooseSize(user, '카드 1 사진 2장', '1장');
+  expect(screen.getByText(LIMIT)).not.toBe(first);
+});
+
+test('사진을 고르거나 풀면 카드 아래 묶음 오류를 지운다', async () => {
+  const user = userEvent.setup();
+  photos = selectedN(9);
+  renderGrid(true, [2]);
+  await chooseSize(user, '카드 1 사진 2장', '1장');
+  expect(screen.getByText(LIMIT)).toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: '사진 9, 9번째로 고름' }));
+  expect(screen.queryByText(LIMIT)).toBeNull();
+});
+
+test('묶음 저장에 성공하면 맨 위 고르기 오류를 지운다', async () => {
+  const user = userEvent.setup();
+  photos = selectedN(8, 9);
+  renderGrid();
+  await user.click(await screen.findByRole('button', { name: '사진 9' }));
+  expect(topAlert()).toHaveTextContent(LIMIT);
+  await chooseSize(user, '카드 1 사진 1장', '2장');
+  expect(updateReviewPhotoCards).toHaveBeenLastCalledWith('e1', [2]);
+  expect(topAlert()).toBeEmptyDOMElement();
+});
+
+test('「사진 카드」 목록의 이름은 한 번만 읽힌다', async () => {
+  photos = selectedN(2);
+  renderGrid();
+  expect(await screen.findByRole('list', { name: '사진 카드' })).toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: '사진 카드' })).toBeInTheDocument();
+  expect(screen.queryByRole('region', { name: '사진 카드' })).toBeNull();
+});
+
 test('사진 카드 미리보기는 실제 카드처럼 2장은 위아래, 3장은 위 하나·아래 둘, 4장은 2×2로 놓는다', async () => {
   photos = selectedN(9);
   renderGrid(true, [2, 4, 4]);

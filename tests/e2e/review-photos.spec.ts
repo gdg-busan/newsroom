@@ -230,13 +230,13 @@ test.describe('사진 카드 묶음', () => {
       .locator('xpath=../..')
       .screenshot({ path: `${OUT}/cards-390.png` });
 
-    // 사진 카드 8장을 채운 뒤 묶음을 줄여 9장이 되면 저장하지 않고 목록 옆에 알린다.
+    // 사진 카드 8장을 채운 뒤 묶음을 줄여 9장이 되면 저장하지 않고 바꾼 카드 아래에 알린다.
     for (let n = 5; n <= 10; n++)
       await page.getByRole('button', { name: `사진 ${n}`, exact: true }).click();
     await expect(cards.getByRole('listitem')).toHaveCount(8);
     await cards.getByRole('combobox', { name: '카드 1 사진 2장' }).click();
     await page.getByRole('option', { name: '1장' }).click();
-    const section = page.getByRole('region', { name: '사진 카드' });
+    const section = page.getByRole('heading', { name: '사진 카드', exact: true }).locator('..');
     const error = cards
       .getByRole('listitem')
       .first()
