@@ -83,7 +83,7 @@ type ReviewPhotos = {
  * 후기 글에 쓸 사진을 고른 순서대로 준비하고 고른 사진에 이 글을 적는다. 어느 글에도 쓰이지 않거나
  * 이 글에서 뺀 사진은 `unused`로 돌려주고, 초안을 저장한 뒤에 지운다(명세 §5 「지우기」). 생성이 실패하면
  * 예전 글이 그 사진을 계속 가리키므로 먼저 지우지 않는다. 고른 사진이 없으면 아무것도 지우지 않는다.
- * 원본이 있는 사진을 행사의 묶음(`photoCardSizes`)대로 카드로 나눠 앞의 8장 카드에 든 사진만 쓴다.
+ * 고른 사진을 행사의 묶음(`photoCardSizes`)대로 카드로 나누고, 원본이 있는 사진만 남긴 앞의 8장 카드에 든 사진만 쓴다.
  * 표지·마무리를 더해 10장이다. 미확인: Instagram 캐러셀 최대 10장(문서 기준)
  */
 async function prepareReviewPhotos(
@@ -98,19 +98,25 @@ async function prepareReviewPhotos(
   const selected = selectedPhotos(all).slice(0, MAX_SELECTED_PHOTOS);
   if (!selected.length) return none;
   const ref = (photoId: string) => ({ eventId, photoId });
-  // 원본을 먼저 읽는다. 원본이 없는 사진은 빼고, 이 글에 쓴다고 적지 않는다.
-  const read: NonNullable<GenerateInput['photos']> = [];
-  for (const p of selected) {
-    const jpeg = await readPhotoJpeg(db, ref(p.id));
-    if (!jpeg) {
-      console.error('사진 원본이 없어 건너뜁니다', p.id);
-      continue;
+  // 정한 묶음대로 먼저 나눈 뒤 카드마다 원본이 없는 사진만 뺀다. 먼저 거르면 뒤 카드의 사진이 앞으로 밀린다.
+  // 원본이 없는 사진은 이 글에 쓴다고 적지 않는다.
+  type Read = NonNullable<GenerateInput['photos']>[number];
+  const readCards: Read[][] = [];
+  for (const card of groupPhotoCards(selected, photoCardSizes)) {
+    const read: Read[] = [];
+    for (const p of card) {
+      const jpeg = await readPhotoJpeg(db, ref(p.id));
+      if (!jpeg) {
+        console.error('사진 원본이 없어 건너뜁니다', p.id);
+        continue;
+      }
+      const small = await sharp(jpeg).resize({ width: PHOTO_PROMPT_WIDTH }).jpeg().toBuffer();
+      read.push({ ref: ref(p.id), jpegBase64: small.toString('base64') });
     }
-    const small = await sharp(jpeg).resize({ width: PHOTO_PROMPT_WIDTH }).jpeg().toBuffer();
-    read.push({ ref: ref(p.id), jpegBase64: small.toString('base64') });
+    if (read.length) readCards.push(read);
   }
   // 화면이 카드 8장을 넘지 않게 막지만 서버에서도 앞의 8장 카드만 쓴다. 뒤 사진은 이 글에 쓴다고 적지 않는다.
-  const cards = groupPhotoCards(read, photoCardSizes).slice(0, MAX_PHOTO_CARDS);
+  const cards = readCards.slice(0, MAX_PHOTO_CARDS);
   const photos = cards.flat();
   if (!photos.length) return none;
   await markPhotosUsed(

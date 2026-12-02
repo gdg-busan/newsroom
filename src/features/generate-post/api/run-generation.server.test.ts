@@ -355,6 +355,29 @@ test('원본이 없는 고른 사진은 빼고 이 글에 쓴다고 적지 않�
   expect(store.get('events/e1/photos/ph2')).toMatchObject({ usedByPostId: null });
 });
 
+test('원본이 없는 사진이 있어도 나머지 사진은 정한 카드 묶음에 그대로 남는다', async () => {
+  gen.generatePost.mockClear();
+  gen.generatePost.mockResolvedValue({ content: sampleContent(), issues: [] });
+  const { store, run } = await reviewSetup();
+  setCardSizes(store, [1, 2]);
+  store.set('events/e1/photos/n1', photoDoc(3));
+  store.set(
+    'events/e1/photos/n1/blob/full',
+    store.get('events/e1/photos/ph1/blob/full') as Record<string, unknown>,
+  );
+  // 카드: [ph2], [ph1, n1]. ph2 원본이 없으면 첫 카드가 비어 빠지고 두 번째 카드는 그대로 2장이다.
+  store.delete('events/e1/photos/ph2/blob/full');
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  await run();
+  log.mockRestore();
+  const input = gen.generatePost.mock.calls[0][1];
+  expect(input.photos.map((p: { ref: { photoId: string } }) => p.ref.photoId)).toEqual([
+    'ph1',
+    'n1',
+  ]);
+  expect(input.photoCards).toEqual([2]);
+});
+
 test('다시 만들기가 실패하면 사진을 지우지 않는다', async () => {
   gen.generatePost.mockClear();
   gen.generatePost.mockRejectedValue(new ClaudeRefusalError('x'));
