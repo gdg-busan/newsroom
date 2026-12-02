@@ -1,5 +1,6 @@
 import { planBodyLayout } from '../../model/card-layout';
 import { BRAND_CYCLE, CARD_COLORS } from '../../model/card-tokens';
+import { MAX_PHOTOS_PER_CARD } from '../../model/schema';
 import { CardLogo } from '../card-logo';
 import { fitFontSize } from '../fit-font-size';
 import {
@@ -232,9 +233,18 @@ const PHOTO_GAP = 16;
  * 사진 카드의 사진 칸(명세 §5.4). 1장은 한 칸, 2장은 위아래, 3장은 위 하나·아래 둘, 4장은 2×2다.
  * 5장째부터는 그리지 않는다(생성이 4장까지 묶는다).
  */
-function PhotoGrid({ srcs, width, height }: { srcs: string[]; width: number; height: number }) {
+function PhotoGrid({
+  srcs: all,
+  width,
+  height,
+}: {
+  srcs: string[];
+  width: number;
+  height: number;
+}) {
+  const srcs = all.slice(0, MAX_PHOTOS_PER_CARD);
   const rows =
-    srcs.length >= 4
+    srcs.length === 4
       ? [srcs.slice(0, 2), srcs.slice(2, 4)]
       : [srcs.slice(0, 1), srcs.slice(1)].filter((r) => r.length > 0);
   const rowHeight = (height - PHOTO_GAP * (rows.length - 1)) / rows.length;

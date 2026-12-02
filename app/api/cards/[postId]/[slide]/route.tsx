@@ -3,6 +3,7 @@ import { type Event, eventSchema } from '@/entities/event';
 import {
   cardFacts,
   hasPhotoSlides,
+  MAX_PHOTOS_PER_CARD,
   photoRefsOf,
   postSchema,
   slideLayout,
@@ -63,7 +64,8 @@ export async function GET(
   const layout = slideLayout(slide, slideIndex, slides.length, hasPhotoSlides(content));
   // 사진 카드는 그 카드의 모든 사진, 사진 표지·마무리는 고른 첫·마지막 사진을 패널 안에 그린다.
   const refs = photoRefsOf(content);
-  const cardRefs = slidePhotosOf(slide);
+  // 카드에 그리지 않는 사진(5번째부터)은 읽지 않고, 없어도 404로 보지 않는다.
+  const cardRefs = slidePhotosOf(slide).slice(0, MAX_PHOTOS_PER_CARD);
   const coverRef =
     layout === 'photoCover' ? refs[0] : layout === 'photoClosing' ? refs.at(-1) : undefined;
   const photoRefs = cardRefs.length > 0 ? cardRefs : coverRef ? [coverRef] : [];

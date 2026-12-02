@@ -187,6 +187,22 @@ describe('사진 슬라이드', () => {
     expect((await call('1')).status).toBe(404);
   });
 
+  test('카드에 그리지 않는 5번째 이후 사진은 읽지 않아 없어도 그린다', async () => {
+    const content = samplePhotoContent();
+    content.instagram.slides[1].extraPhotos = ['ph2', 'ph3', 'ph4', 'gone'].map((photoId) => ({
+      eventId: 'e1',
+      photoId,
+    }));
+    mocks.fs = fakeFirestore({
+      'posts/p1': { ...doc, content },
+      ...photos,
+      'events/e1/photos/ph3/blob/full': { data: jpeg },
+      'events/e1/photos/ph4/blob/full': { data: jpeg },
+    });
+    expect((await call('1')).status).toBe(200);
+    expect(lastRender().extraPhotoJpegs).toHaveLength(3);
+  });
+
   test('한 장 카드(예전 글)는 추가 사진 없이 그린다', async () => {
     mocks.fs = fakeFirestore({ 'posts/p1': photoDoc, ...photos });
     await call('1');

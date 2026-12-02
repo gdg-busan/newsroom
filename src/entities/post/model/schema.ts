@@ -166,6 +166,9 @@ export const generatedContentSchema = postContentSchema.extend({
 });
 export type PostContent = z.infer<typeof postContentSchema>;
 
+/** 사진 카드 한 장에 그리는 사진 수의 상한. 카드 경로와 `PhotoGrid`가 같은 값을 쓴다. */
+export const MAX_PHOTOS_PER_CARD = 4;
+
 /** 슬라이드 한 장의 사진. `photo`, `extraPhotos` 순서이고 사진 카드가 아니면 빈 배열이다. */
 export const slidePhotosOf = (s: Slide): SlidePhoto[] =>
   s.photo ? [s.photo, ...(s.extraPhotos ?? [])] : [];
