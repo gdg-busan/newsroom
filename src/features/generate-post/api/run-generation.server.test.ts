@@ -291,6 +291,54 @@ test('고른 사진은 앞에서부터 8장까지만 쓴다', async () => {
   expect(store.get('events/e1/photos/n7')).toMatchObject({ usedByPostId: null });
 });
 
+const setCardSizes = (store: Map<string, Record<string, unknown>>, photoCardSizes: number[]) => {
+  const event = store.get('events/e1') as { review: Record<string, unknown> };
+  store.set('events/e1', { ...event, review: { ...event.review, photoCardSizes } });
+};
+
+test('행사의 사진 카드 묶음대로 카드 장수를 넘긴다', async () => {
+  gen.generatePost.mockClear();
+  gen.generatePost.mockResolvedValue({ content: sampleContent(), issues: [] });
+  const { store, run } = await reviewSetup();
+  setCardSizes(store, [2]);
+  await run();
+  const input = gen.generatePost.mock.calls[0][1];
+  expect(input.photos.map((p: { ref: { photoId: string } }) => p.ref.photoId)).toEqual([
+    'ph2',
+    'ph1',
+  ]);
+  expect(input.photoCards).toEqual([2]);
+});
+
+test('묶음을 적용한 사진 카드가 8장을 넘으면 앞 8장의 사진만 쓴다', async () => {
+  gen.generatePost.mockClear();
+  gen.generatePost.mockResolvedValue({ content: sampleContent(), issues: [] });
+  const { store, run } = await reviewSetup();
+  setCardSizes(store, [2]);
+  const blob = store.get('events/e1/photos/ph1/blob/full');
+  for (let i = 1; i <= 9; i++) {
+    store.set(`events/e1/photos/n${i}`, photoDoc(10 + i));
+    store.set(`events/e1/photos/n${i}/blob/full`, blob as Record<string, unknown>);
+  }
+  await run();
+  const input = gen.generatePost.mock.calls[0][1];
+  // 카드: [ph2,ph1], n1 … n9 한 장씩 → 10장 중 앞 8장(사진 9장)
+  expect(input.photos.map((p: { ref: { photoId: string } }) => p.ref.photoId)).toEqual([
+    'ph2',
+    'ph1',
+    'n1',
+    'n2',
+    'n3',
+    'n4',
+    'n5',
+    'n6',
+    'n7',
+  ]);
+  expect(input.photoCards).toEqual([2, 1, 1, 1, 1, 1, 1, 1]);
+  expect(store.get('events/e1/photos/n7')).toMatchObject({ usedByPostId: 'p1' });
+  expect(store.get('events/e1/photos/n8')).toMatchObject({ usedByPostId: null });
+});
+
 test('원본이 없는 고른 사진은 빼고 이 글에 쓴다고 적지 않는다', async () => {
   gen.generatePost.mockClear();
   gen.generatePost.mockResolvedValue({ content: sampleContent(), issues: [] });

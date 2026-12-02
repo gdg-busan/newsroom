@@ -12,7 +12,12 @@ import {
   type SlidePhoto,
   stageLabel,
 } from '@/entities/post';
-import { MAX_PHOTO_CARDS, selectedPhotos } from '@/entities/review-photo';
+import {
+  groupPhotoCards,
+  MAX_PHOTO_CARDS,
+  MAX_SELECTED_PHOTOS,
+  selectedPhotos,
+} from '@/entities/review-photo';
 import {
   deletePhotosAdmin,
   listEventPhotos,
@@ -68,27 +73,33 @@ function reasonOf(e: unknown): string | null {
 /** Claude에 넘기는 사진 폭. 원본(1080px)을 줄여 토큰을 아낀다. */
 const PHOTO_PROMPT_WIDTH = 540;
 
-type ReviewPhotos = { photos: GenerateInput['photos']; unused: SlidePhoto[] };
+type ReviewPhotos = {
+  photos: GenerateInput['photos'];
+  photoCards?: number[];
+  unused: SlidePhoto[];
+};
 
 /**
  * 후기 글에 쓸 사진을 고른 순서대로 준비하고 고른 사진에 이 글을 적는다. 어느 글에도 쓰이지 않거나
  * 이 글에서 뺀 사진은 `unused`로 돌려주고, 초안을 저장한 뒤에 지운다(명세 §5 「지우기」). 생성이 실패하면
  * 예전 글이 그 사진을 계속 가리키므로 먼저 지우지 않는다. 고른 사진이 없으면 아무것도 지우지 않는다.
- * 고른 사진은 8장까지라 표지·마무리를 더해 10장이다. 미확인: Instagram 캐러셀 최대 10장(문서 기준)
+ * 원본이 있는 사진을 행사의 묶음(`photoCardSizes`)대로 카드로 나눠 앞의 8장 카드에 든 사진만 쓴다.
+ * 표지·마무리를 더해 10장이다. 미확인: Instagram 캐러셀 최대 10장(문서 기준)
  */
 async function prepareReviewPhotos(
   db: Firestore,
   postId: string,
   eventId: string,
+  photoCardSizes: number[],
 ): Promise<ReviewPhotos> {
   const none: ReviewPhotos = { photos: undefined, unused: [] };
   const all = await listEventPhotos(db, eventId);
-  // 화면이 8장까지만 고르게 하지만 서버에서도 고른 순서대로 앞의 8장만 쓴다.
-  const selected = selectedPhotos(all).slice(0, MAX_PHOTO_CARDS);
+  // 화면이 20장까지만 고르게 하지만 서버에서도 고른 순서대로 앞의 20장만 읽는다.
+  const selected = selectedPhotos(all).slice(0, MAX_SELECTED_PHOTOS);
   if (!selected.length) return none;
   const ref = (photoId: string) => ({ eventId, photoId });
   // 원본을 먼저 읽는다. 원본이 없는 사진은 빼고, 이 글에 쓴다고 적지 않는다.
-  const photos: NonNullable<GenerateInput['photos']> = [];
+  const read: NonNullable<GenerateInput['photos']> = [];
   for (const p of selected) {
     const jpeg = await readPhotoJpeg(db, ref(p.id));
     if (!jpeg) {
@@ -96,8 +107,11 @@ async function prepareReviewPhotos(
       continue;
     }
     const small = await sharp(jpeg).resize({ width: PHOTO_PROMPT_WIDTH }).jpeg().toBuffer();
-    photos.push({ ref: ref(p.id), jpegBase64: small.toString('base64') });
+    read.push({ ref: ref(p.id), jpegBase64: small.toString('base64') });
   }
+  // 화면이 카드 8장을 넘지 않게 막지만 서버에서도 앞의 8장 카드만 쓴다. 뒤 사진은 이 글에 쓴다고 적지 않는다.
+  const cards = groupPhotoCards(read, photoCardSizes).slice(0, MAX_PHOTO_CARDS);
+  const photos = cards.flat();
   if (!photos.length) return none;
   await markPhotosUsed(
     db,
@@ -107,7 +121,7 @@ async function prepareReviewPhotos(
   const unused = all
     .filter((p) => p.selectedOrder === null && (!p.usedByPostId || p.usedByPostId === postId))
     .map((p) => ref(p.id));
-  return { photos, unused };
+  return { photos, photoCards: cards.map((c) => c.length), unused };
 }
 
 /**
@@ -233,9 +247,9 @@ export async function runGeneration(postId: string, { db, caller, runNews }: Dep
       post.stage,
       post.countdownDay,
     );
-    const { photos, unused } =
+    const { photos, photoCards, unused }: ReviewPhotos =
       post.stage === 'review'
-        ? await prepareReviewPhotos(db, postId, post.eventId)
+        ? await prepareReviewPhotos(db, postId, post.eventId, event.review.photoCardSizes)
         : { photos: undefined, unused: [] };
     const maxEmoji = captionMaxEmoji(styleSamples);
     const { content, issues, layoutFixes } = await generatePost(caller, {
@@ -251,7 +265,7 @@ export async function runGeneration(postId: string, { db, caller, runNews }: Dep
       bannedPhrases,
       allowedUrls,
       maxEmoji,
-      ...(photos && { photos }),
+      ...(photos && { photos, photoCards }),
     });
     logLayoutFixes(postId, layoutFixes);
     await saveDraft({

@@ -37,7 +37,22 @@ export type PromptInput = {
   allowedUrls?: string[];
   /** 후기 글에 고른 사진(고른 순서). 있으면 표지·사진 대체 텍스트·마무리 형식으로 받는다. */
   photos?: { ref: SlidePhoto; jpegBase64: string }[];
+  /** 사진 카드마다 든 사진 수(`photos` 순서대로). 없으면 사진마다 카드 한 장이다. */
+  photoCards?: number[];
 };
+
+/** `photos`를 카드마다 든 사진 수(`sizes`)대로 앞에서 나누고, 남은 사진은 한 장씩 카드로 둔다. */
+export function splitPhotoCards<T>(photos: T[], sizes: number[] = []): T[][] {
+  const cards: T[][] = [];
+  let i = 0;
+  for (const size of sizes) {
+    if (i >= photos.length) break;
+    cards.push(photos.slice(i, i + size));
+    i += size;
+  }
+  while (i < photos.length) cards.push([photos[i++]]);
+  return cards;
+}
 
 const KIND_RULES = {
   event: `## 행사 글
@@ -85,7 +100,7 @@ ${FORMAT_RULES}
 
 ${KIND_RULES[input.kind]}
 
-${input.photos?.length ? PHOTO_RULES : layoutRules(allowedLayouts(input.kind, input.stage))}`;
+${input.photos?.length ? photoRules(input) : layoutRules(allowedLayouts(input.kind, input.stage))}`;
 }
 
 /**
@@ -110,13 +125,21 @@ ${allowed.map((l) => `- ${l}: ${LAYOUT_GUIDES[l]}`).join('\n')}
 - 제목에서 형광펜으로 강조할 어절이 첫 어절이 아니면 highlight에 그 어절을 제목에 적힌 그대로 씁니다.`;
 }
 
-const PHOTO_RULES = `## 사진 후기 글
-- 첨부한 사진은 운영진이 고른 순서대로입니다. 캐러셀은 글자 표지 → 사진 → 글자 마무리 순서로 올라갑니다.
+function photoRules(input: PromptInput): string {
+  let n = 0;
+  const cards = splitPhotoCards(input.photos ?? [], input.photoCards).map(
+    (card, i) => `- 카드 ${i + 1}: 사진 ${card.map(() => ++n).join('·')}`,
+  );
+  return `## 사진 후기 글
+- 첨부한 사진은 운영진이 고른 순서대로입니다. 캐러셀은 글자 표지 → 사진 카드 → 글자 마무리 순서로 올라갑니다.
+- 사진 카드마다 첨부한 사진이 이렇게 들어갑니다(사진 번호는 첨부 순서).
+${cards.join('\n')}
 - cover는 표지 카드, closing은 마무리 카드입니다. 둘 다 제목·본문·대체 텍스트를 씁니다. 제목은 20자 안쪽으로 씁니다. 제목에서 형광펜으로 강조할 어절이 첫 어절이 아니면 highlight에 그 어절을 제목에 적힌 그대로 씁니다.
-- photoAlts에는 첨부한 사진마다 대체 텍스트를 첨부한 순서대로 하나씩 씁니다. 개수는 사진 수와 같아야 합니다.
-- photoCaptions에는 사진 카드에 올릴 설명 한 줄을 첨부한 순서대로 하나씩 씁니다. 사진에 보이는 장면을 30자 안쪽으로 씁니다. 개수는 사진 수와 같아야 합니다.
+- photoAlts에는 사진 카드마다 대체 텍스트를 카드 순서대로 하나씩 씁니다. 개수는 사진 카드 수와 같아야 합니다. 사진이 여러 장인 카드의 대체 텍스트는 들어 있는 사진을 모두 설명합니다.
+- photoCaptions에는 사진 카드에 올릴 설명 한 줄을 카드 순서대로 하나씩 씁니다. 카드에 보이는 장면을 30자 안쪽으로 씁니다. 개수는 사진 카드 수와 같아야 합니다.
 - 대체 텍스트는 사진에 보이는 것만 씁니다. 분위기나 감정을 짐작해 더하지 않습니다.
 - 사진 속 인물 이름을 짐작해 쓰지 않습니다. 이름은 <material>에 있어도 사진 속 누구인지 단정하지 않습니다.`;
+}
 
 function materialBlock(input: PromptInput): string {
   return [
@@ -132,8 +155,9 @@ function materialBlock(input: PromptInput): string {
 
 export function draftPrompt(input: PromptInput): string {
   const n = input.photos?.length;
+  const cards = n ? splitPhotoCards(input.photos ?? [], input.photoCards).length : 0;
   const photos = n
-    ? `\n\n사진 ${n}장을 첨부했습니다. 표지·마무리 카드, 사진 ${n}장의 대체 텍스트, 캡션, 스레드 글을 씁니다.`
+    ? `\n\n사진 ${n}장을 첨부했습니다. 표지·마무리 카드, 사진 카드 ${cards}장의 대체 텍스트, 캡션, 스레드 글을 씁니다.`
     : '';
   return `${materialBlock(input)}\n\n위 재료로 인스타그램 캐러셀과 스레드 글 초안을 씁니다.${photos}`;
 }
