@@ -166,10 +166,17 @@ export const generatedContentSchema = postContentSchema.extend({
 });
 export type PostContent = z.infer<typeof postContentSchema>;
 
+/** 슬라이드 한 장의 사진. `photo`, `extraPhotos` 순서이고 사진 카드가 아니면 빈 배열이다. */
+export const slidePhotosOf = (s: Slide): SlidePhoto[] =>
+  s.photo ? [s.photo, ...(s.extraPhotos ?? [])] : [];
+
+/** 사진 카드마다의 사진 묶음. 슬라이드 순서다. */
+export const photoCardsOf = (content: PostContent | null): SlidePhoto[][] =>
+  content?.instagram.slides.map(slidePhotosOf).filter((c) => c.length > 0) ?? [];
+
 /** 슬라이드 순서대로의 사진 참조. 카드마다 `photo`, `extraPhotos` 순서다. */
 export const photoRefsOf = (content: PostContent | null): SlidePhoto[] =>
-  content?.instagram.slides.flatMap((s) => (s.photo ? [s.photo, ...(s.extraPhotos ?? [])] : [])) ??
-  [];
+  photoCardsOf(content).flat();
 
 export const hasPhotoSlides = (content: PostContent | null) => photoRefsOf(content).length > 0;
 

@@ -6,6 +6,7 @@ import {
   hasPhotoSlides,
   isStaleGeneration,
   makePost,
+  photoCardsOf,
   photoRefsOf,
   postContentSchema,
   postSchema,
@@ -186,6 +187,7 @@ test('여러 장 카드는 첫 사진을 photo, 나머지를 extraPhotos에 두�
   expect(c.instagram.slides[1]).toMatchObject({ photo: refs[0], extraPhotos: [refs[1]] });
   expect(c.instagram.slides[2]).not.toHaveProperty('extraPhotos');
   expect(c.instagram.slides[3]).toMatchObject({ photo: more[0], extraPhotos: more.slice(1) });
+  expect(photoCardsOf(c)).toEqual(cards);
   expect(photoRefsOf(c)).toEqual([...refs, ...more]);
   expect(postContentSchema.parse(c)).toEqual(c);
   expect(toPhotoDraft(c)).toEqual(photoDraft);

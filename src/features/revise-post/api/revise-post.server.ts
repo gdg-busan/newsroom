@@ -5,6 +5,7 @@ import {
   generatedPhotoContentSchema,
   type Post,
   type PostContent,
+  photoCardsOf,
   type RevisionScope,
   runChecks,
   toPhotoDraft,
@@ -57,9 +58,7 @@ export async function revisePost(
   const system = systemPrompt(base);
   const draft = scope.kind === 'all' ? toPhotoDraft(current) : null;
   // 대체 텍스트·설명은 사진 카드마다 하나다. 여러 장 카드는 원래 묶음 그대로 다시 조립한다.
-  const cards = current.instagram.slides.flatMap((s) =>
-    s.photo ? [[s.photo, ...(s.extraPhotos ?? [])]] : [],
-  );
+  const cards = photoCardsOf(current);
   const photoSchema = generatedPhotoContentSchema.extend({
     photoAlts: z.array(z.string().min(1)).length(cards.length),
     photoCaptions: z.array(z.string()).length(cards.length),
