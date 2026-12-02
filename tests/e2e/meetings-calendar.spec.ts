@@ -73,8 +73,15 @@ test('달력에 행사 띠와 회의가 보이고 범례 색이 같다', async (
   expect(dot).toBe(legendDot);
   await capture(page, 'calendar-meeting');
 
-  // 시드 행사는 2026-12에 있다(다른 흐름이 날짜를 바꿔도 같은 달이다).
-  await page.getByRole('button', { name: '다음 달' }).click();
+  // 시드 행사는 2026-12에 있다(다른 흐름이 날짜를 바꿔도 같은 달이다). 달력은 이번 달(서울)에서 열리므로
+  // 오늘과의 달 차이만큼 넘긴다. 「다음 달」 한 번으로 두면 2026-12부터 실패한다(2026-12-02 CI).
+  const [y, m] = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul' })
+    .format(new Date())
+    .split('-')
+    .map(Number);
+  const diff = (2026 - y) * 12 + (12 - m);
+  for (let i = 0; i < Math.abs(diff); i++)
+    await page.getByRole('button', { name: diff > 0 ? '다음 달' : '이전 달' }).click();
   const band = page.getByRole('link', { name: '행사 Builder Day 부산 (예시)' });
   await expect(band).toBeVisible();
   const swatch = legend.getByText('Builder Day 부산 (예시)').locator('span').first();
