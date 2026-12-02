@@ -163,3 +163,12 @@ test('주제가 있어도 후보에 없는 URL은 버린다', async () => {
   });
   expect((await collectNews(caller, topicOpts)).picked).toBeNull();
 });
+test.each([
+  'data:text/html,<b>x</b>',
+  'javascript:alert(1)',
+  'pickle.example/notice/1',
+  'ftp://pickle.example/a',
+])('주제가 있어도 http(s)가 아닌 주소 %s는 버린다', async (url) => {
+  const { caller } = fakeCaller({ candidates: [cand(url)], pickedUrl: url });
+  expect((await collectNews(caller, topicOpts)).picked).toBeNull();
+});

@@ -43,7 +43,12 @@ const bodySchema = ({
         memo: z.string().max(memoMaxChars).optional(),
         instruction,
         desiredAt: z.iso.datetime({ offset: true }).optional(),
-        topic: z.string().trim().max(NEWS_TOPIC_MAX).optional(),
+        topic: z
+          .string()
+          .trim()
+          .max(NEWS_TOPIC_MAX)
+          .optional()
+          .transform((t) => t || undefined),
       })
       // 메모 글은 메모가 재료이므로 비어 있으면 만들지 않는다. 기술 소식은 메모를 받지 않는다.
       .refine((b) => (isMemoKind(b.kind) ? !!b.memo?.trim() : b.memo === undefined))

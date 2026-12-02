@@ -59,6 +59,15 @@ ${fence('topic', topic)}
 - 주제와 관련 있는 글이 없으면 pickedUrl을 null로 둡니다.`;
 }
 
+/** 도메인으로 좁히지 않은 검색 결과도 글 링크로 나가므로 http(s) 주소만 받는다. */
+const isWebUrl = (url: string) => {
+  try {
+    return ['https:', 'http:'].includes(new URL(url).protocol);
+  } catch {
+    return false;
+  }
+};
+
 const hostAllowed = (url: string, domains: string[]) => {
   try {
     const host = new URL(url).hostname.toLowerCase();
@@ -93,7 +102,9 @@ export async function collectNews(
   const picked = candidates.find((c) => c.url === pickedUrl);
   const ok =
     picked &&
-    (topic || (hostAllowed(picked.url, domains) && picked.publishedAt >= since)) &&
+    (topic
+      ? isWebUrl(picked.url)
+      : hostAllowed(picked.url, domains) && picked.publishedAt >= since) &&
     picked.publishedAt <= latest;
   return { picked: ok ? picked : null, candidates };
 }

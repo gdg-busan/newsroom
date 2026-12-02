@@ -108,7 +108,8 @@ export async function runWeeklyNews(
     layoutFixes = [],
   } = await deps.generatePost(deps.caller, {
     kind: 'news',
-    stageOrTopic: picked.title,
+    // 원문이 여러 기능을 다뤄도 운영진이 적은 주제를 중심으로 쓰게 한다. 사실 근거는 여전히 원문이다.
+    stageOrTopic: topic ? `주제: ${topic}\n원문 제목: ${picked.title}` : picked.title,
     material,
     info: {},
     sources,

@@ -84,7 +84,7 @@ export function NewPostForm({
     if (isMemoKind(kind) && !memo.trim()) errors.memo = '메모를 써 주세요';
     if (isMemoKind(kind) && memo.length > memoMaxChars)
       errors.memo = `메모는 ${memoMaxChars.toLocaleString()}자 이하로 써 주세요`;
-    if (kind === 'news' && topic.length > NEWS_TOPIC_MAX)
+    if (kind === 'news' && topic.trim().length > NEWS_TOPIC_MAX)
       errors.topic = `주제는 ${NEWS_TOPIC_MAX.toLocaleString()}자 이하로 써 주세요`;
     if (instruction.length > instructionMaxChars)
       errors.instruction = `추가 지시는 ${instructionMaxChars.toLocaleString()}자 이하로 써 주세요`;
