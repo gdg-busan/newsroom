@@ -139,7 +139,18 @@ test('사진을 줄여 올리고 키보드로 고르고 순서를 바꾸며, 사
 
 test.describe('사진 카드 묶음', () => {
   const CARDS_EVENT_ID = 'e2e-photo-cards-event';
-  const COLORS = ['#c0392b', '#2980b9', '#27ae60', '#8e44ad', '#d35400'];
+  const COLORS = [
+    '#c0392b',
+    '#2980b9',
+    '#27ae60',
+    '#8e44ad',
+    '#d35400',
+    '#16a085',
+    '#2c3e50',
+    '#f39c12',
+    '#7f8c8d',
+    '#e84393',
+  ];
 
   test.beforeAll(async () => {
     const seed = await db().doc(`events/${SEED.eventId}`).get();
@@ -151,7 +162,7 @@ test.describe('사진 카드 묶음', () => {
         title: '사진 카드 시험 행사 (예시)',
         review: { ...data.review, photoCardSizes: [] },
       });
-    // 미리보기만 있는 가짜 사진 5장. 앞의 3장을 골라 둔다.
+    // 미리보기만 있는 가짜 사진 10장. 앞의 3장을 골라 둔다.
     for (const [i, background] of COLORS.entries()) {
       const thumb = await sharp({ create: { width: 270, height: 338, channels: 3, background } })
         .jpeg()
@@ -163,7 +174,7 @@ test.describe('사진 카드 묶음', () => {
           width: 1080,
           height: 1350,
           size: thumb.length,
-          uploadedAt: `2026-11-28T10:00:0${i}.000Z`,
+          uploadedAt: `2026-11-28T10:00:${String(i).padStart(2, '0')}.000Z`,
           uploadedBy: SEED.operator,
           selectedOrder: i < 3 ? i + 1 : null,
           usedByPostId: null,
@@ -218,5 +229,28 @@ test.describe('사진 카드 묶음', () => {
       .getByRole('heading', { name: '후기 사진' })
       .locator('xpath=../..')
       .screenshot({ path: `${OUT}/cards-390.png` });
+
+    // 사진 카드 8장을 채운 뒤 묶음을 줄여 9장이 되면 저장하지 않고 목록 옆에 알린다.
+    for (let n = 5; n <= 10; n++)
+      await page.getByRole('button', { name: `사진 ${n}`, exact: true }).click();
+    await expect(cards.getByRole('listitem')).toHaveCount(8);
+    await cards.getByRole('combobox', { name: '카드 1 사진 2장' }).click();
+    await page.getByRole('option', { name: '1장' }).click();
+    const section = page.getByRole('region', { name: '사진 카드' });
+    const error = cards
+      .getByRole('listitem')
+      .first()
+      .getByText('사진 카드는 8장까지입니다. 묶음을 늘리거나 사진을 빼 주세요.');
+    await expect(error).toBeInViewport();
+    await expect
+      .poll(async () => (await db().doc(`events/${CARDS_EVENT_ID}`).get()).data()?.review)
+      .toMatchObject({ photoCardSizes: [2, 2] });
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+      ),
+    ).toBe(true);
+    await page.screenshot({ path: `${OUT}/cards-error-390.png` });
+    await section.screenshot({ path: `${OUT}/cards-section-390.png` });
   });
 });

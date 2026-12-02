@@ -63,6 +63,8 @@ const renderGrid = (hasAlbum = true, cardSizes: number[] = []) => {
     </QueryClientProvider>,
   );
 };
+// 맨 위 알림 영역. 고른 사진이 있으면 「사진 카드」 목록 옆에도 알림 영역이 있다.
+const topAlert = () => screen.getAllByRole('alert')[0];
 const selectedN = (n: number, total = n) =>
   Array.from({ length: total }, (_, i) =>
     makeReviewPhoto({ id: `p${i}`, selectedOrder: i < n ? i + 1 : null }),
@@ -115,7 +117,7 @@ test('사진 카드가 8장을 넘게 고르면 고르지 않고 묶음을 늘�
   renderGrid();
   await user.click(await screen.findByRole('button', { name: '사진 9' }));
   expect(updateSelection).not.toHaveBeenCalled();
-  expect(screen.getByRole('alert')).toHaveTextContent(
+  expect(topAlert()).toHaveTextContent(
     '사진 카드는 8장까지입니다. 묶음을 늘리거나 사진을 빼 주세요.',
   );
 });
@@ -136,7 +138,7 @@ test('묶음이 있으면 사진 카드 8장 안에서 20장까지 고르고, �
   renderGrid(true, [4, 4, 4, 4, 4]);
   await user.click(await screen.findByRole('button', { name: '사진 21' }));
   expect(updateSelection).not.toHaveBeenCalled();
-  expect(screen.getByRole('alert')).toHaveTextContent('사진은 20장까지 고를 수 있습니다.');
+  expect(topAlert()).toHaveTextContent('사진은 20장까지 고를 수 있습니다.');
 });
 
 test('고른 사진을 묶음대로 사진 카드로 나눠 보인다', async () => {
@@ -191,9 +193,30 @@ test('묶음을 바꿔 사진 카드가 8장을 넘으면 저장하지 않고 �
   await user.click(await screen.findByRole('combobox', { name: '카드 1 사진 2장' }));
   await user.click(screen.getByRole('option', { name: '1장' }));
   expect(updateReviewPhotoCards).not.toHaveBeenCalled();
-  expect(screen.getByRole('alert')).toHaveTextContent(
+  // 좁은 화면에서 위쪽 알림이나 8장 목록의 끝은 몇 화면 떨어져 있으므로 오류는 바꾼 카드 아래에 보인다.
+  const card = within(screen.getByRole('list', { name: '사진 카드' })).getAllByRole('listitem')[0];
+  expect(within(card).getByRole('alert')).toHaveTextContent(
     '사진 카드는 8장까지입니다. 묶음을 늘리거나 사진을 빼 주세요.',
   );
+  expect(screen.getAllByRole('alert')[0]).toBeEmptyDOMElement();
+});
+
+test('사진 카드 미리보기는 실제 카드처럼 2장은 위아래, 3장은 위 하나·아래 둘, 4장은 2×2로 놓는다', async () => {
+  photos = selectedN(9);
+  renderGrid(true, [2, 4, 4]);
+  const items = within(await screen.findByRole('list', { name: '사진 카드' })).getAllByRole(
+    'listitem',
+  );
+  const cells = (i: number) => [...items[i].querySelectorAll('[data-photo-cell]')];
+  // [p0,p1] 위아래, [p2..p5] 2×2, [p6..p8] 위 하나·아래 둘
+  expect(cells(0).map((c) => c.className.includes('col-span-2'))).toEqual([true, true]);
+  expect(cells(1).map((c) => c.className.includes('col-span-2'))).toEqual([
+    false,
+    false,
+    false,
+    false,
+  ]);
+  expect(cells(2).map((c) => c.className.includes('col-span-2'))).toEqual([true, false, false]);
 });
 
 test('30장이면 올리기를 막는다', async () => {
@@ -219,9 +242,7 @@ test('사진을 줄여 올리고, 줄이지 못한 사진은 이름을 알린다
     new File(['a'], 'ok.jpg', { type: 'image/jpeg' }),
     new File(['b'], 'big.jpg', { type: 'image/jpeg' }),
   ]);
-  await waitFor(() =>
-    expect(screen.getByRole('alert')).toHaveTextContent('사진을 줄이지 못했습니다: big.jpg'),
-  );
+  await waitFor(() => expect(topAlert()).toHaveTextContent('사진을 줄이지 못했습니다: big.jpg'));
   expect(uploadPhoto).toHaveBeenCalledTimes(1);
   expect(uploadPhoto).toHaveBeenCalledWith('e1', { full, thumb, by: 'a@example.com' });
   // 「앨범에서 고르기」의 결과 알림 영역도 늘 있으므로 글자로 찾는다.
@@ -239,9 +260,7 @@ test('남은 자리보다 많이 고르면 남은 만큼만 올린다', async ()
     new File(['b'], 'b.jpg', { type: 'image/jpeg' }),
   ]);
   await waitFor(() => expect(uploadPhoto).toHaveBeenCalledTimes(1));
-  expect(screen.getByRole('alert')).toHaveTextContent(
-    '한 행사에 사진은 30장까지 올릴 수 있습니다.',
-  );
+  expect(topAlert()).toHaveTextContent('한 행사에 사진은 30장까지 올릴 수 있습니다.');
 });
 
 test('「앨범에서 고르기」는 앨범 링크가 있고 사진 목록을 읽은 뒤에만 누를 수 있다', async () => {

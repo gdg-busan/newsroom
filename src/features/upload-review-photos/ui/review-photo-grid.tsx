@@ -2,7 +2,7 @@
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ZoomInIcon } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { type Event, updateReviewPhotoCards } from '@/entities/event';
 import {
   groupPhotoCards,
@@ -37,7 +37,13 @@ const isCardSize = (n: number | undefined) =>
   (PHOTO_CARD_SIZES as readonly (number | undefined)[]).includes(n);
 
 /** 미리보기 바이트를 이미지 주소로 바꾼다. 화면에서 빠지면 주소를 풀어 준다. */
-function Thumb({ bytes }: { bytes: Uint8Array }) {
+function Thumb({
+  bytes,
+  className = 'block h-auto w-full',
+}: {
+  bytes: Uint8Array;
+  className?: string;
+}) {
   const [src, setSrc] = useState<string>();
   useEffect(() => {
     const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: 'image/jpeg' }));
@@ -46,7 +52,7 @@ function Thumb({ bytes }: { bytes: Uint8Array }) {
   }, [bytes]);
   return (
     // biome-ignore lint/performance/noImgElement: 문서에 담긴 미리보기 바이트를 그대로 보여 준다
-    <img src={src} alt="" width={270} height={338} className="block h-auto w-full" />
+    <img src={src} alt="" width={270} height={338} className={className} />
   );
 }
 
@@ -85,6 +91,9 @@ export function ReviewPhotoGrid({
   const [busy, setBusy] = useState(false);
   const [importing, setImporting] = useState(false);
   const [errors, setErrors] = useState<string[]>([]);
+  // 묶음 변경 오류는 바꾼 카드 아래에 보인다. 좁은 화면에서 위쪽 알림이나 8장 목록의 끝은 몇 화면 떨어져 있다.
+  const [cardError, setCardError] = useState<{ index: number; message: string } | null>(null);
+  const cardsTitle = useId();
   const [status, setStatus] = useState('');
   // 순번이 아니라 id로 든다. 다른 운영진이 사진을 지워도 보던 사진이 바뀌지 않는다.
   const [viewingId, setViewingId] = useState<string | null>(null);
@@ -170,17 +179,17 @@ export function ReviewPhotoGrid({
       i === index ? size : isCardSize(prev[i]) ? prev[i] : 1,
     );
     if (groupPhotoCards(selectedPhotos(latest()), next).length > MAX_PHOTO_CARDS) {
-      setErrors([CARD_LIMIT_MESSAGE]);
+      setCardError({ index, message: CARD_LIMIT_MESSAGE });
       return;
     }
     client.setQueryData<Event | null>(eventKey, (e) =>
       e ? { ...e, review: { ...e.review, photoCardSizes: next } } : e,
     );
-    setErrors([]);
+    setCardError(null);
     try {
       await updateReviewPhotoCards(eventId, next);
     } catch {
-      setErrors(['사진 카드 묶음을 저장하지 못했습니다. 다시 시도해 주세요.']);
+      setCardError({ index, message: '사진 카드 묶음을 저장하지 못했습니다. 다시 시도해 주세요.' });
     }
   }
 
@@ -310,8 +319,10 @@ export function ReviewPhotoGrid({
       )}
 
       {cards.length > 0 && (
-        <div className="grid gap-3">
-          <h4 className="text-[15px] font-semibold">사진 카드</h4>
+        <section aria-labelledby={cardsTitle} className="grid gap-3">
+          <h4 id={cardsTitle} className="text-[15px] font-semibold">
+            사진 카드
+          </h4>
           <ul aria-label="사진 카드" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             {cards.map((card, i) => {
               const n = i + 1;
@@ -319,30 +330,48 @@ export function ReviewPhotoGrid({
               return (
                 <li key={card[0].id} className="grid content-start gap-2">
                   <p className="text-sm font-medium">카드 {n}</p>
-                  <div className={`grid gap-1 ${card.length > 1 ? 'grid-cols-2' : ''}`}>
-                    {card.map((p) => (
-                      <div key={p.id} className="overflow-hidden rounded-[4px]">
-                        <Thumb bytes={p.thumb} />
+                  {/* 실제 카드(`PhotoCard`)와 같게 놓는다: 1장 전체, 2장 위아래, 3장 위 하나·아래 둘, 4장 2×2. */}
+                  <div className="grid aspect-[4/5] grid-cols-2 grid-rows-2 gap-1">
+                    {card.map((p, j) => (
+                      <div
+                        key={p.id}
+                        data-photo-cell
+                        className={`overflow-hidden rounded-[4px] ${
+                          card.length === 1
+                            ? 'col-span-2 row-span-2'
+                            : card.length === 2 || (card.length === 3 && j === 0)
+                              ? 'col-span-2'
+                              : ''
+                        }`}
+                      >
+                        <Thumb bytes={p.thumb} className="block h-full w-full object-cover" />
                       </div>
                     ))}
                   </div>
-                  <Select value={String(size)} onValueChange={(v) => void resize(i, Number(v))}>
-                    <SelectTrigger className="w-full" aria-label={`카드 ${n} 사진 ${size}장`}>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {PHOTO_CARD_SIZES.map((s) => (
-                        <SelectItem key={s} value={String(s)}>
-                          {s}장
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  <div>
+                    <Select value={String(size)} onValueChange={(v) => void resize(i, Number(v))}>
+                      <SelectTrigger className="w-full" aria-label={`카드 ${n} 사진 ${size}장`}>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {PHOTO_CARD_SIZES.map((s) => (
+                          <SelectItem key={s} value={String(s)}>
+                            {s}장
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <div role="alert">
+                      {cardError?.index === i && (
+                        <ErrorText className="mt-2">{cardError.message}</ErrorText>
+                      )}
+                    </div>
+                  </div>
                 </li>
               );
             })}
           </ul>
-        </div>
+        </section>
       )}
 
       {viewed && (
