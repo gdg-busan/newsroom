@@ -169,6 +169,22 @@ test('기술 소식 글은 소식 작업(runNews)에 넘기고, 고를 소식이
   });
 });
 
+test('주제를 적은 기술 소식은 주제를 소식 작업에 넘기고, 못 찾으면 주제를 바꾸라고 알린다', async () => {
+  const { store, db } = setup({
+    kind: 'news',
+    eventId: null,
+    stage: null,
+    topic: '피클앱 내 미니앱',
+  });
+  const runNews = vi.fn(async () => 'skipped-no-topic' as const);
+  await runGeneration('p1', { db: db as never, caller: {} as never, runNews });
+  expect(runNews).toHaveBeenCalledWith(expect.objectContaining({ topic: '피클앱 내 미니앱' }));
+  expect(store.get('posts/p1')).toMatchObject({
+    status: 'failed',
+    error: '적은 주제로 원문을 찾지 못했습니다. 주제를 바꾸거나 원문 링크를 함께 적어 주세요',
+  });
+});
+
 const photoDoc = (selectedOrder: number | null, usedByPostId: string | null = null) => ({
   thumb: new Uint8Array([1]),
   width: 1080,

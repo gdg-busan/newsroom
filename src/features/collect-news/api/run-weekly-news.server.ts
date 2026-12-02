@@ -63,11 +63,16 @@ export const NEWS_RECENT_DAYS = 6;
 /**
  * 공식 소식 하나를 골라 소식 글 초안을 만든다. 주간 작업은 행사 글이 잡힌 주와 최근 6일 안(서울 날짜)에
  * 소식 글을 만든 경우 건너뛴다. 「새 글」 요청(`onDemand`)은 이 규칙 없이 한 번 돌고 예약 시각은 비워 둔다.
+ * 「새 글」의 주제(`topic`)가 있으면 그 주제로 원문을 찾는다.
  */
 export async function runWeeklyNews(
   deps: WeeklyNewsDeps,
   now: Date,
-  { onDemand = false, instruction }: { onDemand?: boolean; instruction?: string } = {},
+  {
+    onDemand = false,
+    instruction,
+    topic,
+  }: { onDemand?: boolean; instruction?: string; topic?: string } = {},
 ): Promise<WeeklyNewsResult> {
   const range = seoulWeekRange(now);
   if (!onDemand) {
@@ -90,6 +95,7 @@ export async function runWeeklyNews(
   const { picked } = await collectNews(deps.caller, {
     domains: ctx.newsDomains,
     since: ymd(addDays(monday, -7)),
+    ...(topic && { topic }),
   });
   if (!picked) return 'skipped-no-topic';
 

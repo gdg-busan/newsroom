@@ -17,6 +17,7 @@ const TAGS = [
   'current_post',
   'revision_scope',
   'instruction',
+  'topic',
 ];
 const TAG_RE = new RegExp(`<\\/?\\s*(?:${TAGS.join('|')})\\b[^>]*>`, 'gi');
 

@@ -51,6 +51,7 @@ const REASONS = {
   format: 'Claude 응답 형식이 맞지 않았습니다. 다시 시도해 주세요',
   unknown: '초안을 만들지 못했습니다. 다시 시도해 주세요',
   noTopic: '소개할 만한 기술 소식을 찾지 못했습니다',
+  noTopicMatch: '적은 주제로 원문을 찾지 못했습니다. 주제를 바꾸거나 원문 링크를 함께 적어 주세요',
 };
 
 /** 소식 작업이 글을 채우지 못한 이유. 오류가 아니라 결과로 오므로 따로 옮긴다. */
@@ -212,7 +213,8 @@ export async function runGeneration(postId: string, { db, caller, runNews }: Dep
       if (!runNews) throw new Error('소식 작업이 없습니다');
       const result = await runNews(post);
       if (result === 'skipped-budget') throw new NewsSkippedError(REASONS.budget);
-      if (result === 'skipped-no-topic') throw new NewsSkippedError(REASONS.noTopic);
+      if (result === 'skipped-no-topic')
+        throw new NewsSkippedError(post.topic ? REASONS.noTopicMatch : REASONS.noTopic);
       return;
     }
     if (isMemoKind(post.kind)) {

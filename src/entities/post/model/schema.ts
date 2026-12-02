@@ -264,6 +264,8 @@ export type RevisionLogEntry = z.infer<typeof revisionLogEntrySchema>;
 
 /** 수정 기록은 최근 이 건수만 남긴다. */
 export const REVISION_LOG_MAX = 20;
+/** 기술 소식 주제 길이 한도(설계자 판단). 폼과 요청 검증이 같이 읽는다. */
+export const NEWS_TOPIC_MAX = 200;
 
 export const postSchema = z.object({
   id: z.string(),
@@ -287,6 +289,8 @@ export const postSchema = z.object({
   memo: z.string().optional(),
   /** 「새 글」에서 넣은 추가 지시(톤, 강조점). 사실의 근거로 쓰지 않는다. */
   instruction: z.string().optional(),
+  /** 기술 소식 글의 주제. 있으면 이 주제로 원문을 검색한다. 다른 글에는 없다. */
+  topic: z.string().optional(),
   /** 「새 글」에서 넣은 희망 게시 시각(ISO). 승인 화면의 예약 일시에 채운다. */
   desiredAt: z.string().optional(),
   error: z.string().nullable(),

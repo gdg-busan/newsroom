@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { EVENT_STAGES, isMemoKind, STANDALONE_KINDS } from '@/entities/post';
+import { EVENT_STAGES, isMemoKind, NEWS_TOPIC_MAX, STANDALONE_KINDS } from '@/entities/post';
 import { effectiveLimits } from '@/entities/settings';
 import { OperatorError, verifyOperator } from '@/features/auth/api/verify-operator.server';
 import {
@@ -43,10 +43,13 @@ const bodySchema = ({
         memo: z.string().max(memoMaxChars).optional(),
         instruction,
         desiredAt: z.iso.datetime({ offset: true }).optional(),
+        topic: z.string().trim().max(NEWS_TOPIC_MAX).optional(),
       })
       // 메모 글은 메모가 재료이므로 비어 있으면 만들지 않는다. 기술 소식은 메모를 받지 않는다.
-      .refine((b) => (isMemoKind(b.kind) ? !!b.memo?.trim() : b.memo === undefined)),
-    // 일반 글 「처음부터 다시 만들기」. 재료(메모·지시)는 글 문서의 값을 그대로 쓴다.
+      .refine((b) => (isMemoKind(b.kind) ? !!b.memo?.trim() : b.memo === undefined))
+      // 주제는 기술 소식만 받는다.
+      .refine((b) => b.kind === 'news' || b.topic === undefined),
+    // 일반 글 「처음부터 다시 만들기」. 재료(메모·지시·주제)는 글 문서의 값을 그대로 쓴다.
     z.strictObject({ postId: POST_ID }),
   ]);
 };

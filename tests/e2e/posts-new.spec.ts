@@ -104,3 +104,33 @@ test('행사 0개에서 「새 글 → 공지」로 요청하면 글 상세로 �
   await expect(row.getByRole('link', { name: memo })).toHaveAttribute('href', `/posts/${postId}`);
   await capture(page, 'posts-filled');
 });
+
+test('「새 글 → 기술 소식」은 주제 칸을 보이고, 적은 주제를 요청에 담아 글에 저장한다', async ({
+  page,
+}) => {
+  await page.goto('/posts/new');
+  await expect(page.getByLabel('주제 (선택)')).toHaveCount(0);
+  await page.getByRole('radio', { name: /기술 소식/ }).check();
+  await expect(
+    page.getByText('주제를 적으면 그 주제로 검색해 씁니다. 비워 두면 허용한 공식 블로그에서', {
+      exact: false,
+    }),
+  ).toBeVisible();
+  const topic = page.getByLabel('주제 (선택)');
+  await expect(topic).toHaveAttribute('placeholder', '예: 피클앱 내 미니앱 만들기');
+  await topic.fill('피클앱 내 미니앱 만들기');
+  await capture(page, 'post-new-news-topic');
+
+  const sent = page.waitForRequest(
+    (r) => r.url().endsWith('/api/posts/generate') && r.method() === 'POST',
+  );
+  await page.getByRole('button', { name: 'AI로 쓰기' }).click();
+  expect((await sent).postDataJSON()).toEqual({ kind: 'news', topic: '피클앱 내 미니앱 만들기' });
+  await expect(page).toHaveURL(/\/posts\/(?!new$)[A-Za-z0-9]+$/);
+  const postId = page.url().split('/').pop() as string;
+  expect((await db().doc(`posts/${postId}`).get()).data()).toMatchObject({
+    kind: 'news',
+    status: 'generating',
+    topic: '피클앱 내 미니앱 만들기',
+  });
+});
