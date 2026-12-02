@@ -368,6 +368,7 @@ export function EventDetail({ id, surveyDashboard }: { id: string; surveyDashboa
                 <ReviewPhotoGrid
                   eventId={current.id}
                   hasAlbum={current.review.albumUrl.trim() !== ''}
+                  cardSizes={current.review.photoCardSizes}
                 />
                 <ReviewPostAction
                   event={current}

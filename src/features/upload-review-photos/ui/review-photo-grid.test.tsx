@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest';
+import { makeEvent } from '@/entities/event';
 import { makeReviewPhoto, type ReviewPhoto } from '@/entities/review-photo';
 
 let photos: ReviewPhoto[] = [];
@@ -9,6 +10,7 @@ const uploadPhoto = vi.fn();
 const updateSelection = vi.fn();
 const compressPhoto = vi.fn();
 const readPhotoFull = vi.fn();
+const updateReviewPhotoCards = vi.fn();
 
 vi.mock('@/entities/review-photo', async (orig) => ({
   ...(await orig<typeof import('@/entities/review-photo')>()),
@@ -20,6 +22,10 @@ vi.mock('@/entities/review-photo', async (orig) => ({
   updateSelection: (...a: unknown[]) => updateSelection(...a),
   readPhotoFull: (...a: unknown[]) => readPhotoFull(...a),
 }));
+vi.mock('@/entities/event', async (orig) => ({
+  ...(await orig<typeof import('@/entities/event')>()),
+  updateReviewPhotoCards: (...a: unknown[]) => updateReviewPhotoCards(...a),
+}));
 vi.mock('@/shared/lib/id-token', () => ({ getIdTokenOrThrow: async () => 'token' }));
 vi.mock('../model/compress', () => ({ compressPhoto: (f: File) => compressPhoto(f) }));
 vi.mock('@/shared/lib/firebase', () => ({
@@ -29,6 +35,9 @@ vi.mock('@/shared/lib/firebase', () => ({
 import { ReviewPhotoGrid } from './review-photo-grid';
 
 beforeAll(() => {
+  // jsdom에는 Radix Select가 쓰는 scrollIntoView·포인터 캡처가 없다.
+  Element.prototype.scrollIntoView = () => undefined;
+  Element.prototype.hasPointerCapture = () => false;
   URL.createObjectURL = () => 'blob:thumb';
   URL.revokeObjectURL = () => {};
 });
@@ -40,11 +49,23 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-const renderGrid = (hasAlbum = true) =>
-  render(
-    <QueryClientProvider client={new QueryClient()}>
-      <ReviewPhotoGrid eventId="e1" hasAlbum={hasAlbum} />
+const renderGrid = (hasAlbum = true, cardSizes: number[] = []) => {
+  // 행사 상세는 같은 키(`['events', id]`)로 행사를 구독한다. 묶음을 바꾸면 이 캐시를 바로 고친다.
+  const client = new QueryClient();
+  const event = makeEvent(
+    {},
+    { review: { albumUrl: '', sheetUrl: '', photoCardSizes: cardSizes } },
+  );
+  client.setQueryData(['events', 'e1'], event);
+  return render(
+    <QueryClientProvider client={client}>
+      <ReviewPhotoGrid eventId="e1" hasAlbum={hasAlbum} cardSizes={cardSizes} />
     </QueryClientProvider>,
+  );
+};
+const selectedN = (n: number, total = n) =>
+  Array.from({ length: total }, (_, i) =>
+    makeReviewPhoto({ id: `p${i}`, selectedOrder: i < n ? i + 1 : null }),
   );
 
 test('올린 사진과 고른 사진 수, 고른 순서를 사진 이름에 보인다', async () => {
@@ -88,15 +109,91 @@ test('저장이 끝나기 전에 연달아 고르면 번호가 겹치지 않는�
   expect(screen.getByRole('button', { name: '사진 2, 4번째로 고름' })).toBeInTheDocument();
 });
 
-test('8장을 고르면 더 고르지 않고 알린다', async () => {
+test('사진 카드가 8장을 넘게 고르면 고르지 않고 묶음을 늘리라고 알린다', async () => {
   const user = userEvent.setup();
-  photos = Array.from({ length: 9 }, (_, i) =>
-    makeReviewPhoto({ id: `p${i}`, selectedOrder: i < 8 ? i + 1 : null }),
-  );
+  photos = selectedN(8, 9);
   renderGrid();
   await user.click(await screen.findByRole('button', { name: '사진 9' }));
   expect(updateSelection).not.toHaveBeenCalled();
-  expect(screen.getByRole('alert')).toHaveTextContent('사진은 8장까지 고를 수 있습니다.');
+  expect(screen.getByRole('alert')).toHaveTextContent(
+    '사진 카드는 8장까지입니다. 묶음을 늘리거나 사진을 빼 주세요.',
+  );
+});
+
+test('묶음이 있으면 사진 카드 8장 안에서 20장까지 고르고, 그 뒤는 막는다', async () => {
+  const user = userEvent.setup();
+  photos = selectedN(8, 9);
+  renderGrid(true, [2]);
+  expect(
+    screen.getByText('누른 순서대로 캐러셀에 들어갑니다. 20장까지 고를 수 있습니다.'),
+  ).toBeInTheDocument();
+  // 카드 [2] + 한 장씩 6장 = 7장이므로 9번째 사진을 더해도 카드는 8장이다.
+  await user.click(await screen.findByRole('button', { name: '사진 9' }));
+  expect(updateSelection).toHaveBeenLastCalledWith('e1', [{ id: 'p8', selectedOrder: 9 }]);
+  updateSelection.mockClear();
+  cleanup();
+  photos = selectedN(20, 21);
+  renderGrid(true, [4, 4, 4, 4, 4]);
+  await user.click(await screen.findByRole('button', { name: '사진 21' }));
+  expect(updateSelection).not.toHaveBeenCalled();
+  expect(screen.getByRole('alert')).toHaveTextContent('사진은 20장까지 고를 수 있습니다.');
+});
+
+test('고른 사진을 묶음대로 사진 카드로 나눠 보인다', async () => {
+  photos = selectedN(3, 4);
+  renderGrid(true, [2]);
+  const cards = await screen.findByRole('list', { name: '사진 카드' });
+  const items = within(cards).getAllByRole('listitem');
+  expect(items).toHaveLength(2);
+  expect(within(items[0]).getByText('카드 1')).toBeInTheDocument();
+  expect(items[0].querySelectorAll('img')).toHaveLength(2);
+  expect(within(items[0]).getByRole('combobox', { name: '카드 1 사진 2장' })).toBeInTheDocument();
+  expect(items[1].querySelectorAll('img')).toHaveLength(1);
+  expect(within(items[1]).getByRole('combobox', { name: '카드 2 사진 1장' })).toBeInTheDocument();
+});
+
+test('고른 사진이 없으면 사진 카드 목록을 보이지 않는다', async () => {
+  photos = selectedN(0, 2);
+  renderGrid();
+  await screen.findByText('고른 사진 0장 / 올린 사진 2장');
+  expect(screen.queryByRole('list', { name: '사진 카드' })).toBeNull();
+});
+
+test('카드의 장수를 고르면 그 카드 위치까지 채워 묶음을 저장한다', async () => {
+  const user = userEvent.setup();
+  photos = selectedN(3);
+  renderGrid();
+  await user.click(await screen.findByRole('combobox', { name: '카드 2 사진 1장' }));
+  expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['1장', '2장', '4장']);
+  await user.click(screen.getByRole('option', { name: '2장' }));
+  expect(updateReviewPhotoCards).toHaveBeenLastCalledWith('e1', [1, 2]);
+  // 구독 응답 전에 다른 카드를 바꿔도 앞의 변경 위에 계산한다.
+  await user.click(screen.getByRole('combobox', { name: '카드 1 사진 1장' }));
+  await user.click(screen.getByRole('option', { name: '4장' }));
+  expect(updateReviewPhotoCards).toHaveBeenLastCalledWith('e1', [4, 2]);
+});
+
+test('키보드로 카드의 장수를 고른다', async () => {
+  const user = userEvent.setup();
+  photos = selectedN(2);
+  renderGrid();
+  const trigger = await screen.findByRole('combobox', { name: '카드 1 사진 1장' });
+  trigger.focus();
+  await user.keyboard('{Enter}');
+  await user.keyboard('{ArrowDown}{Enter}');
+  expect(updateReviewPhotoCards).toHaveBeenLastCalledWith('e1', [2]);
+});
+
+test('묶음을 바꿔 사진 카드가 8장을 넘으면 저장하지 않고 알린다', async () => {
+  const user = userEvent.setup();
+  photos = selectedN(9);
+  renderGrid(true, [2]);
+  await user.click(await screen.findByRole('combobox', { name: '카드 1 사진 2장' }));
+  await user.click(screen.getByRole('option', { name: '1장' }));
+  expect(updateReviewPhotoCards).not.toHaveBeenCalled();
+  expect(screen.getByRole('alert')).toHaveTextContent(
+    '사진 카드는 8장까지입니다. 묶음을 늘리거나 사진을 빼 주세요.',
+  );
 });
 
 test('30장이면 올리기를 막는다', async () => {

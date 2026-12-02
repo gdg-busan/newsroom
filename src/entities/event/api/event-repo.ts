@@ -91,3 +91,8 @@ export async function createEvent(title: string, schedule: EventSchedule): Promi
 export async function saveSchedule(id: string, schedule: EventSchedule): Promise<void> {
   await updateDoc(doc(getDb(), 'events', id), { schedule });
 }
+
+/** 후기 사진 카드 묶음만 바꾼다. 행사 폼 저장과 겹쳐도 후기 링크를 덮어쓰지 않는다. */
+export async function updateReviewPhotoCards(id: string, sizes: number[]): Promise<void> {
+  await updateDoc(doc(getDb(), 'events', id), { 'review.photoCardSizes': sizes });
+}

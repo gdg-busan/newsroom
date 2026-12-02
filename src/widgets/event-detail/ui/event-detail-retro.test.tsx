@@ -135,3 +135,23 @@ test('저장 전 검사에 실패한 뒤 값을 고치면 「저장」을 다시
   expect(title).toHaveAttribute('aria-invalid', 'false');
   expect(saveEvent).not.toHaveBeenCalled();
 });
+
+test('후기 링크를 저장해도 사진 카드 묶음은 지금 값을 그대로 둔다', async () => {
+  saveEvent.mockResolvedValue({ recheckCount: 0 });
+  const before = event.review;
+  event.review = { ...before, photoCardSizes: [2, 4] };
+  try {
+    const user = userEvent.setup();
+    render(<EventDetail id="e1" />);
+    await user.type(screen.getByLabelText('구글 포토 앨범 링크'), 'https://example.test/album');
+    await user.click(screen.getByRole('button', { name: '저장' }));
+    await waitFor(() => expect(saveEvent).toHaveBeenCalledOnce());
+    expect(saveEvent.mock.calls[0][1].review).toEqual({
+      albumUrl: 'https://example.test/album',
+      sheetUrl: '',
+      photoCardSizes: [2, 4],
+    });
+  } finally {
+    event.review = before;
+  }
+});

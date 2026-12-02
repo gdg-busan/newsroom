@@ -3,13 +3,18 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ZoomInIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { type Event, updateReviewPhotoCards } from '@/entities/event';
 import {
+  groupPhotoCards,
   MAX_PHOTO_CARDS,
   MAX_PHOTOS_PER_EVENT,
+  MAX_SELECTED_PHOTOS,
   moveSelection,
+  PHOTO_CARD_SIZES,
   type ReviewPhoto,
   readPhotoFull,
   type SelectionChange,
+  selectedPhotos,
   subscribePhotos,
   toggleSelection,
   updateSelection,
@@ -20,12 +25,16 @@ import { useFirestoreQuery } from '@/shared/lib/query';
 import { Button } from '@/shared/ui/button';
 import { ErrorState } from '@/shared/ui/error-state';
 import { ErrorText } from '@/shared/ui/error-text';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select';
 import { Skeleton } from '@/shared/ui/skeleton';
 import { compressPhoto } from '../model/compress';
 import { AlbumPicker } from './album-picker';
 import { PhotoViewer, PickedMark, pickedTileClass } from './photo-viewer';
 
 const LIMIT_MESSAGE = `한 행사에 사진은 ${MAX_PHOTOS_PER_EVENT}장까지 올릴 수 있습니다.`;
+const CARD_LIMIT_MESSAGE = `사진 카드는 ${MAX_PHOTO_CARDS}장까지입니다. 묶음을 늘리거나 사진을 빼 주세요.`;
+const isCardSize = (n: number | undefined) =>
+  (PHOTO_CARD_SIZES as readonly (number | undefined)[]).includes(n);
 
 /** 미리보기 바이트를 이미지 주소로 바꾼다. 화면에서 빠지면 주소를 풀어 준다. */
 function Thumb({ bytes }: { bytes: Uint8Array }) {
@@ -52,9 +61,22 @@ function FullPhoto({ eventId, photo }: { eventId: string; photo: ReviewPhoto }) 
   return <Thumb bytes={full.data ?? photo.thumb} />;
 }
 
-/** 후기 사진을 올리거나 행사 앨범에서 가져오고, 누른 순서대로 캐러셀에 넣을 사진을 고른다. */
-export function ReviewPhotoGrid({ eventId, hasAlbum }: { eventId: string; hasAlbum: boolean }) {
+/**
+ * 후기 사진을 올리거나 행사 앨범에서 가져오고, 누른 순서대로 캐러셀에 넣을 사진을 고른다.
+ * 고른 사진은 행사의 묶음(`cardSizes`, `review.photoCardSizes`)대로 사진 카드로 나눠 보이고 카드마다 장수를 고른다.
+ */
+export function ReviewPhotoGrid({
+  eventId,
+  hasAlbum,
+  cardSizes,
+}: {
+  eventId: string;
+  hasAlbum: boolean;
+  cardSizes: number[];
+}) {
   const key = ['events', eventId, 'photos'];
+  // 행사 상세가 같은 키로 행사를 구독한다. 묶음을 바꾸면 이 캐시를 바로 고쳐 다음 클릭이 바뀐 값으로 계산한다.
+  const eventKey = ['events', eventId];
   const photos = useFirestoreQuery<ReviewPhoto[]>(key, (onData, onError) =>
     subscribePhotos(eventId, onData, onError),
   );
@@ -68,7 +90,9 @@ export function ReviewPhotoGrid({ eventId, hasAlbum }: { eventId: string; hasAlb
   const [viewingId, setViewingId] = useState<string | null>(null);
 
   const list = photos.data ?? [];
-  const selectedCount = list.filter((p) => p.selectedOrder !== null).length;
+  const selected = selectedPhotos(list);
+  const selectedCount = selected.length;
+  const cards = groupPhotoCards(selected, cardSizes);
   const full = list.length >= MAX_PHOTOS_PER_EVENT;
   const viewing = list.findIndex((p) => p.id === viewingId);
   const viewed = list[viewing];
@@ -122,13 +146,42 @@ export function ReviewPhotoGrid({ eventId, hasAlbum }: { eventId: string; hasAlb
     }
   }
 
+  const latestSizes = () =>
+    client.getQueryData<Event | null>(eventKey)?.review.photoCardSizes ?? cardSizes;
+  const canPick = (id: string) => toggleSelection(latest(), id, latestSizes()).length > 0;
+
   function toggle(id: string) {
-    const changes = toggleSelection(latest(), id);
+    const current = latest();
+    const changes = toggleSelection(current, id, latestSizes());
     if (!changes.length) {
-      setErrors([`사진은 ${MAX_PHOTO_CARDS}장까지 고를 수 있습니다.`]);
+      const full = current.filter((p) => p.selectedOrder !== null).length >= MAX_SELECTED_PHOTOS;
+      setErrors([
+        full ? `사진은 ${MAX_SELECTED_PHOTOS}장까지 고를 수 있습니다.` : CARD_LIMIT_MESSAGE,
+      ]);
       return;
     }
     void save(changes);
+  }
+
+  /** 카드 `index`의 장수를 바꾼다. 앞 카드 값이 없으면 1장으로 채운다. 사진 카드가 8장을 넘으면 저장하지 않는다. */
+  async function resize(index: number, size: number) {
+    const prev = latestSizes();
+    const next = Array.from({ length: Math.max(prev.length, index + 1) }, (_, i) =>
+      i === index ? size : isCardSize(prev[i]) ? prev[i] : 1,
+    );
+    if (groupPhotoCards(selectedPhotos(latest()), next).length > MAX_PHOTO_CARDS) {
+      setErrors([CARD_LIMIT_MESSAGE]);
+      return;
+    }
+    client.setQueryData<Event | null>(eventKey, (e) =>
+      e ? { ...e, review: { ...e.review, photoCardSizes: next } } : e,
+    );
+    setErrors([]);
+    try {
+      await updateReviewPhotoCards(eventId, next);
+    } catch {
+      setErrors(['사진 카드 묶음을 저장하지 못했습니다. 다시 시도해 주세요.']);
+    }
   }
 
   return (
@@ -136,7 +189,7 @@ export function ReviewPhotoGrid({ eventId, hasAlbum }: { eventId: string; hasAlb
       <div className="grid gap-1">
         <h3 className="text-base">후기 사진</h3>
         <p className="text-[13px] text-muted">
-          누른 순서대로 캐러셀에 들어갑니다. {MAX_PHOTO_CARDS}장까지 고를 수 있습니다.
+          누른 순서대로 캐러셀에 들어갑니다. {MAX_SELECTED_PHOTOS}장까지 고를 수 있습니다.
         </p>
       </div>
 
@@ -256,6 +309,42 @@ export function ReviewPhotoGrid({ eventId, hasAlbum }: { eventId: string; hasAlb
         )
       )}
 
+      {cards.length > 0 && (
+        <div className="grid gap-3">
+          <h4 className="text-[15px] font-semibold">사진 카드</h4>
+          <ul aria-label="사진 카드" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {cards.map((card, i) => {
+              const n = i + 1;
+              const size = isCardSize(cardSizes[i]) ? cardSizes[i] : 1;
+              return (
+                <li key={card[0].id} className="grid content-start gap-2">
+                  <p className="text-sm font-medium">카드 {n}</p>
+                  <div className={`grid gap-1 ${card.length > 1 ? 'grid-cols-2' : ''}`}>
+                    {card.map((p) => (
+                      <div key={p.id} className="overflow-hidden rounded-[4px]">
+                        <Thumb bytes={p.thumb} />
+                      </div>
+                    ))}
+                  </div>
+                  <Select value={String(size)} onValueChange={(v) => void resize(i, Number(v))}>
+                    <SelectTrigger className="w-full" aria-label={`카드 ${n} 사진 ${size}장`}>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {PHOTO_CARD_SIZES.map((s) => (
+                        <SelectItem key={s} value={String(s)}>
+                          {s}장
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
+
       {viewed && (
         <PhotoViewer
           open
@@ -264,7 +353,7 @@ export function ReviewPhotoGrid({ eventId, hasAlbum }: { eventId: string; hasAlb
           total={list.length}
           name={`사진 ${viewing + 1}`}
           picked={viewed.selectedOrder !== null}
-          canPick={selectedCount < MAX_PHOTO_CARDS}
+          canPick={canPick(viewed.id)}
           onToggle={() => toggle(viewed.id)}
           onMove={(i) => setViewingId(list[i]?.id ?? null)}
         >
