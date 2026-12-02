@@ -102,8 +102,11 @@ async function prepareReviewPhotos(
   // 정한 묶음대로 먼저 나눈 뒤 카드마다 원본이 없는 사진만 뺀다. 먼저 거르면 뒤 카드의 사진이 앞으로 밀린다.
   // 원본이 없는 사진은 이 글에 쓴다고 적지 않는다.
   type Read = NonNullable<GenerateInput['photos']>[number];
-  const readCards: Read[][] = [];
+  const cards: Read[][] = [];
+  // 화면이 카드 8장을 넘지 않게 막지만 서버에서도 앞의 8장 카드만 쓴다. 8장을 채우면 뒤 사진은 읽지 않고
+  // 이 글에 쓴다고 적지 않는다.
   for (const card of groupPhotoCards(selected, photoCardSizes)) {
+    if (cards.length >= MAX_PHOTO_CARDS) break;
     const read: Read[] = [];
     for (const p of card) {
       const jpeg = await readPhotoJpeg(db, ref(p.id));
@@ -114,10 +117,8 @@ async function prepareReviewPhotos(
       const small = await sharp(jpeg).resize({ width: PHOTO_PROMPT_WIDTH }).jpeg().toBuffer();
       read.push({ ref: ref(p.id), jpegBase64: small.toString('base64') });
     }
-    if (read.length) readCards.push(read);
+    if (read.length) cards.push(read);
   }
-  // 화면이 카드 8장을 넘지 않게 막지만 서버에서도 앞의 8장 카드만 쓴다. 뒤 사진은 이 글에 쓴다고 적지 않는다.
-  const cards = readCards.slice(0, MAX_PHOTO_CARDS);
   const photos = cards.flat();
   if (!photos.length) return none;
   await markPhotosUsed(

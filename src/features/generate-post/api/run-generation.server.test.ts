@@ -355,6 +355,25 @@ test('묶음을 적용한 사진 카드가 8장을 넘으면 앞 8장의 사진�
   expect(store.get('events/e1/photos/n8')).toMatchObject({ usedByPostId: null });
 });
 
+test('사진 카드 8장을 채우면 뒤 사진의 원본은 읽지 않는다', async () => {
+  gen.generatePost.mockClear();
+  gen.generatePost.mockResolvedValue({ content: sampleContent(), issues: [] });
+  const { store, run } = await reviewSetup();
+  setCardSizes(store, [2]);
+  const blob = store.get('events/e1/photos/ph1/blob/full');
+  for (let i = 1; i <= 9; i++) {
+    store.set(`events/e1/photos/n${i}`, photoDoc(10 + i));
+    // 카드: [ph2,ph1], n1 … n9 한 장씩. 9번째 카드(n8)부터는 읽으면 줄이기가 실패하는 원본이다.
+    store.set(
+      `events/e1/photos/n${i}/blob/full`,
+      i >= 8 ? { data: Buffer.from('not a jpeg') } : (blob as Record<string, unknown>),
+    );
+  }
+  await run();
+  expect(store.get('posts/p1')).not.toMatchObject({ status: 'failed' });
+  expect(gen.generatePost.mock.calls[0][1].photoCards).toEqual([2, 1, 1, 1, 1, 1, 1, 1]);
+});
+
 test('원본이 없는 고른 사진은 빼고 이 글에 쓴다고 적지 않는다', async () => {
   gen.generatePost.mockClear();
   gen.generatePost.mockResolvedValue({ content: sampleContent(), issues: [] });
