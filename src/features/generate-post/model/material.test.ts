@@ -26,7 +26,10 @@ test('회고와 만족도는 회고 단계에서만 쓴다', () => {
 });
 
 test('앨범 링크는 회고 단계에서만 쓴다', () => {
-  const e = makeEvent({}, { review: { albumUrl: 'https://photos.example.com/a', sheetUrl: '' } });
+  const e = makeEvent(
+    {},
+    { review: { albumUrl: 'https://photos.example.com/a', sheetUrl: '', photoCardSizes: [] } },
+  );
   expect(buildEventMaterial(e, 'dayBefore').material).not.toContain('photos.example.com');
   expect(buildEventMaterial(e, 'review').material).toContain(
     '앨범 링크: https://photos.example.com/a',

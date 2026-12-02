@@ -2,8 +2,12 @@ import { z } from 'zod';
 
 /** 한 행사에 올릴 수 있는 사진 수(설계자 판단). */
 export const MAX_PHOTOS_PER_EVENT = 30;
-/** 후기 글에 고를 수 있는 사진 수. 표지·마무리 카드를 더해 캐러셀 10장이다. */
-export const MAX_SELECTED_PHOTOS = 8;
+/** 후기 글에 고를 수 있는 사진 수(설계자 판단: Claude에 넘기는 이미지 수를 제한). */
+export const MAX_SELECTED_PHOTOS = 20;
+/** 사진 카드 수. 표지·마무리 카드를 더해 캐러셀 10장이다. */
+export const MAX_PHOTO_CARDS = 8;
+/** 사진 카드 한 장에 넣을 수 있는 사진 수. */
+export const PHOTO_CARD_SIZES = [1, 2, 4] as const;
 /** 브라우저가 맞추는 원본 크기. 보안 규칙은 `data`를 1,000,000바이트까지 받는다. */
 export const PHOTO_TARGET_BYTES = 800_000;
 /** 보안 규칙의 미리보기 `thumb` 상한. */

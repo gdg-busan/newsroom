@@ -12,7 +12,7 @@ import {
   type SlidePhoto,
   stageLabel,
 } from '@/entities/post';
-import { MAX_SELECTED_PHOTOS, selectedPhotos } from '@/entities/review-photo';
+import { MAX_PHOTO_CARDS, selectedPhotos } from '@/entities/review-photo';
 import {
   deletePhotosAdmin,
   listEventPhotos,
@@ -84,7 +84,7 @@ async function prepareReviewPhotos(
   const none: ReviewPhotos = { photos: undefined, unused: [] };
   const all = await listEventPhotos(db, eventId);
   // 화면이 8장까지만 고르게 하지만 서버에서도 고른 순서대로 앞의 8장만 쓴다.
-  const selected = selectedPhotos(all).slice(0, MAX_SELECTED_PHOTOS);
+  const selected = selectedPhotos(all).slice(0, MAX_PHOTO_CARDS);
   if (!selected.length) return none;
   const ref = (photoId: string) => ({ eventId, photoId });
   // 원본을 먼저 읽는다. 원본이 없는 사진은 빼고, 이 글에 쓴다고 적지 않는다.

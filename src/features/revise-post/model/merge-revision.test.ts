@@ -137,3 +137,23 @@ test('사진 글의 검증 스키마도 글자 카드의 빈 제목·본문은 �
   emptyBody.instagram.slides[3].body = '';
   expect(schema.safeParse(emptyBody).success).toBe(false);
 });
+
+// 회귀 방지용: 예전 코드도 사진 카드를 통째로 펼쳐 담아 통과한다.
+test('AI 수정은 사진 카드의 추가 사진(extraPhotos)을 지우지 않는다', () => {
+  const current = samplePhotoContent();
+  const extraPhotos = [{ eventId: 'e1', photoId: 'ph3' }];
+  current.instagram.slides[1] = { ...current.instagram.slides[1], extraPhotos };
+  const revised = structuredClone(current);
+  revised.instagram.slides = revised.instagram.slides.map(({ title, body, alt }) => ({
+    title,
+    body: `${body} 고침`,
+    alt: `${alt} 고침`,
+  }));
+  for (const scope of [{ kind: 'all' }, { kind: 'slide', index: 1 }] as const) {
+    const merged = mergeRevision(current, revised, scope);
+    expect(merged.instagram.slides[1]).toMatchObject({
+      extraPhotos,
+      alt: revised.instagram.slides[1].alt,
+    });
+  }
+});

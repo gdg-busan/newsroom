@@ -118,6 +118,8 @@ export const slideSchema = z.object({
   body: z.string(),
   alt: z.string(),
   photo: slidePhotoSchema.optional(),
+  /** 같은 사진 카드에 함께 그리는 나머지 사진(첫 사진은 `photo`). 예전 글과 한 장 카드에는 없다. */
+  extraPhotos: slidePhotoSchema.array().optional(),
   /** 카드 틀. 예전 글에는 없고, 없으면 위치로 읽는다(`slideLayout`). */
   layout: z.enum(CARD_LAYOUTS).optional(),
   /** 제목에서 형광펜을 칠할 어절. 없으면 첫 어절. */
@@ -164,9 +166,10 @@ export const generatedContentSchema = postContentSchema.extend({
 });
 export type PostContent = z.infer<typeof postContentSchema>;
 
-/** 슬라이드 순서대로의 사진 참조. */
+/** 슬라이드 순서대로의 사진 참조. 카드마다 `photo`, `extraPhotos` 순서다. */
 export const photoRefsOf = (content: PostContent | null): SlidePhoto[] =>
-  content?.instagram.slides.flatMap((s) => (s.photo ? [s.photo] : [])) ?? [];
+  content?.instagram.slides.flatMap((s) => (s.photo ? [s.photo, ...(s.extraPhotos ?? [])] : [])) ??
+  [];
 
 export const hasPhotoSlides = (content: PostContent | null) => photoRefsOf(content).length > 0;
 
@@ -186,19 +189,21 @@ export const generatedPhotoContentSchema = z.object({
 export type GeneratedPhotoContent = z.infer<typeof generatedPhotoContentSchema>;
 
 /**
- * 표지 → 사진(`photos` 순서) → 마무리. 빠진 대체 텍스트는 빈 칸으로 두고 `runChecks`가 알린다.
+ * 표지 → 사진 카드(`cards` 순서) → 마무리. 카드의 첫 사진은 `photo`, 나머지는 `extraPhotos`다.
+ * 대체 텍스트·설명은 카드마다 하나다. 빠진 대체 텍스트는 빈 칸으로 두고 `runChecks`가 알린다.
  * 빠진 사진 설명도 빈 칸이다(설명 없이 사진만 그린다).
  */
-export function assemblePhotoContent(g: GeneratedPhotoContent, photos: SlidePhoto[]): PostContent {
+export function assemblePhotoContent(g: GeneratedPhotoContent, cards: SlidePhoto[][]): PostContent {
   return {
     instagram: {
       slides: [
         { ...g.cover, layout: 'photoCover' },
-        ...photos.map((photo, i) => ({
+        ...cards.map(([photo, ...extraPhotos], i) => ({
           title: '',
           body: g.photoCaptions[i] ?? '',
           alt: g.photoAlts[i] ?? '',
           photo,
+          ...(extraPhotos.length > 0 && { extraPhotos }),
           layout: 'photo' as const,
         })),
         { ...g.closing, layout: 'photoClosing' },

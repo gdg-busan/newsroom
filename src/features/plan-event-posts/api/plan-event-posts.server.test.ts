@@ -61,7 +61,7 @@ test('앨범 링크가 있는데 고른 사진이 없으면 후기를 요청하�
   const withAlbum = {
     ...event,
     retro: '회고',
-    review: { albumUrl: 'https://photos.example.com/a', sheetUrl: '' },
+    review: { albumUrl: 'https://photos.example.com/a', sheetUrl: '', photoCardSizes: [] },
   };
   const waiting = { ...deps([withAlbum]), listPhotos: async () => [{ selectedOrder: null }] };
   const out = await planEventPosts(waiting, '2027-01-30');

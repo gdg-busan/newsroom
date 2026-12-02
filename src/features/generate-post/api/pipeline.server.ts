@@ -73,7 +73,12 @@ export async function generatePost(
 
   const photos = input.photos?.map((p) => p.ref) ?? [];
   if (photos.length)
-    return write(generatedPhotoContentSchema, (d) => assemblePhotoContent(d, photos));
+    return write(generatedPhotoContentSchema, (d) =>
+      assemblePhotoContent(
+        d,
+        photos.map((p) => [p]),
+      ),
+    );
   // 쓸 수 없는 틀은 다시 쓰지 않고 본문 틀로 바꾼다. 승인을 막지 않도록 issues에는 넣지 않는다(명세 §5.4).
   const written = await write(generatedContentSchema, (d) => d);
   const { content, fixed } = fixDisallowedLayouts(

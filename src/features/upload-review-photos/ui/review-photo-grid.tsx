@@ -4,8 +4,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ZoomInIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import {
+  MAX_PHOTO_CARDS,
   MAX_PHOTOS_PER_EVENT,
-  MAX_SELECTED_PHOTOS,
   moveSelection,
   type ReviewPhoto,
   readPhotoFull,
@@ -125,7 +125,7 @@ export function ReviewPhotoGrid({ eventId, hasAlbum }: { eventId: string; hasAlb
   function toggle(id: string) {
     const changes = toggleSelection(latest(), id);
     if (!changes.length) {
-      setErrors([`사진은 ${MAX_SELECTED_PHOTOS}장까지 고를 수 있습니다.`]);
+      setErrors([`사진은 ${MAX_PHOTO_CARDS}장까지 고를 수 있습니다.`]);
       return;
     }
     void save(changes);
@@ -136,7 +136,7 @@ export function ReviewPhotoGrid({ eventId, hasAlbum }: { eventId: string; hasAlb
       <div className="grid gap-1">
         <h3 className="text-base">후기 사진</h3>
         <p className="text-[13px] text-muted">
-          누른 순서대로 캐러셀에 들어갑니다. {MAX_SELECTED_PHOTOS}장까지 고를 수 있습니다.
+          누른 순서대로 캐러셀에 들어갑니다. {MAX_PHOTO_CARDS}장까지 고를 수 있습니다.
         </p>
       </div>
 
@@ -264,7 +264,7 @@ export function ReviewPhotoGrid({ eventId, hasAlbum }: { eventId: string; hasAlb
           total={list.length}
           name={`사진 ${viewing + 1}`}
           picked={viewed.selectedOrder !== null}
-          canPick={selectedCount < MAX_SELECTED_PHOTOS}
+          canPick={selectedCount < MAX_PHOTO_CARDS}
           onToggle={() => toggle(viewed.id)}
           onMove={(i) => setViewingId(list[i]?.id ?? null)}
         >
