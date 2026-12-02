@@ -68,6 +68,38 @@ test('기술 소식은 메모 없이 요청한다', async () => {
   expect(onSubmit).toHaveBeenCalledWith({ kind: 'news' });
 });
 
+test('기술 소식은 「주제 (선택)」을 함께 요청하고, 다른 종류에는 주제 칸이 없다', async () => {
+  const { onSubmit, user } = setup();
+  expect(screen.queryByLabelText('주제 (선택)')).toBeNull();
+  await user.click(screen.getByRole('radio', { name: /기술 소식/ }));
+  const topic = screen.getByLabelText('주제 (선택)');
+  expect(topic).toHaveAttribute('placeholder', '예: 피클앱 내 미니앱 만들기');
+  await user.type(topic, ' 피클앱 내 미니앱 만들기 ');
+  await user.click(screen.getByRole('button', { name: 'AI로 쓰기' }));
+  expect(onSubmit).toHaveBeenCalledWith({ kind: 'news', topic: '피클앱 내 미니앱 만들기' });
+});
+
+test('주제가 200자를 넘으면 요청하지 않고 입력칸에 오류를 연결한다', async () => {
+  const { onSubmit, user } = setup();
+  await user.click(screen.getByRole('radio', { name: /기술 소식/ }));
+  const topic = screen.getByLabelText('주제 (선택)');
+  await user.click(topic);
+  await user.paste('가'.repeat(201));
+  await user.click(screen.getByRole('button', { name: 'AI로 쓰기' }));
+  expect(onSubmit).not.toHaveBeenCalled();
+  expect(topic).toHaveAttribute('aria-invalid', 'true');
+  expect(topic).toHaveAccessibleDescription(/주제는 200자 이하로 써 주세요/);
+});
+
+test('주제 길이는 앞뒤 공백을 빼고 센다(서버와 같다)', async () => {
+  const { onSubmit, user } = setup();
+  await user.click(screen.getByRole('radio', { name: /기술 소식/ }));
+  await user.click(screen.getByLabelText('주제 (선택)'));
+  await user.paste(` ${'가'.repeat(200)} `);
+  await user.click(screen.getByRole('button', { name: 'AI로 쓰기' }));
+  expect(onSubmit).toHaveBeenCalledWith({ kind: 'news', topic: '가'.repeat(200) });
+});
+
 test('행사 글은 그 단계 글이 이미 있으면 새로 요청하지 않고 그 글로 안내한다', async () => {
   const { onSubmit, user } = setup({
     events: [makeEvent()],

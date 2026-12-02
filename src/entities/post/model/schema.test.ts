@@ -6,6 +6,7 @@ import {
   hasPhotoSlides,
   isStaleGeneration,
   makePost,
+  photoCardsOf,
   photoRefsOf,
   postContentSchema,
   postSchema,
@@ -123,9 +124,10 @@ const photoDraft: GeneratedPhotoContent = {
   threads: { text: '스레드' },
 };
 const refs = ['b', 'a', 'c'].map((photoId) => ({ eventId: 'e1', photoId }));
+const singles = refs.map((r) => [r]);
 
 test('사진 글은 표지 → 고른 순서대로 사진 → 마무리로 조립하고 사진 카드에는 설명과 대체 텍스트를 둔다', () => {
-  const c = assemblePhotoContent(photoDraft, refs);
+  const c = assemblePhotoContent(photoDraft, singles);
   expect(c.instagram.slides).toHaveLength(5);
   expect(photoRefsOf(c)).toEqual(refs);
   expect(c.instagram.slides[0]).toEqual({ ...photoDraft.cover, layout: 'photoCover' });
@@ -142,7 +144,10 @@ test('사진 글은 표지 → 고른 순서대로 사진 → 마무리로 조�
 });
 
 test('대체 텍스트가 모자라면 빈 칸으로 두고, 사진 글 모양이 아니면 초안 형식으로 바꾸지 않는다', () => {
-  const c = assemblePhotoContent({ ...photoDraft, photoAlts: ['하나'], photoCaptions: [] }, refs);
+  const c = assemblePhotoContent(
+    { ...photoDraft, photoAlts: ['하나'], photoCaptions: [] },
+    singles,
+  );
   expect(c.instagram.slides.map((s) => s.alt).slice(1, 4)).toEqual(['하나', '', '']);
   expect(c.instagram.slides.map((s) => s.body).slice(1, 4)).toEqual(['', '', '']);
   expect(toPhotoDraft(sampleContent())).toBeNull();
@@ -172,4 +177,18 @@ test('생성 결과는 카드마다 사진 틀이 아닌 layout을 받는다', (
   const noLayout = sampleContent();
   delete noLayout.instagram.slides[1].layout;
   expect(generatedContentSchema.safeParse(noLayout).success).toBe(false);
+});
+
+test('여러 장 카드는 첫 사진을 photo, 나머지를 extraPhotos에 두고 사진 참조는 카드 순서대로 모두 모은다', () => {
+  const more = ['d', 'e', 'f'].map((photoId) => ({ eventId: 'e1', photoId }));
+  const cards = [[refs[0], refs[1]], [refs[2]], more];
+  const c = assemblePhotoContent(photoDraft, cards);
+  expect(c.instagram.slides).toHaveLength(5);
+  expect(c.instagram.slides[1]).toMatchObject({ photo: refs[0], extraPhotos: [refs[1]] });
+  expect(c.instagram.slides[2]).not.toHaveProperty('extraPhotos');
+  expect(c.instagram.slides[3]).toMatchObject({ photo: more[0], extraPhotos: more.slice(1) });
+  expect(photoCardsOf(c)).toEqual(cards);
+  expect(photoRefsOf(c)).toEqual([...refs, ...more]);
+  expect(postContentSchema.parse(c)).toEqual(c);
+  expect(toPhotoDraft(c)).toEqual(photoDraft);
 });

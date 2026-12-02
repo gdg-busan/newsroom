@@ -169,6 +169,23 @@ test('기술 소식 글은 소식 작업(runNews)에 넘기고, 고를 소식이
   });
 });
 
+test('주제를 적은 기술 소식은 주제를 소식 작업에 넘기고, 못 찾으면 주제를 바꾸라고 알린다', async () => {
+  const { store, db } = setup({
+    kind: 'news',
+    eventId: null,
+    stage: null,
+    topic: '피클앱 내 미니앱',
+  });
+  const runNews = vi.fn(async () => 'skipped-no-topic' as const);
+  await runGeneration('p1', { db: db as never, caller: {} as never, runNews });
+  expect(runNews).toHaveBeenCalledWith(expect.objectContaining({ topic: '피클앱 내 미니앱' }));
+  expect(store.get('posts/p1')).toMatchObject({
+    status: 'failed',
+    error:
+      '적은 주제로 원문을 찾지 못했습니다. 주제를 바꾸거나 주제 칸에 원문 링크를 함께 적어 주세요',
+  });
+});
+
 const photoDoc = (selectedOrder: number | null, usedByPostId: string | null = null) => ({
   thumb: new Uint8Array([1]),
   width: 1080,
@@ -291,6 +308,73 @@ test('고른 사진은 앞에서부터 8장까지만 쓴다', async () => {
   expect(store.get('events/e1/photos/n7')).toMatchObject({ usedByPostId: null });
 });
 
+const setCardSizes = (store: Map<string, Record<string, unknown>>, photoCardSizes: number[]) => {
+  const event = store.get('events/e1') as { review: Record<string, unknown> };
+  store.set('events/e1', { ...event, review: { ...event.review, photoCardSizes } });
+};
+
+test('행사의 사진 카드 묶음대로 카드 장수를 넘긴다', async () => {
+  gen.generatePost.mockClear();
+  gen.generatePost.mockResolvedValue({ content: sampleContent(), issues: [] });
+  const { store, run } = await reviewSetup();
+  setCardSizes(store, [2]);
+  await run();
+  const input = gen.generatePost.mock.calls[0][1];
+  expect(input.photos.map((p: { ref: { photoId: string } }) => p.ref.photoId)).toEqual([
+    'ph2',
+    'ph1',
+  ]);
+  expect(input.photoCards).toEqual([2]);
+});
+
+test('묶음을 적용한 사진 카드가 8장을 넘으면 앞 8장의 사진만 쓴다', async () => {
+  gen.generatePost.mockClear();
+  gen.generatePost.mockResolvedValue({ content: sampleContent(), issues: [] });
+  const { store, run } = await reviewSetup();
+  setCardSizes(store, [2]);
+  const blob = store.get('events/e1/photos/ph1/blob/full');
+  for (let i = 1; i <= 9; i++) {
+    store.set(`events/e1/photos/n${i}`, photoDoc(10 + i));
+    store.set(`events/e1/photos/n${i}/blob/full`, blob as Record<string, unknown>);
+  }
+  await run();
+  const input = gen.generatePost.mock.calls[0][1];
+  // 카드: [ph2,ph1], n1 … n9 한 장씩 → 10장 중 앞 8장(사진 9장)
+  expect(input.photos.map((p: { ref: { photoId: string } }) => p.ref.photoId)).toEqual([
+    'ph2',
+    'ph1',
+    'n1',
+    'n2',
+    'n3',
+    'n4',
+    'n5',
+    'n6',
+    'n7',
+  ]);
+  expect(input.photoCards).toEqual([2, 1, 1, 1, 1, 1, 1, 1]);
+  expect(store.get('events/e1/photos/n7')).toMatchObject({ usedByPostId: 'p1' });
+  expect(store.get('events/e1/photos/n8')).toMatchObject({ usedByPostId: null });
+});
+
+test('사진 카드 8장을 채우면 뒤 사진의 원본은 읽지 않는다', async () => {
+  gen.generatePost.mockClear();
+  gen.generatePost.mockResolvedValue({ content: sampleContent(), issues: [] });
+  const { store, run } = await reviewSetup();
+  setCardSizes(store, [2]);
+  const blob = store.get('events/e1/photos/ph1/blob/full');
+  for (let i = 1; i <= 9; i++) {
+    store.set(`events/e1/photos/n${i}`, photoDoc(10 + i));
+    // 카드: [ph2,ph1], n1 … n9 한 장씩. 9번째 카드(n8)부터는 읽으면 줄이기가 실패하는 원본이다.
+    store.set(
+      `events/e1/photos/n${i}/blob/full`,
+      i >= 8 ? { data: Buffer.from('not a jpeg') } : (blob as Record<string, unknown>),
+    );
+  }
+  await run();
+  expect(store.get('posts/p1')).not.toMatchObject({ status: 'failed' });
+  expect(gen.generatePost.mock.calls[0][1].photoCards).toEqual([2, 1, 1, 1, 1, 1, 1, 1]);
+});
+
 test('원본이 없는 고른 사진은 빼고 이 글에 쓴다고 적지 않는다', async () => {
   gen.generatePost.mockClear();
   gen.generatePost.mockResolvedValue({ content: sampleContent(), issues: [] });
@@ -305,6 +389,29 @@ test('원본이 없는 고른 사진은 빼고 이 글에 쓴다고 적지 않�
     ),
   ).toEqual(['ph1']);
   expect(store.get('events/e1/photos/ph2')).toMatchObject({ usedByPostId: null });
+});
+
+test('원본이 없는 사진이 있어도 나머지 사진은 정한 카드 묶음에 그대로 남는다', async () => {
+  gen.generatePost.mockClear();
+  gen.generatePost.mockResolvedValue({ content: sampleContent(), issues: [] });
+  const { store, run } = await reviewSetup();
+  setCardSizes(store, [1, 2]);
+  store.set('events/e1/photos/n1', photoDoc(3));
+  store.set(
+    'events/e1/photos/n1/blob/full',
+    store.get('events/e1/photos/ph1/blob/full') as Record<string, unknown>,
+  );
+  // 카드: [ph2], [ph1, n1]. ph2 원본이 없으면 첫 카드가 비어 빠지고 두 번째 카드는 그대로 2장이다.
+  store.delete('events/e1/photos/ph2/blob/full');
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  await run();
+  log.mockRestore();
+  const input = gen.generatePost.mock.calls[0][1];
+  expect(input.photos.map((p: { ref: { photoId: string } }) => p.ref.photoId)).toEqual([
+    'ph1',
+    'n1',
+  ]);
+  expect(input.photoCards).toEqual([2]);
 });
 
 test('다시 만들기가 실패하면 사진을 지우지 않는다', async () => {

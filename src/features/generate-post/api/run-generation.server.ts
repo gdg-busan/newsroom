@@ -12,7 +12,12 @@ import {
   type SlidePhoto,
   stageLabel,
 } from '@/entities/post';
-import { MAX_SELECTED_PHOTOS, selectedPhotos } from '@/entities/review-photo';
+import {
+  groupPhotoCards,
+  MAX_PHOTO_CARDS,
+  MAX_SELECTED_PHOTOS,
+  selectedPhotos,
+} from '@/entities/review-photo';
 import {
   deletePhotosAdmin,
   listEventPhotos,
@@ -46,6 +51,8 @@ const REASONS = {
   format: 'Claude 응답 형식이 맞지 않았습니다. 다시 시도해 주세요',
   unknown: '초안을 만들지 못했습니다. 다시 시도해 주세요',
   noTopic: '소개할 만한 기술 소식을 찾지 못했습니다',
+  noTopicMatch:
+    '적은 주제로 원문을 찾지 못했습니다. 주제를 바꾸거나 주제 칸에 원문 링크를 함께 적어 주세요',
 };
 
 /** 소식 작업이 글을 채우지 못한 이유. 오류가 아니라 결과로 오므로 따로 옮긴다. */
@@ -68,36 +75,52 @@ function reasonOf(e: unknown): string | null {
 /** Claude에 넘기는 사진 폭. 원본(1080px)을 줄여 토큰을 아낀다. */
 const PHOTO_PROMPT_WIDTH = 540;
 
-type ReviewPhotos = { photos: GenerateInput['photos']; unused: SlidePhoto[] };
+type ReviewPhotos = {
+  photos: GenerateInput['photos'];
+  photoCards?: number[];
+  unused: SlidePhoto[];
+};
 
 /**
  * 후기 글에 쓸 사진을 고른 순서대로 준비하고 고른 사진에 이 글을 적는다. 어느 글에도 쓰이지 않거나
  * 이 글에서 뺀 사진은 `unused`로 돌려주고, 초안을 저장한 뒤에 지운다(명세 §5 「지우기」). 생성이 실패하면
  * 예전 글이 그 사진을 계속 가리키므로 먼저 지우지 않는다. 고른 사진이 없으면 아무것도 지우지 않는다.
- * 고른 사진은 8장까지라 표지·마무리를 더해 10장이다. 미확인: Instagram 캐러셀 최대 10장(문서 기준)
+ * 고른 사진을 행사의 묶음(`photoCardSizes`)대로 카드로 나누고, 원본이 있는 사진만 남긴 앞의 8장 카드에 든 사진만 쓴다.
+ * 표지·마무리를 더해 10장이다. 미확인: Instagram 캐러셀 최대 10장(문서 기준)
  */
 async function prepareReviewPhotos(
   db: Firestore,
   postId: string,
   eventId: string,
+  photoCardSizes: number[],
 ): Promise<ReviewPhotos> {
   const none: ReviewPhotos = { photos: undefined, unused: [] };
   const all = await listEventPhotos(db, eventId);
-  // 화면이 8장까지만 고르게 하지만 서버에서도 고른 순서대로 앞의 8장만 쓴다.
+  // 화면이 20장까지만 고르게 하지만 서버에서도 고른 순서대로 앞의 20장만 읽는다.
   const selected = selectedPhotos(all).slice(0, MAX_SELECTED_PHOTOS);
   if (!selected.length) return none;
   const ref = (photoId: string) => ({ eventId, photoId });
-  // 원본을 먼저 읽는다. 원본이 없는 사진은 빼고, 이 글에 쓴다고 적지 않는다.
-  const photos: NonNullable<GenerateInput['photos']> = [];
-  for (const p of selected) {
-    const jpeg = await readPhotoJpeg(db, ref(p.id));
-    if (!jpeg) {
-      console.error('사진 원본이 없어 건너뜁니다', p.id);
-      continue;
+  // 정한 묶음대로 먼저 나눈 뒤 카드마다 원본이 없는 사진만 뺀다. 먼저 거르면 뒤 카드의 사진이 앞으로 밀린다.
+  // 원본이 없는 사진은 이 글에 쓴다고 적지 않는다.
+  type Read = NonNullable<GenerateInput['photos']>[number];
+  const cards: Read[][] = [];
+  // 화면이 카드 8장을 넘지 않게 막지만 서버에서도 앞의 8장 카드만 쓴다. 8장을 채우면 뒤 사진은 읽지 않고
+  // 이 글에 쓴다고 적지 않는다.
+  for (const card of groupPhotoCards(selected, photoCardSizes)) {
+    if (cards.length >= MAX_PHOTO_CARDS) break;
+    const read: Read[] = [];
+    for (const p of card) {
+      const jpeg = await readPhotoJpeg(db, ref(p.id));
+      if (!jpeg) {
+        console.error('사진 원본이 없어 건너뜁니다', p.id);
+        continue;
+      }
+      const small = await sharp(jpeg).resize({ width: PHOTO_PROMPT_WIDTH }).jpeg().toBuffer();
+      read.push({ ref: ref(p.id), jpegBase64: small.toString('base64') });
     }
-    const small = await sharp(jpeg).resize({ width: PHOTO_PROMPT_WIDTH }).jpeg().toBuffer();
-    photos.push({ ref: ref(p.id), jpegBase64: small.toString('base64') });
+    if (read.length) cards.push(read);
   }
+  const photos = cards.flat();
   if (!photos.length) return none;
   await markPhotosUsed(
     db,
@@ -107,7 +130,7 @@ async function prepareReviewPhotos(
   const unused = all
     .filter((p) => p.selectedOrder === null && (!p.usedByPostId || p.usedByPostId === postId))
     .map((p) => ref(p.id));
-  return { photos, unused };
+  return { photos, photoCards: cards.map((c) => c.length), unused };
 }
 
 /**
@@ -192,7 +215,8 @@ export async function runGeneration(postId: string, { db, caller, runNews }: Dep
       if (!runNews) throw new Error('소식 작업이 없습니다');
       const result = await runNews(post);
       if (result === 'skipped-budget') throw new NewsSkippedError(REASONS.budget);
-      if (result === 'skipped-no-topic') throw new NewsSkippedError(REASONS.noTopic);
+      if (result === 'skipped-no-topic')
+        throw new NewsSkippedError(post.topic ? REASONS.noTopicMatch : REASONS.noTopic);
       return;
     }
     if (isMemoKind(post.kind)) {
@@ -233,9 +257,9 @@ export async function runGeneration(postId: string, { db, caller, runNews }: Dep
       post.stage,
       post.countdownDay,
     );
-    const { photos, unused } =
+    const { photos, photoCards, unused }: ReviewPhotos =
       post.stage === 'review'
-        ? await prepareReviewPhotos(db, postId, post.eventId)
+        ? await prepareReviewPhotos(db, postId, post.eventId, event.review.photoCardSizes)
         : { photos: undefined, unused: [] };
     const maxEmoji = captionMaxEmoji(styleSamples);
     const { content, issues, layoutFixes } = await generatePost(caller, {
@@ -251,7 +275,7 @@ export async function runGeneration(postId: string, { db, caller, runNews }: Dep
       bannedPhrases,
       allowedUrls,
       maxEmoji,
-      ...(photos && { photos }),
+      ...(photos && { photos, photoCards }),
     });
     logLayoutFixes(postId, layoutFixes);
     await saveDraft({

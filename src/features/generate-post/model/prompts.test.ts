@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { type PromptInput, systemPrompt } from './prompts';
+import { draftPrompt, type PromptInput, splitPhotoCards, systemPrompt } from './prompts';
 
 const base: PromptInput = {
   kind: 'event',
@@ -38,4 +38,34 @@ test('사진 글은 카드 틀을 고르지 않고 사진마다 설명 한 줄�
   });
   expect(photo).not.toContain('쓸 수 있는 틀');
   expect(photo).toContain('photoCaptions');
+});
+
+const photo = (photoId: string) => ({ ref: { eventId: 'e1', photoId }, jpegBase64: 'x' });
+
+test('사진 카드 묶음을 알리고 대체 텍스트·설명은 카드마다 하나라고 쓴다', () => {
+  const input = {
+    ...base,
+    stage: 'review' as const,
+    photos: ['p1', 'p2', 'p3'].map(photo),
+    photoCards: [2, 1],
+  };
+  const system = systemPrompt(input);
+  expect(system).toContain('카드 1: 사진 1·2');
+  expect(system).toContain('카드 2: 사진 3');
+  expect(system).toContain('개수는 사진 카드 수와 같아야 합니다');
+  expect(system).toContain('들어 있는 사진을 모두 설명합니다');
+  expect(draftPrompt(input)).toContain('사진 3장');
+  expect(draftPrompt(input)).toContain('사진 카드 2장');
+});
+
+test('묶음이 없으면 사진마다 카드 한 장이다', () => {
+  const system = systemPrompt({ ...base, stage: 'review', photos: ['p1', 'p2'].map(photo) });
+  expect(system).toContain('카드 1: 사진 1\n');
+  expect(system).toContain('카드 2: 사진 2');
+});
+
+test('splitPhotoCards는 장수대로 나누고 남은 사진은 한 장씩 둔다', () => {
+  expect(splitPhotoCards([1, 2, 3, 4], [3])).toEqual([[1, 2, 3], [4]]);
+  expect(splitPhotoCards([1, 2], [])).toEqual([[1], [2]]);
+  expect(splitPhotoCards([1], [2, 2])).toEqual([[1]]);
 });

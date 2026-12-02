@@ -14,6 +14,7 @@ import {
   type PromptInput,
   reviewPrompt,
   rewritePrompt,
+  splitPhotoCards,
   systemPrompt,
 } from '../model/prompts';
 
@@ -27,7 +28,7 @@ const reviewSchema = z.object({
 /**
  * 초안 → 자체 검토 → 다시 쓰기 → 검사. 검사에 걸리면 한 번 더 다시 쓰고 남은 문제는 issues로 돌려준다.
  * 사진(`input.photos`)이 있으면 Claude는 사진 글 형식(표지·사진 대체 텍스트·마무리)으로 쓰고,
- * 사진 카드는 고른 순서대로 매번 조립해 검사한다.
+ * 사진 카드는 고른 순서와 묶음(`input.photoCards`)대로 매번 조립해 검사한다.
  */
 export async function generatePost(
   caller: ClaudeCaller,
@@ -72,8 +73,10 @@ export async function generatePost(
   };
 
   const photos = input.photos?.map((p) => p.ref) ?? [];
-  if (photos.length)
-    return write(generatedPhotoContentSchema, (d) => assemblePhotoContent(d, photos));
+  if (photos.length) {
+    const cards = splitPhotoCards(photos, input.photoCards);
+    return write(generatedPhotoContentSchema, (d) => assemblePhotoContent(d, cards));
+  }
   // 쓸 수 없는 틀은 다시 쓰지 않고 본문 틀로 바꾼다. 승인을 막지 않도록 issues에는 넣지 않는다(명세 §5.4).
   const written = await write(generatedContentSchema, (d) => d);
   const { content, fixed } = fixDisallowedLayouts(

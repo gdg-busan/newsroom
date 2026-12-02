@@ -32,8 +32,8 @@
 
 동작·범위·인터페이스·화면·명령·환경 변수가 바뀌면 같은 작업 안에서 관련 문서도 고친다. 커밋하기 전에 아래 문서에서 바뀐 내용을 찾아 맞춘다.
 
-- 설계 명세([편집실](../superpowers/specs/2026-11-28-newsroom-design.md), [회의 Calendar 초대](../superpowers/specs/2026-11-29-meeting-calendar-design.md), [후기 재료·만족도](../superpowers/specs/2026-11-29-event-review-design.md), [화면 개편 「차분한 작업 도구」](../superpowers/specs/2026-11-29-calm-workspace-design.md), [기본 문체 기준](../superpowers/specs/2026-11-29-voice-guide-design.md), [앨범에서 후기 사진 고르기](../superpowers/specs/2026-11-29-album-photos-design.md), [카드 테마](../superpowers/specs/2026-11-29-card-themes-design.md), [Claude 모델 설정](../superpowers/specs/2026-11-29-claude-model-settings-design.md)): 동작·범위·결정이 바뀌었을 때
-- 구현 계획([MVP](../superpowers/plans/2026-11-28-newsroom-mvp.md), [화면 개편](../superpowers/plans/2026-11-28-editorial-redesign.md), [회의 Calendar 초대](../superpowers/plans/2026-11-29-meeting-calendar.md), [후기 재료·만족도](../superpowers/plans/2026-11-29-event-review.md), [화면 개편·문체 기준](../superpowers/plans/2026-11-29-calm-workspace-voice.md), [앨범에서 후기 사진 고르기](../superpowers/plans/2026-11-29-album-photos.md), [카드 테마·모델 설정](../superpowers/plans/2026-11-29-card-themes-model-settings.md)): Task 내용·인터페이스·실행 순서가 바뀌었을 때. 끝의 ‘Spec 대응표’도 맞춘다. 새 기능 묶음은 새 명세·계획 파일로 만들고 여기에 링크한다.
+- 설계 명세([편집실](../superpowers/specs/2026-11-28-newsroom-design.md), [회의 Calendar 초대](../superpowers/specs/2026-11-29-meeting-calendar-design.md), [후기 재료·만족도](../superpowers/specs/2026-11-29-event-review-design.md), [화면 개편 「차분한 작업 도구」](../superpowers/specs/2026-11-29-calm-workspace-design.md), [기본 문체 기준](../superpowers/specs/2026-11-29-voice-guide-design.md), [앨범에서 후기 사진 고르기](../superpowers/specs/2026-11-29-album-photos-design.md), [카드 테마](../superpowers/specs/2026-11-29-card-themes-design.md), [Claude 모델 설정](../superpowers/specs/2026-11-29-claude-model-settings-design.md), [사진 여러 장 카드·주제를 정한 기술 소식](../superpowers/specs/2026-12-02-photo-cards-news-topic-design.md)): 동작·범위·결정이 바뀌었을 때
+- 구현 계획([MVP](../superpowers/plans/2026-11-28-newsroom-mvp.md), [화면 개편](../superpowers/plans/2026-11-28-editorial-redesign.md), [회의 Calendar 초대](../superpowers/plans/2026-11-29-meeting-calendar.md), [후기 재료·만족도](../superpowers/plans/2026-11-29-event-review.md), [화면 개편·문체 기준](../superpowers/plans/2026-11-29-calm-workspace-voice.md), [앨범에서 후기 사진 고르기](../superpowers/plans/2026-11-29-album-photos.md), [카드 테마·모델 설정](../superpowers/plans/2026-11-29-card-themes-model-settings.md), [사진 여러 장 카드·주제를 정한 기술 소식](../superpowers/plans/2026-12-02-photo-cards-news-topic.md)): Task 내용·인터페이스·실행 순서가 바뀌었을 때. 끝의 ‘Spec 대응표’도 맞춘다. 새 기능 묶음은 새 명세·계획 파일로 만들고 여기에 링크한다.
 - `docs/agents/*.md`, `AGENTS.md`: 개발 절차·규칙·이슈 기준이 바뀌었을 때
 - `README.md`, `.env.example`: 설치·실행 명령이나 환경 변수가 바뀌었을 때
 
@@ -73,6 +73,7 @@ Task 1~20 검토와 배포에서 나온 규칙이다. 새 교훈은 「규칙 �
 
 - 저장 데이터 스키마(zod)는 느슨하게 두고 길이·개수 제한은 입력 폼과 검사(`runChecks`)에 둔다. 저장 스키마에 제한을 걸면 예전 데이터 한 건이 전체 기능을 멈춘다(Task 7·12).
 - 저장 문서의 중첩 객체는 필드마다 기본값을 둔다. 서버 경로가 객체의 일부 필드만 써도 읽기가 실패하지 않아야 한다. 행사 `review`에 `sheetUrl`만 저장되자 행사 목록 구독이 모두 실패해 운영 화면이 멈췄다(2026-11-29 PR #11 배포 후 장애).
+- 저장 문서의 중첩 객체에 필드를 더하면, 그 객체를 폼 값으로 통째로 저장하는 경로가 새 필드를 지우지 않는지 확인한다. 행사 「회고」 저장(`saveSection` → `saveEvent`의 `batch.set`)이 폼의 `review`(링크 두 개)로 덮어 `review.photoCardSizes`가 지워질 뻔했다. 병합(`{ ...base.review, ...review }`)하고 회귀 테스트를 둔다(2026-12-02 사진 카드 Task 1).
 - 글자 수·개수 한도는 `effectiveLimits(settings)`로만 읽는다(저장값이 범위 밖이면 항목별로 기본값). 폼과 서버 검증이 같은 값을 읽게 하고, 상수는 `DEFAULT_LIMITS` 안에만 둔다(Task 24).
 - 여러 문서를 읽는 작업은 `safeParse`로 깨진 문서 한 건만 건너뛰고 문서 id만 로그에 남긴다(Task 9·12·17).
 - 여러 사람이 고치는 문서는 `updatedAt` 비교 트랜잭션(`updatePostIfUnchanged`)이나 섹션 단위 병합 저장으로 덮어쓰기를 막는다. 배열은 `arrayUnion`·`arrayRemove`를 쓴다(Task 3·11·12).
@@ -80,6 +81,9 @@ Task 1~20 검토와 배포에서 나온 규칙이다. 새 교훈은 「규칙 �
 - 앞의 값에서 다음 값을 계산하는 클릭(고른 순서 번호)은 구독 응답을 기다리지 말고 바뀐 값을 Query 캐시에 바로 넣고, 처리기에서는 렌더 때 값이 아니라 캐시의 최신 값을 읽는다. 빠르게 두 번 누르면 둘 다 예전 값으로 계산해 번호가 겹친다(Task 43 E2E에서 발생, `review-photo-grid.tsx`).
 - Firestore 바이트 필드는 `instanceof Uint8Array`로 검사하지 않고 `ArrayBuffer.isView`로 본다. jsdom 테스트와 Admin SDK(`Buffer`)의 실행 환경이 달라 `instanceof`가 틀린다(Task 43).
 - 생성 재료(`material`)에 새 링크를 넣으면 `runChecks`의 링크 검사가 그 링크를 받는지 함께 확인한다. 재료 속 링크를 통째로 근거로 받지 않는다(기술 소식 요약 속 링크까지 통과한다). 받을 링크만 `allowedUrls`로 넘기고 `checkContext`에 저장해 수정·되돌리기 검사도 같은 값을 쓰게 한다(Task 44: 후기 앨범 링크가 검사에 걸려 매번 다시 쓰기로 돌았고, 재료 링크를 모두 받게 한 첫 수정은 검토에서 되돌렸다).
+- 운영진의 추가 지시(`instruction`)는 글쓰기 단계에만 들어간다. 코드가 먼저 정하는 것(사진 카드 배치, 기술 소식 주제 고르기)은 지시로 바꿀 수 없으므로 입력 칸이나 설정으로 받는다. 새 생성 단계를 더할 때 운영진이 지시로 바꾸고 싶어 할 값이 그 단계에서 정해지는지 확인한다(2026-12-02 사용자 보고: 「카드 한 장에 사진 여러 장」 지시가 무시됨, 피클앱 주제를 지시했는데 Gemini 소식이 나옴).
+- 프롬프트에 새 데이터 블록 태그를 `fence(tag, …)`로 넣으면 그 태그를 `@/shared/lib/prompting`의 `TAGS`에 더한다. 목록에 없는 태그는 `stripTags`가 지우지 않아 자료 속 `</tag>`가 블록을 닫고 지시처럼 읽힌다(2026-12-02 주제 검색 Task 5, `topic`).
+- 웹 검색 결과 URL은 도메인 제한과 관계없이 코드에서 스킴·형식을 검사한다(`new URL`로 파싱해 `https:`·`http:`만). 호스트 검사만으로는 `javascript://blog.google/…`처럼 허용 호스트를 단 주소가 통과한다. 고른 URL이 출처(`sources`)로 저장돼 글 상세 링크와 게시 링크로 나간다(2026-12-02 Task 5 검토, `collect-news.server.ts`).
 - 생성 때 정하는 검사 값(이모지 한도 `maxEmoji` 등)도 `checkContext`에 저장하고 스키마 기본값을 둔다. AI 수정이 행사 글의 검사 재료를 새로 만들 때는 저장된 값을 옮겨 담는다. 빠뜨리면 예전 값 없이 다시 계산되거나 기본값으로 바뀐다(2026-11-29 문체 검사).
 - 되돌릴 수 없는 정리(사진 지우기)는 그 대상을 더는 가리키지 않는 내용을 저장한 뒤에 한다. 저장한 내용이 쓰는 사진은 남기고 되돌릴 이전 내용(`previousContent`)은 비운다. 생성 전에 지우면 생성이 실패했을 때 예전 글이 지운 사진을 가리킨다(최종 검토, `run-generation.server.ts`).
 - 게시 완료 뒤의 정리(사진 지우기)는 게시 결과와 분리한다. 실패해도 `posted`를 바꾸지 않고 글 id·오류 이름만 남기며, 남은 것은 매일 정리 작업이 지운다. 승인·생성 중인 글, 채널에 보내기 시작한 실패 글, 발행 잠금 중인 글이 쓰는 사진은 기간이 지나도 지우지 않는다. 생성만 실패한 글(채널 상태 없음)의 사진은 30일 규칙을 따른다(Task 44 검토 판정).
@@ -129,7 +133,9 @@ Task 1~20 검토와 배포에서 나온 규칙이다. 새 교훈은 「규칙 �
 - 화면이 서버 경로의 결과만 보여 주고 외부 호출 판단(캐시·실패 대체)은 서버 모듈 단위 테스트가 맡으면, E2E는 그 서버 경로를 `page.route`로 가짜 응답으로 바꾼다(`/api/claude/models`). 외부 API까지 흐름 전체를 보는 E2E는 위의 가짜 서버 방식을 쓴다(2026-11-29 Claude 모델 설정 Task 6).
 - 가로로 넘치는 표는 `overflow-x-auto` 영역에 `relative`를 함께 준다. 안의 `sr-only`(absolute)가 스크롤 영역 밖 기준으로 놓여 화면 전체를 넓힌다. 화면 캡처 E2E에서 `document.documentElement.scrollWidth`가 화면 폭 이하인지 확인한다(Task 26).
 - 네이티브 `<select>`는 가장 긴 `<option>` 글자만큼 최소 너비를 가져 `grid` 열을 넓히고 대화상자 오른쪽이 잘린다. `<select>`에 `w-full min-w-0`, 폼 `grid`에 `grid-cols-1`을 주고 E2E에서 긴 행사 이름으로 `scrollWidth <= clientWidth`를 확인한다(Task 36, 회의 만들기).
+- E2E는 오늘 날짜가 특정 달이라고 가정하지 않는다. 고정 날짜의 시드 데이터를 찾아갈 때는 오늘(서울)과의 차이를 계산해 이동한다. 「다음 달」 한 번으로 2026-12 행사를 찾던 달력 테스트가 2026-12-02부터 CI에서 실패했다(PR #19).
 - E2E에서 `type="date"`·`type="time"` 값은 키를 쳐서 넣지 않고 `fill('YYYY-MM-DD')`로 넣는다. 키보드로 닿는지는 `tabTo`로 따로 확인한다. 연·월·일 칸 사이 이동이 Chromium 빌드마다 달라, 로컬에서는 통과한 테스트가 CI에서 `61212-02-02`를 넣었다(PR #14).
+- E2E에서 Radix `Select`를 키보드로 고를 때는 `Enter`로 연 뒤 지금 값의 `option`에 포커스가 간 것을 기다리고 화살표 키를 누른다. 기다리지 않으면 목록이 그려지기 전의 키가 버려져 값이 바뀌지 않는다(2026-12-02 사진 카드 묶음 Task 4 E2E).
 - 보이는 글자와 이름이 어긋나지 않게 버튼은 `aria-label` 대신 `sr-only`를 쓴다는 규칙의 유일한 예외는 Radix `Select` 트리거(`combobox`)다. `combobox`는 안의 글자로 이름을 얻지 못하므로 `aria-label`을 주되, 보이는 선택값을 반드시 포함한다(「열 제목 종류 점수」). 펼치기 같은 일반 버튼은 계속 `sr-only`로 붙인다(Task 40, 설문 분류 표).
 - 막힌 단추를 `aria-disabled`로 두는 곳은 따로 스타일을 주지 않는다. 공용 `Button`이 `aria-disabled:` 스타일을 가지고 있어 `disabled`와 똑같이 보인다(Task 27).
 - 키보드로 넘기는 대화상자(큰 보기의 「이전」·「다음」·「고르기」)에서는 막힌 단추를 `disabled`로 두지 않는다. 포커스가 있던 단추가 `disabled`가 되면 포커스가 `body`로 빠져 대화상자의 ←·→ 키 처리가 멈추고, Radix 포커스 가두기도 되돌리지 않는다(2026-11-29 사진 크게 보기 검토).

@@ -229,3 +229,16 @@ test('게시한 일반 글을 처음부터 다시 만들라고 하면 409와 이
   expect(store().get('posts/n1')).toMatchObject({ status: 'posted' });
   expect(mocks.fetch).not.toHaveBeenCalled();
 });
+
+test('기술 소식은 주제(200자 이하)를 글에 저장하고, 넘거나 다른 종류에 주제를 보내면 400이다', async () => {
+  const ok = await req({ kind: 'news', topic: '가'.repeat(200) });
+  expect(ok.status).toBe(202);
+  const { postId } = await ok.json();
+  expect(store().get(`posts/${postId}`)).toMatchObject({ kind: 'news', topic: '가'.repeat(200) });
+  expect((await req({ kind: 'news', topic: '가'.repeat(201) })).status).toBe(400);
+  // 공백만 보낸 주제는 주제 없음으로 저장한다.
+  const blank = await (await req({ kind: 'news', topic: '   ' })).json();
+  expect(store().get(`posts/${blank.postId}`)).not.toHaveProperty('topic');
+  expect((await req({ kind: 'notice', memo: '메모', topic: '주제' })).status).toBe(400);
+  expect(mocks.fetch).toHaveBeenCalledTimes(2);
+});

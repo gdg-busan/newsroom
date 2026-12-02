@@ -73,10 +73,17 @@ export const eventSchema = z.object({
     >,
   ),
   ticketa: ticketaLinkSchema.default(EMPTY_TICKETA),
-  /** 후기 재료의 링크. 없거나 일부만 있는 문서는 빈 값으로 읽는다. */
+  /**
+   * 후기 재료의 링크와 사진 카드 묶음. 없거나 일부만 있는 문서는 빈 값으로 읽는다.
+   * `photoCardSizes`는 카드마다 넣을 사진 수(1·2·4)다. 고른 순서대로 앞 카드부터 채운다(`groupPhotoCards`).
+   */
   review: z
-    .object({ albumUrl: z.string().default(''), sheetUrl: z.string().default('') })
-    .default({ albumUrl: '', sheetUrl: '' }),
+    .object({
+      albumUrl: z.string().default(''),
+      sheetUrl: z.string().default(''),
+      photoCardSizes: z.array(z.number()).default([]),
+    })
+    .default({ albumUrl: '', sheetUrl: '', photoCardSizes: [] }),
   purpose: z.string(),
   retro: z.string(),
   surveySummary: z.string(),

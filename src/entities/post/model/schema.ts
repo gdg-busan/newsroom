@@ -118,6 +118,8 @@ export const slideSchema = z.object({
   body: z.string(),
   alt: z.string(),
   photo: slidePhotoSchema.optional(),
+  /** 같은 사진 카드에 함께 그리는 나머지 사진(첫 사진은 `photo`). 예전 글과 한 장 카드에는 없다. */
+  extraPhotos: slidePhotoSchema.array().optional(),
   /** 카드 틀. 예전 글에는 없고, 없으면 위치로 읽는다(`slideLayout`). */
   layout: z.enum(CARD_LAYOUTS).optional(),
   /** 제목에서 형광펜을 칠할 어절. 없으면 첫 어절. */
@@ -164,9 +166,20 @@ export const generatedContentSchema = postContentSchema.extend({
 });
 export type PostContent = z.infer<typeof postContentSchema>;
 
-/** 슬라이드 순서대로의 사진 참조. */
+/** 사진 카드 한 장에 그리는 사진 수의 상한. 카드 경로와 `PhotoGrid`가 같은 값을 쓴다. */
+export const MAX_PHOTOS_PER_CARD = 4;
+
+/** 슬라이드 한 장의 사진. `photo`, `extraPhotos` 순서이고 사진 카드가 아니면 빈 배열이다. */
+export const slidePhotosOf = (s: Slide): SlidePhoto[] =>
+  s.photo ? [s.photo, ...(s.extraPhotos ?? [])] : [];
+
+/** 사진 카드마다의 사진 묶음. 슬라이드 순서다. */
+export const photoCardsOf = (content: PostContent | null): SlidePhoto[][] =>
+  content?.instagram.slides.map(slidePhotosOf).filter((c) => c.length > 0) ?? [];
+
+/** 슬라이드 순서대로의 사진 참조. 카드마다 `photo`, `extraPhotos` 순서다. */
 export const photoRefsOf = (content: PostContent | null): SlidePhoto[] =>
-  content?.instagram.slides.flatMap((s) => (s.photo ? [s.photo] : [])) ?? [];
+  photoCardsOf(content).flat();
 
 export const hasPhotoSlides = (content: PostContent | null) => photoRefsOf(content).length > 0;
 
@@ -186,19 +199,21 @@ export const generatedPhotoContentSchema = z.object({
 export type GeneratedPhotoContent = z.infer<typeof generatedPhotoContentSchema>;
 
 /**
- * 표지 → 사진(`photos` 순서) → 마무리. 빠진 대체 텍스트는 빈 칸으로 두고 `runChecks`가 알린다.
+ * 표지 → 사진 카드(`cards` 순서) → 마무리. 카드의 첫 사진은 `photo`, 나머지는 `extraPhotos`다.
+ * 대체 텍스트·설명은 카드마다 하나다. 빠진 대체 텍스트는 빈 칸으로 두고 `runChecks`가 알린다.
  * 빠진 사진 설명도 빈 칸이다(설명 없이 사진만 그린다).
  */
-export function assemblePhotoContent(g: GeneratedPhotoContent, photos: SlidePhoto[]): PostContent {
+export function assemblePhotoContent(g: GeneratedPhotoContent, cards: SlidePhoto[][]): PostContent {
   return {
     instagram: {
       slides: [
         { ...g.cover, layout: 'photoCover' },
-        ...photos.map((photo, i) => ({
+        ...cards.map(([photo, ...extraPhotos], i) => ({
           title: '',
           body: g.photoCaptions[i] ?? '',
           alt: g.photoAlts[i] ?? '',
           photo,
+          ...(extraPhotos.length > 0 && { extraPhotos }),
           layout: 'photo' as const,
         })),
         { ...g.closing, layout: 'photoClosing' },
@@ -252,6 +267,8 @@ export type RevisionLogEntry = z.infer<typeof revisionLogEntrySchema>;
 
 /** 수정 기록은 최근 이 건수만 남긴다. */
 export const REVISION_LOG_MAX = 20;
+/** 기술 소식 주제 길이 한도(설계자 판단). 폼과 요청 검증이 같이 읽는다. */
+export const NEWS_TOPIC_MAX = 200;
 
 export const postSchema = z.object({
   id: z.string(),
@@ -275,6 +292,8 @@ export const postSchema = z.object({
   memo: z.string().optional(),
   /** 「새 글」에서 넣은 추가 지시(톤, 강조점). 사실의 근거로 쓰지 않는다. */
   instruction: z.string().optional(),
+  /** 기술 소식 글의 주제. 있으면 이 주제로 원문을 검색한다. 다른 글에는 없다. */
+  topic: z.string().optional(),
   /** 「새 글」에서 넣은 희망 게시 시각(ISO). 승인 화면의 예약 일시에 채운다. */
   desiredAt: z.string().optional(),
   error: z.string().nullable(),

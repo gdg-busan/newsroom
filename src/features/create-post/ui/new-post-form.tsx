@@ -7,6 +7,7 @@ import {
   EVENT_STAGES,
   type EventStage,
   isMemoKind,
+  NEWS_TOPIC_MAX,
   POST_KIND_LABELS,
   POST_KINDS,
   type Post,
@@ -24,18 +25,24 @@ import { Textarea } from '@/shared/ui/textarea';
 
 export type NewPostRequest =
   | { eventId: string; stage: EventStage; onlyIfMissing: true; instruction?: string }
-  | { kind: StandaloneKind; memo?: string; instruction?: string; desiredAt?: string };
+  | {
+      kind: StandaloneKind;
+      memo?: string;
+      instruction?: string;
+      desiredAt?: string;
+      topic?: string;
+    };
 
 const KIND_HELP: Record<PostKind, string> = {
   event: '행사의 공개 확정 정보로 단계에 맞는 글을 씁니다.',
-  news: '허용한 공식 블로그에서 최근 기술 소식 하나를 골라 씁니다.',
+  news: '주제를 적으면 그 주제로 검색해 씁니다. 비워 두면 허용한 공식 블로그에서 최근 기술 소식 하나를 골라 씁니다.',
   recruit: '메모에 적은 모집 내용만 씁니다.',
   teamIntro: '소개할 사람이 직접 준 내용만 씁니다. 메모에 없는 연락처·회사는 쓰지 않습니다.',
   notice: '메모에 적은 사실만 씁니다.',
 };
 
 /**
- * 「새 글」 입력. 종류 → (행사 글이면 행사·단계 / 일반 글이면 메모·추가 지시·희망 시각) → 「AI로 쓰기」.
+ * 「새 글」 입력. 종류 → (행사 글이면 행사·단계 / 일반 글이면 메모(기술 소식은 주제)·추가 지시·희망 시각) → 「AI로 쓰기」.
  * 메모·추가 지시 한도는 서버 검증과 같은 설정 값(`effectiveLimits`)을 받는다.
  */
 export function NewPostForm({
@@ -60,6 +67,7 @@ export function NewPostForm({
   const [eventId, setEventId] = useState('');
   const [stage, setStage] = useState<EventStage>('recruitOpen');
   const [memo, setMemo] = useState('');
+  const [topic, setTopic] = useState('');
   const [instruction, setInstruction] = useState('');
   const [desiredAt, setDesiredAt] = useState('');
   const [invalid, setInvalid] = useState<Record<string, string>>({});
@@ -76,6 +84,8 @@ export function NewPostForm({
     if (isMemoKind(kind) && !memo.trim()) errors.memo = '메모를 써 주세요';
     if (isMemoKind(kind) && memo.length > memoMaxChars)
       errors.memo = `메모는 ${memoMaxChars.toLocaleString()}자 이하로 써 주세요`;
+    if (kind === 'news' && topic.trim().length > NEWS_TOPIC_MAX)
+      errors.topic = `주제는 ${NEWS_TOPIC_MAX.toLocaleString()}자 이하로 써 주세요`;
     if (instruction.length > instructionMaxChars)
       errors.instruction = `추가 지시는 ${instructionMaxChars.toLocaleString()}자 이하로 써 주세요`;
     setInvalid(errors);
@@ -87,6 +97,7 @@ export function NewPostForm({
     onSubmit({
       kind,
       ...(isMemoKind(kind) && { memo }),
+      ...(kind === 'news' && topic.trim() && { topic: topic.trim() }),
       ...extra,
       ...(desiredAt && { desiredAt: seoulDateTimeToIso(date, time) }),
     });
@@ -197,6 +208,20 @@ export function NewPostForm({
             </span>
           </span>
           {errorText('memo')}
+        </div>
+      )}
+
+      {kind === 'news' && (
+        <div className="grid gap-1.5">
+          <Label htmlFor="new-post-topic">주제 (선택)</Label>
+          <Input
+            id="new-post-topic"
+            value={topic}
+            placeholder="예: 피클앱 내 미니앱 만들기"
+            onChange={(e) => setTopic(e.target.value)}
+            {...errorProps('topic')}
+          />
+          {errorText('topic')}
         </div>
       )}
 

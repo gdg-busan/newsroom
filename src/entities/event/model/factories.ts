@@ -16,7 +16,7 @@ export function makeEvent(
     cardTheme: 'buildWithAi',
     public: pub,
     ticketa: { eventId: null, registeredCount: null, syncedAt: null },
-    review: { albumUrl: '', sheetUrl: '' },
+    review: { albumUrl: '', sheetUrl: '', photoCardSizes: [] },
     purpose: '',
     retro: '',
     surveySummary: '',

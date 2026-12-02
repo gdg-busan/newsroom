@@ -203,6 +203,34 @@ test('사진 대체 텍스트가 빠지면 조립한 글의 검사 문제로 다
   expect(out.content.instagram.slides[3].alt).toBe('참가자들이 모여 찍은 단체 사진');
 });
 
+test('사진 카드 묶음대로 카드마다 첫 사진은 photo, 나머지는 extraPhotos로 조립한다', async () => {
+  const twoCards = {
+    ...photoDraft,
+    photoAlts: ['발표자와 질문하는 참가자', '참가자들이 모여 찍은 단체 사진'],
+    photoCaptions: ['발표와 질문', '다 같이 한 장'],
+  };
+  const { caller, calls } = fakeCaller([twoCards, { problems: [] }, twoCards]);
+  const out = await generatePost(caller, {
+    ...input,
+    material: '앨범 링크: https://photos.example.com/a',
+    allowedUrls: ['https://photos.example.com/a'],
+    photos,
+    photoCards: [2, 1],
+  });
+  expect(calls[0].images).toHaveLength(3);
+  expect(calls[0].system).toContain('카드 1: 사진 1·2');
+  const slides = out.content.instagram.slides;
+  expect(slides).toHaveLength(4);
+  expect(slides[1]).toMatchObject({
+    photo: { photoId: 'ph2' },
+    extraPhotos: [{ eventId: 'e1', photoId: 'ph1' }],
+    alt: '발표자와 질문하는 참가자',
+  });
+  expect(slides[2].photo?.photoId).toBe('ph3');
+  expect(slides[2].extraPhotos).toBeUndefined();
+  expect(out.issues).toEqual([]);
+});
+
 test('사진이 없으면 지금처럼 글자 카드 스키마로 부르고 이미지를 넘기지 않는다', async () => {
   const { caller, calls } = fakeCaller([sampleContent(), { problems: [] }, sampleContent()]);
   await generatePost(caller, input);

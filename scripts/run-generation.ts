@@ -36,7 +36,7 @@ try {
           return post.id;
         }),
         new Date(),
-        { onDemand: true, instruction: post.instruction },
+        { onDemand: true, instruction: post.instruction, topic: post.topic },
       );
       if (result !== 'created' && result !== 'skipped-budget' && result !== 'skipped-no-topic')
         throw new Error(`소식 작업 결과가 올바르지 않습니다: ${result}`);

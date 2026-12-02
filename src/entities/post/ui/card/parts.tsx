@@ -16,6 +16,8 @@ export type CardProps = {
   facts: CardFacts;
   /** 사진 틀의 사진(data URL). */
   photoSrc?: string;
+  /** 사진 카드의 모든 사진(data URL, `photo`·`extraPhotos` 순서). */
+  photoSrcs?: string[];
   logo: CardLogoSrc;
 };
 

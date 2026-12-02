@@ -76,7 +76,7 @@ export async function createEvent(title: string, schedule: EventSchedule): Promi
       PUBLIC_FIELD_KEYS.map((k) => [k, { value: '', confirmed: false }]),
     ) as Event['public'],
     ticketa: { eventId: null, registeredCount: null, syncedAt: null },
-    review: { albumUrl: '', sheetUrl: '' },
+    review: { albumUrl: '', sheetUrl: '', photoCardSizes: [] },
     purpose: '',
     retro: '',
     surveySummary: '',
@@ -90,4 +90,9 @@ export async function createEvent(title: string, schedule: EventSchedule): Promi
 /** 자동 일정만 바꾼다. 행사 폼 저장과 겹쳐도 다른 필드를 덮어쓰지 않는다. */
 export async function saveSchedule(id: string, schedule: EventSchedule): Promise<void> {
   await updateDoc(doc(getDb(), 'events', id), { schedule });
+}
+
+/** 후기 사진 카드 묶음만 바꾼다. 행사 폼 저장과 겹쳐도 후기 링크를 덮어쓰지 않는다. */
+export async function updateReviewPhotoCards(id: string, sizes: number[]): Promise<void> {
+  await updateDoc(doc(getDb(), 'events', id), { 'review.photoCardSizes': sizes });
 }

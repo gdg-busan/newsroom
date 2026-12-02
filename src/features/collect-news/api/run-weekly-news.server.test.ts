@@ -160,3 +160,15 @@ test('컨텍스트의 도메인을 쓰고, 기준일은 지난주 월요일이�
   expect(opts.domains).toContain('blog.google');
   expect(opts.since).toBe('2026-11-23');
 });
+test('「새 글」의 주제를 소식 고르기에 넘긴다', async () => {
+  const { deps } = fakeDeps({});
+  await runWeeklyNews(deps, MON, { onDemand: true, topic: '피클앱 내 미니앱 만들기' });
+  expect(news.collectNews.mock.calls[0][1]).toMatchObject({ topic: '피클앱 내 미니앱 만들기' });
+});
+test('주제가 있으면 글쓰기에 주제와 원문 제목을 함께 넘긴다', async () => {
+  const { deps, generatePost } = fakeDeps({ picked: cand('https://pickle.example/a') });
+  await runWeeklyNews(deps, MON, { onDemand: true, topic: '피클앱 내 미니앱 만들기' });
+  expect(generatePost.mock.calls[0][1].stageOrTopic).toBe(
+    '주제: 피클앱 내 미니앱 만들기\n원문 제목: 제목',
+  );
+});

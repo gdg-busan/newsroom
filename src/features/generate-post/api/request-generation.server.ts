@@ -57,6 +57,8 @@ export type StandaloneInput = {
   memo?: string;
   instruction?: string;
   desiredAt?: string;
+  /** 기술 소식의 주제. */
+  topic?: string;
 };
 type Deps = { db: Firestore; token: string; signal?: AbortSignal };
 
@@ -131,7 +133,7 @@ export async function markGenerating(
  * 행사 없는 일반 글을 새 id의 `generating` 문서로 만든다. 기술 소식도 이 문서에 소식 작업 결과를 채운다.
  */
 export async function markStandaloneGenerating(
-  { kind, memo, instruction, desiredAt }: StandaloneInput,
+  { kind, memo, instruction, desiredAt, topic }: StandaloneInput,
   db: Firestore,
 ) {
   const ref = db.collection('posts').doc();
@@ -153,6 +155,7 @@ export async function markStandaloneGenerating(
     ...(memo !== undefined && { memo }),
     ...(instruction !== undefined && { instruction }),
     ...(desiredAt !== undefined && { desiredAt }),
+    ...(topic !== undefined && { topic }),
     error: null,
     generationStartedAt: startedAt,
     updatedAt: startedAt,
@@ -162,7 +165,7 @@ export async function markStandaloneGenerating(
 }
 
 /**
- * 이미 있는 일반 글을 「처음부터 다시 만들기」로 `generating`으로 되돌린다. 메모·지시·기존 `content`는 그대로 둔다.
+ * 이미 있는 일반 글을 「처음부터 다시 만들기」로 `generating`으로 되돌린다. 메모·지시·주제·기존 `content`는 그대로 둔다.
  * 행사 글과 같은 규칙: 방금 시작한 작업이 있으면 `GenerationConflictError`, 멈춘 작업이면 되돌릴 상태 없이 실패로 둔다.
  */
 export async function markStandaloneRegenerating(postId: string, db: Firestore) {

@@ -108,6 +108,36 @@ test('사진 글의 전체 수정은 표지·사진 대체 텍스트·마무리 
   expect(r.content.instagram.caption).toBe('새 캡션');
 });
 
+test('여러 장 카드 글의 전체 수정은 카드마다 대체 텍스트·설명 하나로 보내고 묶음 그대로 다시 조립한다', async () => {
+  const current = samplePhotoContent();
+  const extra = [{ eventId: 'e1', photoId: 'ph3' }];
+  current.instagram.slides[1] = { ...current.instagram.slides[1], extraPhotos: extra };
+  const revised = {
+    cover: { title: '새 표지', body: '새 본문', alt: '새 표지라고 적힌 카드' },
+    closing: { title: '새 마무리', body: '새 본문', alt: '새 마무리라고 적힌 카드' },
+    photoAlts: ['발표자가 화면을 가리키는 사진 두 장', '참가자들이 웃고 있는 사진'],
+    photoCaptions: ['발표 장면', '쉬는 시간의 웃음'],
+    caption: '새 캡션',
+    threads: { text: '새 스레드' },
+  };
+  const { caller, calls } = fakeCaller([revised as never]);
+  const r = await revisePost(
+    caller,
+    reviseInput({ post: makePost({ content: current }), scope: { kind: 'all' } }),
+  );
+  // 사진은 세 장이어도 카드는 두 장이므로 대체 텍스트는 두 개만 받는다.
+  expect(
+    calls[0].schema.safeParse({ ...revised, photoAlts: [...revised.photoAlts, '셋'] }).success,
+  ).toBe(false);
+  expect(r.content.instagram.slides).toHaveLength(4);
+  expect(r.content.instagram.slides[1]).toEqual({
+    ...current.instagram.slides[1],
+    body: '발표 장면',
+    alt: '발표자가 화면을 가리키는 사진 두 장',
+  });
+  expect(r.content.instagram.slides[2]).not.toHaveProperty('extraPhotos');
+});
+
 test('사진 글의 카드 하나 수정은 지금처럼 원래 장수로 검증하고 사진 카드는 대체 텍스트만 바꾼다', async () => {
   const current = samplePhotoContent();
   const revised = samplePhotoContent();
