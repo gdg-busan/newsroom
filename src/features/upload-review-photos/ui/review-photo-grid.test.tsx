@@ -127,7 +127,7 @@ test('묶음이 있으면 사진 카드 8장 안에서 20장까지 고르고, �
   photos = selectedN(8, 9);
   renderGrid(true, [2]);
   expect(
-    screen.getByText('누른 순서대로 캐러셀에 들어갑니다. 20장까지 고를 수 있습니다.'),
+    screen.getByText('누른 순서대로 캐러셀에 들어갑니다. 사진은 20장, 사진 카드는 8장까지입니다.'),
   ).toBeInTheDocument();
   // 카드 [2] + 한 장씩 6장 = 7장이므로 9번째 사진을 더해도 카드는 8장이다.
   await user.click(await screen.findByRole('button', { name: '사진 9' }));

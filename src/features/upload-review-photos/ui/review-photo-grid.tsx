@@ -208,7 +208,8 @@ export function ReviewPhotoGrid({
       <div className="grid gap-1">
         <h3 className="text-base">후기 사진</h3>
         <p className="text-[13px] text-muted">
-          누른 순서대로 캐러셀에 들어갑니다. {MAX_SELECTED_PHOTOS}장까지 고를 수 있습니다.
+          누른 순서대로 캐러셀에 들어갑니다. 사진은 {MAX_SELECTED_PHOTOS}장, 사진 카드는{' '}
+          {MAX_PHOTO_CARDS}장까지입니다.
         </p>
       </div>
 
