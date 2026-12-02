@@ -61,3 +61,45 @@ describe('틀 8종 × 테마 3종', async () => {
         expect(await size(out)).toEqual(['jpeg', 1080, 1350]);
       }, 60_000);
 });
+
+test('사진 카드는 사진 1~4장을 위아래·위 하나 아래 둘·2×2로 나눠 그린다', async () => {
+  const colors = { r: '#ff0000', g: '#00ff00', b: '#0000ff', y: '#ffff00' };
+  const photo = (background: string) =>
+    sharp({ create: { width: 800, height: 600, channels: 3, background } })
+      .jpeg()
+      .toBuffer();
+  const [r, g, b, y] = await Promise.all(Object.values(colors).map(photo));
+  // 사진 칸(872×960)의 네 사분면 가운데: 왼쪽 위, 오른쪽 위, 왼쪽 아래, 오른쪽 아래.
+  const points = [
+    [318, 340],
+    [762, 340],
+    [318, 828],
+    [762, 828],
+  ];
+  const nearest = (px: number[]) =>
+    Object.entries(colors).find(([, hex]) =>
+      [1, 3, 5].every((at, c) => Math.abs(Number.parseInt(hex.slice(at, at + 2), 16) - px[c]) < 60),
+    )?.[0];
+  const cells = async (extraPhotoJpegs: Buffer[]) => {
+    const out = await renderCardJpeg({
+      slide: { title: '', body: '가상 사진 설명', alt: 'a' },
+      index: 1,
+      total: 4,
+      theme: 'buildWithAi',
+      layout: 'photo',
+      facts,
+      photoJpeg: r,
+      extraPhotoJpegs,
+    });
+    const { data, info } = await sharp(out).raw().toBuffer({ resolveWithObject: true });
+    return points
+      .map(([x, yy]) =>
+        nearest([...data.subarray((yy * info.width + x) * 3, (yy * info.width + x) * 3 + 3)]),
+      )
+      .join('');
+  };
+  expect(await cells([])).toBe('rrrr');
+  expect(await cells([g])).toBe('rrgg');
+  expect(await cells([g, b])).toBe('rrgb');
+  expect(await cells([g, b, y])).toBe('rgby');
+}, 60_000);

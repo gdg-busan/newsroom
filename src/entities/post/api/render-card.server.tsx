@@ -30,7 +30,7 @@ async function loadAssets() {
 
 /**
  * 카드 한 장을 1080×1350 JPEG(품질 90)로 그린다. Instagram 게시 API가 JPEG만 받는다.
- * 사진 틀은 `photoJpeg`를 패널 안에 그린다.
+ * 사진 틀은 `photoJpeg`를 패널 안에 그린다. 사진 카드는 `extraPhotoJpegs`까지 한 장에 나눠 그린다.
  */
 export async function renderCardJpeg(props: {
   slide: Slide;
@@ -40,16 +40,20 @@ export async function renderCardJpeg(props: {
   layout: CardLayout;
   facts: CardFacts;
   photoJpeg?: Buffer;
+  /** 여러 장 사진 카드의 나머지 사진(`extraPhotos` 순서). */
+  extraPhotoJpegs?: Buffer[];
 }): Promise<Buffer> {
   assets ??= loadAssets();
   const { fonts, logo } = await assets.catch((e) => {
     assets = undefined;
     throw e;
   });
-  const { photoJpeg, ...rest } = props;
-  const photoSrc = photoJpeg && `data:image/jpeg;base64,${photoJpeg.toString('base64')}`;
+  const { photoJpeg, extraPhotoJpegs = [], ...rest } = props;
+  const photoSrcs = (photoJpeg ? [photoJpeg, ...extraPhotoJpegs] : []).map(
+    (jpeg) => `data:image/jpeg;base64,${jpeg.toString('base64')}`,
+  );
   const image = await new ImageResponse(
-    <CardTemplate {...rest} photoSrc={photoSrc} logo={logo} />,
+    <CardTemplate {...rest} photoSrc={photoSrcs[0]} photoSrcs={photoSrcs} logo={logo} />,
     { ...CARD_SIZE, fonts },
   ).arrayBuffer();
   return sharp(Buffer.from(image)).jpeg({ quality: 90 }).toBuffer();

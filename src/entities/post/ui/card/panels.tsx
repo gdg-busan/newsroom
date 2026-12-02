@@ -225,13 +225,48 @@ export function PhotoCoverCard({ slide, index, total, theme, facts, photoSrc, lo
   );
 }
 
-/** 사진 카드: 사진 한 장과 설명 한 줄(견본: 후기 사진). 설명은 `body`(없으면 `title`)다. */
-export function PhotoCard({ slide, index, total, theme, photoSrc }: CardProps) {
+/** 사진 칸 사이 간격. */
+const PHOTO_GAP = 16;
+
+/**
+ * 사진 카드의 사진 칸(명세 §5.4). 1장은 한 칸, 2장은 위아래, 3장은 위 하나·아래 둘, 4장은 2×2다.
+ * 5장째부터는 그리지 않는다(생성이 4장까지 묶는다).
+ */
+function PhotoGrid({ srcs, width, height }: { srcs: string[]; width: number; height: number }) {
+  const rows =
+    srcs.length >= 4
+      ? [srcs.slice(0, 2), srcs.slice(2, 4)]
+      : [srcs.slice(0, 1), srcs.slice(1)].filter((r) => r.length > 0);
+  const rowHeight = (height - PHOTO_GAP * (rows.length - 1)) / rows.length;
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: PHOTO_GAP }}>
+      {rows.map((row, r) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: 칸 배치는 바뀌지 않는 정적 목록이다
+        <div key={r} style={{ display: 'flex', gap: PHOTO_GAP }}>
+          {row.map((src, i) => (
+            <Photo
+              // biome-ignore lint/suspicious/noArrayIndexKey: 칸 배치는 바뀌지 않는 정적 목록이다
+              key={i}
+              src={src}
+              width={(width - PHOTO_GAP * (row.length - 1)) / row.length}
+              height={rowHeight}
+            />
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** 사진 카드: 사진 1~4장과 설명 한 줄(견본: 후기 사진). 설명은 `body`(없으면 `title`)다. */
+export function PhotoCard({ slide, index, total, theme, photoSrcs = [] }: CardProps) {
   const tone = toneOf(theme);
   const caption = oneLine(slide.body || slide.title);
   return (
     <PanelFrame tone={tone} padding={40} gap={32}>
-      {photoSrc && <Photo src={photoSrc} width={inner(40)} height={caption ? 960 : 1060} />}
+      {photoSrcs.length > 0 && (
+        <PhotoGrid srcs={photoSrcs} width={inner(40)} height={caption ? 960 : 1060} />
+      )}
       <div
         style={{
           display: 'flex',

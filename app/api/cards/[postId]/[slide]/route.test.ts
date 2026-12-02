@@ -160,6 +160,39 @@ describe('사진 슬라이드', () => {
     expect(lastRender().photoJpeg).toBeUndefined();
   });
 
+  test('여러 장 카드는 추가 사진도 순서대로 읽어 넘긴다', async () => {
+    const content = samplePhotoContent();
+    content.instagram.slides[1].extraPhotos = [
+      { eventId: 'e1', photoId: 'ph2' },
+      { eventId: 'e1', photoId: 'ph3' },
+    ];
+    const third = Buffer.from([0xff, 0xd8, 0x05, 0xff, 0xd9]);
+    mocks.fs = fakeFirestore({
+      'posts/p1': { ...doc, content },
+      ...photos,
+      'events/e1/photos/ph3/blob/full': { data: third },
+    });
+    expect((await call('1')).status).toBe(200);
+    expect(lastRender()).toMatchObject({
+      layout: 'photo',
+      photoJpeg: jpeg,
+      extraPhotoJpegs: [last, third],
+    });
+  });
+
+  test('여러 장 카드의 추가 사진이 하나라도 없으면 404이다', async () => {
+    const content = samplePhotoContent();
+    content.instagram.slides[1].extraPhotos = [{ eventId: 'e1', photoId: 'ph3' }];
+    mocks.fs = fakeFirestore({ 'posts/p1': { ...doc, content }, ...photos });
+    expect((await call('1')).status).toBe(404);
+  });
+
+  test('한 장 카드(예전 글)는 추가 사진 없이 그린다', async () => {
+    mocks.fs = fakeFirestore({ 'posts/p1': photoDoc, ...photos });
+    await call('1');
+    expect(lastRender()).not.toHaveProperty('extraPhotoJpegs');
+  });
+
   test('서명이 틀리면 사진도 403이다', async () => {
     mocks.fs = fakeFirestore({ 'posts/p1': photoDoc, ...photos });
     expect((await call('1', 'bad')).status).toBe(403);

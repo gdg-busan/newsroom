@@ -1,6 +1,13 @@
 import type { Firestore } from 'firebase-admin/firestore';
 import { type Event, eventSchema } from '@/entities/event';
-import { cardFacts, hasPhotoSlides, photoRefsOf, postSchema, slideLayout } from '@/entities/post';
+import {
+  cardFacts,
+  hasPhotoSlides,
+  photoRefsOf,
+  postSchema,
+  slideLayout,
+  slidePhotosOf,
+} from '@/entities/post';
 import { renderCardJpeg } from '@/entities/post/api/render-card.server';
 import { readPhotoJpeg } from '@/entities/review-photo/api/photo-repo.server';
 import { type Survey, surveySchema } from '@/entities/survey';
@@ -54,14 +61,18 @@ export async function GET(
 
   const content = post.data.content;
   const layout = slideLayout(slide, slideIndex, slides.length, hasPhotoSlides(content));
-  // 사진 카드는 그 사진, 사진 표지·마무리는 고른 첫·마지막 사진을 패널 안에 그린다.
+  // 사진 카드는 그 카드의 모든 사진, 사진 표지·마무리는 고른 첫·마지막 사진을 패널 안에 그린다.
   const refs = photoRefsOf(content);
-  const photoRef =
-    slide.photo ??
-    (layout === 'photoCover' ? refs[0] : layout === 'photoClosing' ? refs.at(-1) : undefined);
-  const photoJpeg = photoRef ? await readPhotoJpeg(db, photoRef) : null;
-  // 사진 카드의 사진을 지웠으면 404다. 표지·마무리는 사진 없이 그린다.
-  if (slide.photo && !photoJpeg) return notFound();
+  const cardRefs = slidePhotosOf(slide);
+  const coverRef =
+    layout === 'photoCover' ? refs[0] : layout === 'photoClosing' ? refs.at(-1) : undefined;
+  const photoRefs = cardRefs.length > 0 ? cardRefs : coverRef ? [coverRef] : [];
+  const jpegs = (await Promise.all(photoRefs.map((r) => readPhotoJpeg(db, r)))).filter(
+    (j): j is Buffer => j !== null,
+  );
+  // 사진 카드의 사진을 하나라도 지웠으면 404다. 표지·마무리는 사진 없이 그린다.
+  if (jpegs.length < cardRefs.length) return notFound();
+  const [photoJpeg, ...extraPhotoJpegs] = jpegs;
 
   const survey = event ? await readSurvey(db, event.id) : null;
   // ponytail: 테마·날짜·장소·신청 인원·설문 숫자는 그릴 때마다 행사와 설문에서 다시 읽는다. 게시한 뒤 이 값이나
@@ -82,6 +93,7 @@ export async function GET(
       registeredCount: event?.ticketa.registeredCount ?? null,
     }),
     ...(photoJpeg ? { photoJpeg } : {}),
+    ...(extraPhotoJpegs.length > 0 ? { extraPhotoJpegs } : {}),
   });
   return jpegResponse(jpeg);
 }
