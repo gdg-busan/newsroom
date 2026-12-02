@@ -172,3 +172,15 @@ test.each([
   const { caller } = fakeCaller({ candidates: [cand(url)], pickedUrl: url });
   expect((await collectNews(caller, topicOpts)).picked).toBeNull();
 });
+test.each(['javascript://blog.google/%0Aalert(1)', 'ftp://blog.google/a'])(
+  '주제가 없어도 허용 호스트를 단 http(s)가 아닌 주소 %s는 버린다',
+  async (url) => {
+    const { caller } = fakeCaller({ candidates: [cand(url)], pickedUrl: url });
+    expect((await collectNews(caller, opts)).picked).toBeNull();
+  },
+);
+test('주제가 있으면 원문 가운데 주제에 해당하는 부분을 중심으로 요약하게 한다', async () => {
+  const { caller, calls } = fakeCaller({ candidates: [], pickedUrl: null });
+  await collectNews(caller, topicOpts);
+  expect(calls[0].prompt).toContain('원문 가운데 <topic>에 해당하는 부분을 중심으로');
+});

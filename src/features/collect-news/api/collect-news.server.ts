@@ -48,7 +48,7 @@ ${fence('topic', topic)}
 - 주제와 관련 있는 글만 후보로 삼습니다.
 - 서비스·회사의 공식 발표(블로그, 공지, 릴리스 노트)를 기사보다 우선합니다.
 - 발행일을 확인하지 못한 글은 제외합니다.
-- 후보마다 원문 페이지를 직접 가져와 읽고 아래 항목을 채웁니다. 원문에 없는 사실은 쓰지 않습니다.
+- 후보마다 원문 페이지를 직접 가져와 읽고, 원문 가운데 <topic>에 해당하는 부분을 중심으로 아래 항목을 채웁니다. 원문에 없는 사실은 쓰지 않습니다.
   - whatChanged: 무엇이 바뀌었나
   - whyItMatters: 개발자에게 왜 중요한가
   - tryThisWeek: 이번 주에 해볼 것 하나
@@ -59,7 +59,7 @@ ${fence('topic', topic)}
 - 주제와 관련 있는 글이 없으면 pickedUrl을 null로 둡니다.`;
 }
 
-/** 도메인으로 좁히지 않은 검색 결과도 글 링크로 나가므로 http(s) 주소만 받는다. */
+/** 고른 원문 주소는 글 링크로 나가므로 도메인 제한과 관계없이 http(s) 주소만 받는다. */
 const isWebUrl = (url: string) => {
   try {
     return ['https:', 'http:'].includes(new URL(url).protocol);
@@ -102,9 +102,8 @@ export async function collectNews(
   const picked = candidates.find((c) => c.url === pickedUrl);
   const ok =
     picked &&
-    (topic
-      ? isWebUrl(picked.url)
-      : hostAllowed(picked.url, domains) && picked.publishedAt >= since) &&
+    isWebUrl(picked.url) &&
+    (topic || (hostAllowed(picked.url, domains) && picked.publishedAt >= since)) &&
     picked.publishedAt <= latest;
   return { picked: ok ? picked : null, candidates };
 }
